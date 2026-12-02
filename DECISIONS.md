@@ -293,3 +293,16 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
 - **Mutation results:** both cap boundaries, the token sum, the first outcome command being skipped, the outcome not counting in `Pass`,
   the trial file dropping the outcome, grading without a recorded outcome, the cost sum, the outer break and the exit code of the cap,
   and the no-cost note each failed the suite.
+
+## Claude isolation from user settings
+
+- **`--setting-sources project,local`** keeps Claude from loading the `user` settings source. Measured with the init event of the same
+  prompt in an empty folder: 65 skills, 101 slash commands without the flag; 21 skills (20 built-in or plugin, plus the suite's own
+  canary) and 56 slash commands with it, and none of the user's own skills (`agent-browser`, `impeccable` absent). The login still
+  works (OAuth, result `success`), the suite's project-level `.claude/skills` still load (skills example 2/2) and the `hello` suite
+  still passes 2/2.
+- **Not isolated still:** installed plugins (6 loaded either way) and Claude's built-in skills. `--bare` would drop more, but it
+  reads only `ANTHROPIC_API_KEY`, never OAuth or the keychain, so it would make the runner unusable for anyone logged in the usual way.
+  `CLAUDE_CONFIG_DIR` to a scratch folder was not tried: it would also hide the login, and credential stores are not something to probe.
+- **A behaviour change** for existing suites: anything that relied on a user-level skill, `CLAUDE.md` or hook no longer sees it.
+  That is the point (a result should not depend on whose machine it ran on), but numbers from before and after are not comparable.

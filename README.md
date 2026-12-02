@@ -96,7 +96,7 @@ Not built yet, in rough order (`DECISIONS.md` has the reasoning):
 - The judge is one call for all criteria. `--judge anthropic|openai` (API, stub-tested only) and `--judge-cache` exist; calibration
   against human labels is not built.
 - `--trials n` with pass@n, pass^n and `silk compare` exist. `gemini` and `opencode` are wired through ACP but could not be run end to end here (no working login).
-- With Claude the agent still sees your own user-level Claude Code settings, skills and `CLAUDE.md`: only MCP servers are isolated (Codex runs with `--ignore-user-config`).
+- Claude runs with `--setting-sources project,local`, so your user-level settings and skills do not load (65 skills became 21 in the init event; the suite's own project skills still do). Installed plugins and built-in skills still load, and your login still works; `--bare` would isolate more but only accepts an API key. Codex runs with `--ignore-user-config`; Cursor is not isolated.
 - No Docker sandbox: there is no Docker on the machine this was built on, so it was not written rather than shipped unverified. Agents run on the host in a temporary workspace.
 - The Elastic scenarios from the prototype are not ported: they need that repo's index setup and token helper.
 

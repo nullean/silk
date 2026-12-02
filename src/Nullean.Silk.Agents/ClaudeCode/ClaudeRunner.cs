@@ -40,6 +40,8 @@ public sealed class ClaudeRunner(string executable = "claude") : IAgentRunner
 				"stream-json",
 				"--verbose",
 				"--strict-mcp-config",
+				"--setting-sources",
+				"project,local",
 				"--mcp-config",
 				mcpConfig,
 				"--permission-mode",
