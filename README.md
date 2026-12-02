@@ -96,7 +96,7 @@ Not built yet, in rough order (`DECISIONS.md` has the reasoning):
 - The judge is one call for all criteria. `--judge anthropic|openai` (API, stub-tested only) and `--judge-cache` exist; calibration
   against human labels is not built.
 - `--trials n` with pass@n, pass^n and `silk compare` exist. `gemini` and `opencode` are wired through ACP but could not be run end to end here (no working login).
-- With Claude the agent still sees your own user-level Claude Code settings, skills and `CLAUDE.md`: only MCP servers are isolated (Codex runs with `--ignore-user-config`).
+- Claude runs with `--setting-sources project,local`, so your user-level settings and skills do not load (65 skills became 21 in the init event; the suite's own project skills still do). Installed plugins and built-in skills still load, and your login still works; `--bare` would isolate more but only accepts an API key. Codex runs with `--ignore-user-config`; Cursor is not isolated.
 - `environment.sandbox: {docker: {image, env: [NAMES], network}}` runs Claude, Codex and Cursor in a container (`docker run --rm`, the workspace mounted at the same path, secrets passed by name). **It has never been run against real Docker** (none on the build machine): it is tested with a fake `docker` script only. ACP agents refuse it.
 - `silk agents` lists the agents, whether each is installed and its version, its transport and skills directory; `silk import-evals <skill-dir>` turns a skill's agentskills `evals/evals.json` into a suite with with-skill and without-skill arms.
 - The Elastic scenarios from the prototype are not ported: they need that repo's index setup and token helper.

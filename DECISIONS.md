@@ -329,3 +329,15 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
   that loaded, and `silk run` ran both arms on Claude: with the skill passed, without it failed ("I couldn't find a silk canary
   word"), which is the with/without signal the import exists for. The comparison prints the with-skill arm as the baseline
   (arms run in file order), so its delta reads as a fall; read it as "without loses everything".
+## Claude isolation from user settings
+
+- **`--setting-sources project,local`** keeps Claude from loading the `user` settings source. Measured with the init event of the same
+  prompt in an empty folder: 65 skills, 101 slash commands without the flag; 21 skills (20 built-in or plugin, plus the suite's own
+  canary) and 56 slash commands with it, and none of the user's own skills (`agent-browser`, `impeccable` absent). The login still
+  works (OAuth, result `success`), the suite's project-level `.claude/skills` still load (skills example 2/2) and the `hello` suite
+  still passes 2/2.
+- **Not isolated still:** installed plugins (6 loaded either way) and Claude's built-in skills. `--bare` would drop more, but it
+  reads only `ANTHROPIC_API_KEY`, never OAuth or the keychain, so it would make the runner unusable for anyone logged in the usual way.
+  `CLAUDE_CONFIG_DIR` to a scratch folder was not tried: it would also hide the login, and credential stores are not something to probe.
+- **A behaviour change** for existing suites: anything that relied on a user-level skill, `CLAUDE.md` or hook no longer sees it.
+  That is the point (a result should not depend on whose machine it ran on), but numbers from before and after are not comparable.

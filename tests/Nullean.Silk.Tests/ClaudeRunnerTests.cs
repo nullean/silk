@@ -64,6 +64,8 @@ public class ClaudeRunnerTests
 				"stream-json",
 				"--verbose",
 				"--strict-mcp-config",
+				"--setting-sources",
+				"project,local",
 				"--permission-mode",
 				"bypassPermissions"
 			]);
