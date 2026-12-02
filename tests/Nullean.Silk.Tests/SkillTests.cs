@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using AwesomeAssertions;
+using Nullean.Silk.Agents.Acp;
 using Nullean.Silk.Agents.ClaudeCode;
 using Nullean.Silk.Agents.Codex;
 using Nullean.Silk.Agents.Cursor;
@@ -22,6 +23,7 @@ public class SkillActivationTests
 	{
 		"claude" => ClaudeStreamParser.Parse(Fixture($"skills/claude-{name}.stream.jsonl"), 0, ""),
 		"codex" => CodexStreamParser.Parse(Fixture($"skills/codex-{name}.stream.jsonl"), 0, ""),
+		"copilot" => AcpTranscript.Build(AcpTranscript.FromRawOutput(Fixture($"skills/copilot-{name}.jsonl")), null, "", []),
 		_ => CursorStreamParser.Parse(Fixture($"skills/cursor-{name}.stream.jsonl"), 0, ""),
 	};
 
@@ -29,6 +31,7 @@ public class SkillActivationTests
 	[Arguments("claude")]
 	[Arguments("codex")]
 	[Arguments("cursor")]
+	[Arguments("copilot")]
 	public void A_real_run_that_used_the_skill_is_seen_activating_it(string agent)
 	{
 		var t = Real(agent, "canary-activated");
@@ -42,6 +45,7 @@ public class SkillActivationTests
 	[Arguments("claude")]
 	[Arguments("codex")]
 	[Arguments("cursor")]
+	[Arguments("copilot")]
 	public void A_real_run_that_did_not_use_the_skill_activates_nothing(string agent)
 	{
 		var t = Real(agent, "canary-quiet");
@@ -62,6 +66,13 @@ public class SkillActivationTests
 	[Arguments("""{"skill":"/a"}""")]
 	public void A_Skill_tool_call_names_the_skill_under_any_of_the_keys_the_tool_has_used(string input) =>
 		SkillActivation.Detect(With(Tool("Skill", input)), []).Should().Equal("a");
+
+	[Test]
+	public void A_Copilot_skill_call_is_read_from_its_input_or_failing_that_from_its_title()
+	{
+		SkillActivation.Detect(With(Tool("Using skill: a", """{"skill":"a"}""")), []).Should().Equal("a");
+		SkillActivation.Detect(With(new ToolCall("i", null, "Using skill: b", null, null, false)), []).Should().Equal("b");
+	}
 
 	[Test]
 	public void A_Skill_tool_call_counts_even_for_a_skill_the_suite_did_not_give() =>
@@ -328,6 +339,9 @@ public class SkillProvisioningTests
 		new ClaudeRunner().SkillsDirectory.Should().Be(".claude/skills");
 		new CodexRunner().SkillsDirectory.Should().Be(".agents/skills");
 		new CursorRunner().SkillsDirectory.Should().Be(".cursor/skills");
+		Nullean.Silk.Agents.AgentRegistry.Create("copilot")!.SkillsDirectory.Should().Be(".github/skills");
+		Nullean.Silk.Agents.AgentRegistry.Create("gemini")!.SkillsDirectory.Should().BeNull();
+		Nullean.Silk.Agents.AgentRegistry.Create("opencode")!.SkillsDirectory.Should().BeNull();
 	}
 
 	[Test]

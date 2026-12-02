@@ -41,4 +41,8 @@ parser turns such items into warnings.
 The skill captures had Claude's `system` and `rate_limit_event` lines removed (the init line lists the machine's own skills, plugins and
 paths) and Cursor's `thinking` events, and the temporary workspace path replaced.
 
+| `skills/copilot-canary-{activated,quiet}.jsonl` | Copilot CLI (`copilot --acp`) | the same two scenarios; skills go in `.github/skills`; activation is a `tool_call` titled `Using skill: silk-canary` with `rawInput {skill}` |
+
+The Copilot skill captures are the recorded conversation with the model lists, commands, config options, thoughts and usage removed.
+
 To refresh one, capture again, trim with the same field list, and read the diff.
