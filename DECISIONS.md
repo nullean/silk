@@ -405,3 +405,26 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
 - **Still not verified:** Docker Desktop (OrbStack was used), Windows containers, Codex and Cursor inside an image, and any security
   claim. The sandbox limits where the agent's files and network go; it is not presented as a hardened boundary. A stdio MCP server
   given by a host path (`silk demo-mcp`, `./server.sh`) does not exist inside the image, so such suites need an image that has it.
+
+## Release pipeline
+
+Copied from nullean/snapshots (ci.yml, release-drafter, pr-labels, dependabot, macos.yml) with the names changed; judy's own CI
+says it waits for the same copy.
+
+- **Releasing is publishing a release-drafter draft** (`mise run release publish`, or github.com). That creates the tag, which fires
+  `ci.yml`; MinVer takes the version from the tag. A tag push alone publishes nothing. 0.x: `breaking` bumps the minor version.
+- **A release ships a commit main has already proven.** `main-green` waits for main's push run on the released commit and fails
+  unless it passed; the release run itself runs no tests, only the packs and the publish.
+- **Native AOT packs per RID on a matching runner** (linux-x64, linux-arm64, win-x64, win-arm64; osx-arm64 only on a release, since
+  macOS AOT only compiles on macOS), plus the root and portable `any` tool packages from a plain pack. The root package goes up last.
+- **Two smoke tests.** Pull requests publish a linux-x64 AOT binary and run `build/smoke-cli.sh` on it (the AOT error that slipped
+  through three merges is the reason). Main and manual runs install the packed tool from a local feed on linux and windows and run
+  the same script on the installed tool and through `dnx`. The script needs no agent CLI and no credential: `--version`, `agents`,
+  `list` on the hello suite, and a `demo-mcp` tool call.
+- **No long-lived key.** nuget.org's trusted publishing policy names `ci.yml` and the `release` environment, via `NuGet/login`.
+- **macOS tests live in `macos.yml`**, not `ci.yml`: a stuck macOS runner must not hold a release.
+- **Verified here:** the smoke script passes against a real osx-arm64 AOT binary, and fails against `true` and against a stub that only
+  prints a version; zizmor reports nothing on the workflows. **Not verified until it runs on GitHub:** the release job itself, the
+  RID matrix on the arm runners, `dnx`, the macOS job, trusted publishing. Those need the repository's settings below.
+- **Settings only the owner can make:** a nuget.org trusted publishing policy for `ci.yml` and environment `release`, the `NUGET_USER`
+  secret, the `release` environment (tags only), and the `ci` / `feature` / `breaking` ... labels pr-labels expects.
