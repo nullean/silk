@@ -470,6 +470,67 @@ internal sealed class SilkCli(
 		return expected + quiet == 0 ? ExitCode.Usage : stats.Triggered == expected && stats.FalseTriggers == 0 ? ExitCode.Ok : ExitCode.Failed;
 	}
 
+	/// <summary>
+	/// Writes a suite from a skill's <c>evals/evals.json</c> (agentskills.io format): every eval becomes a scenario run with and
+	/// without the skill. Refuses to overwrite a file that is there.
+	/// </summary>
+	public int ImportEvals(string skillDirectory, string? outputPath)
+	{
+		var skill = Path.GetFullPath(skillDirectory, currentDirectory);
+		var evalsFile = Path.Combine(skill, "evals", "evals.json");
+		if (!File.Exists(evalsFile))
+		{
+			error.WriteLine($"no evals/evals.json in {skill}.");
+			return ExitCode.Usage;
+		}
+
+		var target = Path.GetFullPath(
+			outputPath ?? Path.Combine(skill, "evals", Path.GetFileName(skill.TrimEnd(Path.DirectorySeparatorChar)) + ".silk.yaml"),
+			currentDirectory
+		);
+		if (File.Exists(target))
+		{
+			error.WriteLine($"{target} exists; not overwriting it.");
+			return ExitCode.Usage;
+		}
+
+		string yaml;
+		try
+		{
+			var relative = Path.GetRelativePath(Path.GetDirectoryName(target) ?? currentDirectory, skill);
+			yaml = Importing.AgentSkillsEvals.ToSuiteYaml(File.ReadAllText(evalsFile), relative);
+			Model.SuiteLoader.Parse(yaml); // what is written must load
+			Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+			File.WriteAllText(target, yaml);
+		}
+		catch (Exception e) when (e is FormatException or IOException)
+		{
+			error.WriteLine($"{evalsFile}: {e.Message}");
+			return e is IOException ? ExitCode.Io : ExitCode.Usage;
+		}
+
+		output.WriteLine($"wrote {target}: run it with 'silk run {target}'; the with-skill and without-skill arms are compared.");
+		return ExitCode.Ok;
+	}
+
+	/// <summary>Lists the agents silk can drive: whether each is installed, its version, its transport and its skills directory.</summary>
+	public async Task<int> AgentsAsync(
+		IReadOnlyList<Agents.AgentInfo> catalog,
+		Func<string, CancellationToken, Task<string?>> probe,
+		CancellationToken cancellationToken
+	)
+	{
+		foreach (var info in catalog)
+		{
+			var version = await probe(info.Executable, cancellationToken).ConfigureAwait(false);
+			output.WriteLine(
+				$"{info.Name,-10}{(version is null ? "not found" : version),-40}{info.Transport,-8}skills: {info.SkillsDirectory ?? "unsupported"}"
+			);
+		}
+
+		return ExitCode.Ok;
+	}
+
 	private bool TryCreateJudge(JudgeChoice choice, out IJudge judge)
 	{
 		try

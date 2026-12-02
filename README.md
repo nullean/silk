@@ -80,7 +80,7 @@ scenarios:
 
 ## Status
 
-Works and is tested offline (282 tests, mutation-checked, see `DECISIONS.md`) and live against Claude Code 2.1.334 and the
+Works and is tested offline (314 tests, mutation-checked, see `DECISIONS.md`) and live against Claude Code 2.1.334 and the
 Codex, Cursor and (through ACP) Copilot CLIs (`--agent claude`, the default, `codex`, `cursor`, `copilot`):
 
 - the Claude Code, Codex, Cursor and ACP (`copilot`, `gemini`, `opencode`) runners, their stream parsers (tool calls, results, usage, MCP startup failures), suite loader,
@@ -97,7 +97,8 @@ Not built yet, in rough order (`DECISIONS.md` has the reasoning):
   against human labels is not built.
 - `--trials n` with pass@n, pass^n and `silk compare` exist. `gemini` and `opencode` are wired through ACP but could not be run end to end here (no working login).
 - With Claude the agent still sees your own user-level Claude Code settings, skills and `CLAUDE.md`: only MCP servers are isolated (Codex runs with `--ignore-user-config`).
-- No Docker sandbox: there is no Docker on the machine this was built on, so it was not written rather than shipped unverified. Agents run on the host in a temporary workspace.
+- `environment.sandbox: {docker: {image, env: [NAMES], network}}` runs Claude, Codex and Cursor in a container (`docker run --rm`, the workspace mounted at the same path, secrets passed by name). **It has never been run against real Docker** (none on the build machine): it is tested with a fake `docker` script only. ACP agents refuse it.
+- `silk agents` lists the agents, whether each is installed and its version, its transport and skills directory; `silk import-evals <skill-dir>` turns a skill's agentskills `evals/evals.json` into a suite with with-skill and without-skill arms.
 - The Elastic scenarios from the prototype are not ported: they need that repo's index setup and token helper.
 
 See [AGENTS.md](AGENTS.md) for the conventions and [docs/HANDOFF.md](docs/HANDOFF.md) for the original brief.

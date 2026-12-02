@@ -80,6 +80,12 @@ public sealed record Scenario(
 	public IReadOnlyList<string> Criteria => [.. Rubric ?? [], .. string.IsNullOrWhiteSpace(SuccessCriteria) ? [] : new[] { SuccessCriteria.Trim() }];
 }
 
+/// <summary>Run the agent in a Docker container instead of on the host.</summary>
+/// <param name="Image">The image, which must hold the agent CLI.</param>
+/// <param name="Env">Names of host environment variables passed into the container (an API key, say). Values never go on a command line.</param>
+/// <param name="Network">A Docker network mode, or null for Docker's default.</param>
+public sealed record DockerSpec(string Image, IReadOnlyList<string> Env, string? Network);
+
 /// <summary>A suite file: the environment the agent gets and the scenarios to run in it.</summary>
 /// <param name="Name">The suite's name.</param>
 /// <param name="Mcp">The MCP servers the agent sees, and only these.</param>
@@ -90,6 +96,7 @@ public sealed record Scenario(
 /// <param name="Scenarios">The scenarios, in file order.</param>
 /// <param name="Trials">How many times each scenario runs by default.</param>
 /// <param name="Skills">Folders of skills (each holds a SKILL.md) given to the agent, relative to the suite file. A skill's name is its folder's name.</param>
+/// <param name="Docker">Where the agent runs when it is a container; null runs it on the host.</param>
 /// <param name="Arms">Named variants of the skills given, to compare the same scenarios with and without a skill. Each arm replaces <paramref name="Skills"/>.</param>
 public sealed record Suite(
 	string Name,
@@ -101,7 +108,8 @@ public sealed record Suite(
 	IReadOnlyList<Scenario> Scenarios,
 	int Trials = 1,
 	IReadOnlyList<string>? Skills = null,
-	IReadOnlyDictionary<string, IReadOnlyList<string>>? Arms = null
+	IReadOnlyDictionary<string, IReadOnlyList<string>>? Arms = null,
+	DockerSpec? Docker = null
 )
 {
 	/// <summary>Every skill name the suite can give an agent, across all arms.</summary>

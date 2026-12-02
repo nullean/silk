@@ -70,7 +70,8 @@ public sealed class CursorRunner(string executable = "cursor-agent") : IAgentRun
 				spec.WorkingDirectory,
 				spec.Environment.ToDictionary(e => e.Key, e => (string?)e.Value),
 				spec.Timeout,
-				cancellationToken
+				cancellationToken,
+				spec.Sandbox
 			).ConfigureAwait(false);
 			var transcript = CursorStreamParser.Parse(result.StdOut, result.ExitCode, result.StdErr, [.. spec.McpServers.Select(s => s.Name)]);
 			transcript = transcript with { Warnings = [NotIsolated] };

@@ -19,6 +19,7 @@ public static class ProcessRunner
 	/// <param name="environment">Environment changes: a value sets a variable, null removes it.</param>
 	/// <param name="timeout">How long the process may run.</param>
 	/// <param name="cancellationToken">Cancels the run and kills the process.</param>
+	/// <param name="sandbox">Runs the command inside this sandbox instead of directly; null runs it on the host.</param>
 	/// <exception cref="InvalidOperationException">The executable could not be started.</exception>
 	public static async Task<ProcessResult> RunAsync(
 		string fileName,
@@ -26,9 +27,24 @@ public static class ProcessRunner
 		string? workingDirectory,
 		IReadOnlyDictionary<string, string?>? environment,
 		TimeSpan timeout,
-		CancellationToken cancellationToken
+		CancellationToken cancellationToken,
+		ISandbox? sandbox = null
 	)
 	{
+		SandboxedCommand? sandboxed = null;
+		if (sandbox is not null)
+		{
+			sandboxed = sandbox.Wrap(
+				fileName,
+				[.. arguments],
+				workingDirectory ?? Directory.GetCurrentDirectory(),
+				environment ?? new Dictionary<string, string?>()
+			);
+			fileName = sandboxed.FileName;
+			arguments = sandboxed.Arguments;
+			environment = sandboxed.Environment;
+		}
+
 		var info = new ProcessStartInfo(fileName)
 		{
 			RedirectStandardOutput = true,
@@ -81,11 +97,28 @@ public static class ProcessRunner
 					// it exited between the timeout and the kill
 				}
 
+				if (sandboxed is not null)
+					await StopSandboxedAsync(sandboxed).ConfigureAwait(false);
 				cancellationToken.ThrowIfCancellationRequested();
 				timedOut = true;
 			}
 
 			return new ProcessResult(timedOut ? -1 : process.ExitCode, await stdout.ConfigureAwait(false), await stderr.ConfigureAwait(false), timedOut);
+		}
+	}
+
+	/// <summary>Stops what a killed <c>docker run</c> client left running. Best effort: a failure here must not hide the timeout.</summary>
+	private static async Task StopSandboxedAsync(SandboxedCommand command)
+	{
+		try
+		{
+			await RunAsync(command.CleanupFileName, command.CleanupArguments, null, null, TimeSpan.FromSeconds(30), CancellationToken.None).ConfigureAwait(
+				false
+			);
+		}
+		catch (InvalidOperationException)
+		{
+			// docker is gone or the container already exited
 		}
 	}
 }

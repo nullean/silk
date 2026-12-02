@@ -13,7 +13,13 @@ namespace Nullean.Silk.Running;
 /// SILK_SCENARIO and SILK_WORKSPACE, and any <c>KEY=VALUE</c> line a hook prints becomes an environment variable for later hooks
 /// and a <c>{{env.KEY}}</c> value for the prompt.
 /// </summary>
-public sealed partial class TrialRunner(IAgentRunner agent, IJudge judge, Func<string, string?> getEnvironmentVariable, TextWriter log)
+public sealed partial class TrialRunner(
+	IAgentRunner agent,
+	IJudge judge,
+	Func<string, string?> getEnvironmentVariable,
+	TextWriter log,
+	string docker = "docker"
+)
 {
 	[GeneratedRegex(@"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$")]
 	private static partial Regex Assignment();
@@ -60,7 +66,8 @@ public sealed partial class TrialRunner(IAgentRunner agent, IJudge judge, Func<s
 				suite.MaxTurns,
 				TimeSpan.FromSeconds(suite.TimeoutSeconds),
 				new Dictionary<string, string>(variables),
-				skillNames
+				skillNames,
+				suite.Docker is { } d ? new DockerSandbox(d.Image, d.Env, d.Network, docker) : null
 			);
 			var transcript = await agent.RunAsync(spec, cancellationToken).ConfigureAwait(false);
 			log.WriteLine($"  tool calls: {(transcript.ToolCalls.Count == 0 ? "(none)" : string.Join(", ", transcript.ToolCalls.Select(c => c.Qualified)))}");

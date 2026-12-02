@@ -53,7 +53,8 @@ public sealed class ClaudeRunner(string executable = "claude") : IAgentRunner
 				spec.WorkingDirectory,
 				spec.Environment.ToDictionary(e => e.Key, e => (string?)e.Value),
 				spec.Timeout,
-				cancellationToken
+				cancellationToken,
+				spec.Sandbox
 			).ConfigureAwait(false);
 			return ClaudeStreamParser.Parse(
 				result.StdOut,

@@ -30,6 +30,10 @@ public sealed class AcpRunner(string name, string executable, IReadOnlyList<stri
 	/// <inheritdoc />
 	public async Task<Transcript> RunAsync(TrialSpec spec, CancellationToken cancellationToken)
 	{
+		if (spec.Sandbox is not null)
+			return Transcript.Failed(
+				$"the Docker sandbox is not supported for the ACP agent '{name}' yet: it needs a long-lived container, and silk only wraps one-shot runs."
+			);
 		var info = new ProcessStartInfo(executable)
 		{
 			RedirectStandardInput = true,

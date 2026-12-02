@@ -106,6 +106,15 @@ namespace Nullean.Silk.Cli
 		/// <param name="runDirectory">A run folder written by silk run.</param>
 		public static int Triggers([Argument] string suite, [Argument] string runDirectory) => Cli().Triggers(suite, runDirectory);
 
+		/// <summary>Import a skill's evals/evals.json (agentskills.io format) as a silk suite with with-skill and without-skill arms.</summary>
+		/// <param name="skill">The skill folder, holding SKILL.md and evals/evals.json.</param>
+		/// <param name="output">Where to write the suite. Defaults to evals/{skill}.silk.yaml inside the skill folder. An existing file is never overwritten.</param>
+		public static int ImportEvals([Argument] string skill, string? output = null) => Cli().ImportEvals(skill, output);
+
+		/// <summary>List the agents silk can drive, whether each is installed (its --version is asked), its transport and its skills directory.</summary>
+		public static async Task<int> Agents() =>
+			await Cli().AgentsAsync(AgentRegistry.Catalog, AgentRegistry.ProbeVersionAsync, CancellationToken.None).ConfigureAwait(false);
+
 		private static SilkCli Cli() =>
 			new(
 				Console.Out,

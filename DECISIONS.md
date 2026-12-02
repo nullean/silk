@@ -293,3 +293,39 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
 - **Mutation results:** both cap boundaries, the token sum, the first outcome command being skipped, the outcome not counting in `Pass`,
   the trial file dropping the outcome, grading without a recorded outcome, the cost sum, the outer break and the exit code of the cap,
   and the no-cost note each failed the suite.
+
+## Docker sandbox, `silk agents` and `silk import-evals` (closing milestones 7 and 8)
+
+- **The Docker sandbox exists but has never touched a real Docker.** There is none on the machine this was built on. It is
+  `ISandbox`, a seam in `ProcessRunner.RunAsync` that rewrites an agent command into `docker run --rm --init --name silk-<id> -v
+  <ws>:<ws> -w <ws> [--network n] -e NAME... <image> <agent> <args>`, tested against a fake `docker` script that records its
+  arguments (and prints a real Claude capture). What that proves: the command shape, that values never appear on the command line
+  (`-e NAME` takes the value from the docker client's environment), the container is killed by name on timeout, and that the agent's
+  output is parsed as usual. What it does not prove: that the image runs the agent, that Docker Desktop can mount the macOS temp
+  folder, that the agent can log in inside the container, that anything is actually isolated. Treat it as unverified until
+  one real run.
+- **Same path inside and out**, because the workspace path appears in the prompt, the MCP config and the transcript. Stdio MCP
+  servers named by a host path do not exist in the image: use http servers or bake the server in.
+- **Suite syntax:** `environment.sandbox: local` (default) or `{docker: {image, env: [NAME...], network}}`. `env` takes names only
+  (a `NAME=value` is refused, so a secret is never written in a suite file).
+- **Only one-shot runners are wrapped** (Claude, Codex, Cursor). ACP agents keep a long-lived process with a JSON-RPC pipe: wrapping
+  that needs `docker run -i` and was not attempted, so an ACP agent with a sandbox fails the trial instead of quietly running on the host.
+- **Hooks, outcome commands and the judge are not sandboxed**: they are the suite author's own commands, and the judge reads
+  transcripts. Only the agent is untrusted.
+- **A timed-out container is killed by name** (`docker kill`, best effort): killing the `docker run` client leaves the container
+  running.
+- **`silk agents`** runs `<exe> --version` (10 s) and prints found/not found, version, transport and skills directory. A program
+  whose `--version` exits non-zero counts as not found.
+- **`silk import-evals <skill-dir>`** reads `evals/evals.json` (skill_name, evals with id, prompt, expected_output, files,
+  assertions: described by examples only on agentskills.io, there is no schema) and writes `evals/<skill>.silk.yaml`: arms
+  with-skill and without-skill, `assertions` as the rubric, `expected_output` as success_criteria, input `files` copied by a POSIX
+  `mkdir -p && cp -R` setup hook (not Windows). It refuses to overwrite, and refuses `files` outside the skill folder. Not done:
+  excluding assertions that pass in both arms from the delta; `grading.json`/`benchmark.json` output.
+- **Mutation results:** value leak, `--rm`, workdir, kill name, null env, duplicate pass-through, network, timeout cleanup, the
+  suite-to-sandbox wiring, the ACP refusal, the Claude runner passing the sandbox, the `NAME=value` refusal, rubric import, `..`
+  files, duplicate ids, overwriting, the not-found text and the version exit code each failed the suite. Survived: the
+  `SuiteLoader.Parse` re-check of imported YAML (a defensive guard; the generator's output is already tested to load).
+- **Verified live:** `silk agents` found all six CLIs on this machine; `silk import-evals` on a one-eval canary skill wrote a suite
+  that loaded, and `silk run` ran both arms on Claude: with the skill passed, without it failed ("I couldn't find a silk canary
+  word"), which is the with/without signal the import exists for. The comparison prints the with-skill arm as the baseline
+  (arms run in file order), so its delta reads as a fall; read it as "without loses everything".
