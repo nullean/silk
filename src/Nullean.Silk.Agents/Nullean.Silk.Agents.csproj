@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Nullean.Silk.Agents</RootNamespace>
+    <Description>Runners that drive real agent CLIs for Nullean.Silk: Claude Code today, each reading the agent's own headless output into a normalized transcript.</Description>
+    <PackageTags>agents;mcp;skills;evaluation;claude-code</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Nullean.Silk/Nullean.Silk.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nullean.Silk.Tests" />
+  </ItemGroup>
+
+</Project>

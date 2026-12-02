@@ -41,6 +41,7 @@
   <ItemGroup>
     <PackageReference Include="Nullean.Argh" />
     <ProjectReference Include="../Nullean.Silk/Nullean.Silk.csproj" />
+    <ProjectReference Include="../Nullean.Silk.Agents/Nullean.Silk.Agents.csproj" />
   </ItemGroup>
 
   <ItemGroup>

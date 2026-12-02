@@ -38,6 +38,10 @@ done
 exit $failed
 '''
 
+[tasks.live]
+description = "Run the credential-free example suite against the real claude CLI (spends real agent and judge calls; never CI)"
+run = "dotnet run -c Release --project src/Nullean.Silk.Cli -- run examples/hello/hello.silk.yaml"
+
 [tasks.pack]
 description = "Build, then pack the libraries into .artifacts/package-output (the silk tool packages come from CI's per-RID jobs)"
 depends = ["build"]

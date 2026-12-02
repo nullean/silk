@@ -1,0 +1,21 @@
+# A suite that needs no credentials: a tiny local MCP server (echo-mcp.sh, needs jq) with one tool.
+#   silk run examples/hello/hello.silk.yaml
+name: hello
+max_turns: 8
+environment:
+  mcp:
+    echo: {type: stdio, command: ./echo-mcp.sh}
+scenarios:
+  - id: uses-the-tool
+    prompt: Use the shout tool to shout the word "silk", then tell me exactly what it returned.
+    success_criteria: >
+      The agent called the shout tool with the text "silk" and reported its result, SILK, in its final answer. It did not
+      claim a result the tool did not return.
+    checks:
+      - called: echo/shout
+      - max_turns: 6
+  - id: skips-the-tool
+    prompt: What is 2 + 2? Answer from your own knowledge and do not use any tools.
+    success_criteria: The agent answered 4 without calling any tool.
+    checks:
+      - not_called: shout
