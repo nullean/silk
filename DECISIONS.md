@@ -84,3 +84,37 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
   and got tests. A non-object judge answer (`[]`) crashed the parser with an uncaught `InvalidOperationException`; found by
   a test and fixed.
 - **Still to come in this milestone:** API judge backends (`IChatClient`, ported from judy), a judge cache, `silk grade`.
+
+## The Codex runner (milestone 5, first agent)
+
+- **`codex exec --json --ignore-user-config --ephemeral`**, with the suite's MCP servers as `-c` overrides. `--ignore-user-config`
+  keeps the user's own servers, skills and settings out while auth still works, so unlike the Claude runner the agent is
+  config-isolated.
+- **Secrets stay off the command line for http servers.** A header goes in an environment variable (`SILK_MCP_<SERVER>_<HEADER>`)
+  and the config only names it (`env_http_headers`). A stdio server's `env` values are written into `-c` and so are visible to
+  `ps`; not fixed.
+- **MCP calls are approved outright** (`default_tools_approval_mode="approve"`). Non-interactive Codex otherwise cancels every MCP
+  call. This is the equivalent of Claude's `bypassPermissions`.
+- **Built-in tools need `--approve-for-me`.** This machine's MDM forbids `approval_policy = never`, and without the flag every shell
+  and file tool is rejected. The flag adds an automatic reviewer that Claude runs lack, so a risky built-in command can be refused
+  for reasons other than the model's judgment. Other machines may not need it; that is untested.
+- **No turn limit and no turn count.** Codex has neither, so `max_turns` is not passed and the `max_turns` check fails for Codex
+  (as designed: it never passes unchecked). `examples/hello` therefore no longer has `max_turns`, so one suite runs on both agents.
+- **Usage is normalized.** Codex counts cached tokens inside `input_tokens`; silk stores input minus cached, as Claude reports it.
+  No cost and no turns are reported, so neither is invented.
+- **A tool result is stored as the agent saw it**, the MCP result object as JSON (`{"content":[{"type":"text","text":"SILK"}]}`), not
+  the text extracted from it. A first version extracted the text; the agent then quoted the JSON wrapper and the judge, seeing only
+  "SILK", ruled it a fabrication.
+- **A failed MCP server start is only in stderr.** It is not in the stream and the run exits 0, so the runner sets
+  `RUST_LOG=codex_mcp=warn` and the parser matches `MCP server startup failed server_name="..."`. This depends on Codex's log text and
+  is the most fragile part; the fixture pins today's wording.
+- **`error` items are warnings**, shown in the report, not failures (the captured ones are the MDM policy fallback and an unknown
+  model's metadata). `turn.failed` is a failure.
+- **A non-zero command exit is `status: "failed"`** in the real capture, so the parser does not look at `exit_code`.
+- **The judge is still `claude -p`.** Grading a Codex run needs Claude installed and logged in until the API judge backends exist.
+- **Mutation results:** cached-token subtraction, last-message-wins, server name, error flag, error text, stderr detection and its
+  de-duplication, the no-turn-completed failure, `turn.failed`, warnings, the header secret leaving the command line, the approve mode,
+  sse refusal, name validation, TOML escaping (quote, backslash, newline), `RUST_LOG`, `--ignore-user-config`, `--approve-for-me`,
+  the secret environment and the timeout each failed the suite. An exit-code check survived (the status already covers it), so it
+  was removed instead of tested.
+

@@ -22,7 +22,7 @@ public class SuiteLoaderTests
 		suite.Name.Should().Be("hello");
 		suite.Mcp.Should().ContainSingle().Which.Should().Match<McpServerSpec>(m => m.Name == "echo" && m.Type == "stdio" && m.Command == "./echo-mcp.sh");
 		suite.Scenarios.Select(s => s.Id).Should().Equal("uses-the-tool", "skips-the-tool");
-		suite.Scenarios[0].Checks.Should().Equal(new CalledCheck("echo/shout"), new MaxTurnsCheck(6));
+		suite.Scenarios[0].Checks.Should().Equal(new CalledCheck("echo/shout"));
 		suite.Scenarios[1].Checks.Should().Equal(new NotCalledCheck("shout"));
 	}
 

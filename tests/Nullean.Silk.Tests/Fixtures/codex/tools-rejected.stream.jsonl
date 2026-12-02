@@ -1,0 +1,10 @@
+{"type":"thread.started","thread_id":"01a237a9-e955-7eb1-9278-c616fecc08f8"}
+{"type":"item.completed","item":{"id":"item_0","type":"error","message":"Configured value for `approval_policy` is disallowed by requirements; falling back to required value UnlessTrusted. Details: invalid value for `approval_policy`: `Never` is not in the allowed set [UnlessTrusted, OnRequest] (set by MDM com.openai.codex:requirements_toml_base64)"}}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"I’ll create `hello.txt`, then run `cat hello.txt` to check its contents."}}
+{"type":"item.started","item":{"id":"item_2","type":"command_execution","command":"/bin/zsh -lc \"printf 'hi\\\\n' > hello.txt\ncat hello.txt\"","aggregated_output":"","exit_code":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_2","type":"command_execution","command":"/bin/zsh -lc \"printf 'hi\\\\n' > hello.txt\ncat hello.txt\"","aggregated_output":"","exit_code":null,"status":"failed"}}
+{"type":"item.started","item":{"id":"item_3","type":"file_change","changes":[{"path":"/private/var/folders/kv/wxc06v_s6sl9wtwkj149c5j80000gn/T/tmp.E0tDIWKot1/hello.txt","kind":"add"}],"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_3","type":"file_change","changes":[{"path":"/private/var/folders/kv/wxc06v_s6sl9wtwkj149c5j80000gn/T/tmp.E0tDIWKot1/hello.txt","kind":"add"}],"status":"failed"}}
+{"type":"item.completed","item":{"id":"item_4","type":"agent_message","text":"The tool approval process failed, so I couldn’t create `hello.txt` or run `cat hello.txt`. No output was produced."}}
+{"type":"turn.completed","usage":{"input_tokens":61011,"cached_input_tokens":40320,"cache_write_input_tokens":0,"output_tokens":206,"reasoning_output_tokens":39}}

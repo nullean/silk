@@ -44,6 +44,11 @@ public static class Report
 				CultureInfo.InvariantCulture,
 				$"**Tool calls:** {(r.Transcript.ToolCalls.Count == 0 ? "(none)" : string.Join(", ", r.Transcript.ToolCalls.Select(c => c.Qualified)))}"
 			);
+			if (r.Transcript.Warnings is { Count: > 0 } warnings)
+				sb.AppendLine(
+					CultureInfo.InvariantCulture,
+					$"**Agent warnings:** {string.Join(" | ", warnings.Select(w => w.Replace("\n", " ", StringComparison.Ordinal)))}"
+				);
 			if (UsageLine(r.Transcript.Usage) is { } usage)
 				sb.AppendLine(CultureInfo.InvariantCulture, $"**Usage:** {usage}");
 			if (r.StructuralViolations.Count > 0)

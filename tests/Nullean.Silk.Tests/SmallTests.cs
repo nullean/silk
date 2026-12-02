@@ -170,6 +170,15 @@ public class ReportTests
 	}
 
 	[Test]
+	public void The_report_shows_agent_warnings()
+	{
+		var run = Run([]) with { Warnings = ["approval policy fell back", "second"] };
+		var report = Report.Render("suite", "codex", [new ScenarioResult("scn", "p", run, new Verdict(true, "x"), [])]);
+
+		report.Should().Contain("**Agent warnings:** approval policy fell back | second");
+	}
+
+	[Test]
 	public void The_report_shows_tool_calls_violations_usage_and_the_answer()
 	{
 		var report = Report.Render("suite", "claude", [Result(true, "called forbidden tool 'd'")]);
