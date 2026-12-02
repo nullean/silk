@@ -38,6 +38,18 @@ public static class StructuralCheck
 				case NotActivatedCheck n when activated.Contains(n.Skill, StringComparer.Ordinal):
 					violations.Add($"activated forbidden skill '{n.Skill}'");
 					break;
+				case MaxCostCheck c:
+					if (transcript.Usage?.CostUsd is not { } cost)
+						violations.Add($"cannot check max_cost_usd {c.Usd}: the agent did not report a cost");
+					else if (cost > c.Usd)
+						violations.Add($"cost ${cost:0.0000}, more than the allowed ${c.Usd}");
+					break;
+				case MaxTokensCheck t:
+					if (transcript.Usage is not { InputTokens: not null } || transcript.Usage.OutputTokens is null)
+						violations.Add($"cannot check max_tokens {t.Tokens}: the agent did not report its tokens");
+					else if (transcript.Usage.InputTokens + transcript.Usage.OutputTokens is var total && total > t.Tokens)
+						violations.Add($"used {total} tokens, more than the allowed {t.Tokens}");
+					break;
 				case MaxTurnsCheck { } m:
 					if (transcript.Usage?.Turns is not { } turns)
 						violations.Add($"cannot check max_turns {m.Turns}: the agent did not report its turns");

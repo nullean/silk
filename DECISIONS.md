@@ -266,3 +266,30 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
   the known-skill filter for `none`, a missing expected trigger, the arm replacing the suite's skills, the missing-SKILL.md check, the
   recursive copy, the per-arm folder, and the triggers rate and exit code each failed the suite. One equivalent mutant: dropping the
   `continue` after the Skill-tool branch changes nothing, because a Skill call's input does not contain a SKILL.md path.
+
+## Outcome checks and caps (milestone 8)
+
+- **`outcome: <command>` grades the end state.** It is a shell command run after the agent and before teardown, in the suite's
+  folder, with the same environment as the hooks (`SILK_WORKSPACE`, `SILK_RUN_ID`, `SILK_SCENARIO` and the variables the setup
+  hooks printed). Exit 0 passes; any other exit, a timeout (two minutes) or a command that cannot start fails, with its stderr in the
+  message. Every outcome command runs, so one report shows all that failed. Like any deterministic check it overrides the judge.
+  It is evaluated by the trial runner, not by `StructuralCheck`, because it needs the live workspace.
+- **A saved run keeps its outcome result.** The workspace is deleted after a trial, so `silk grade` cannot run the command again. The
+  trial file records `outcomeViolations` and grading carries them over; a saved run from before this existed, for a scenario that now
+  has an outcome check, fails with "outcome checks were not recorded" instead of passing unchecked.
+- **`max_tokens` counts input plus output tokens**, not cache reads (the same convention the parsers use for input), and `max_cost_usd`
+  compares the cost the agent reported. Like `max_turns`, either fails when the agent does not report the number rather than pass
+  unchecked. Only Claude reports a cost; Codex and Cursor report tokens but no cost, ACP agents vary.
+- **`--max-cost-usd` is a run cap**: after each trial the reported costs are summed, and when they pass the cap the remaining trials
+  (and arms) are not run, the report for what ran is still written, and the exit code is 1. An agent that reports no cost cannot be
+  counted, and the run says so once instead of looking capped. The cap is checked after a trial, so one trial can overshoot it.
+- **Docker is not built.** There is no Docker on the machine this was developed on, and a sandbox is a security feature: it has to be
+  seen to isolate before it is trusted, and it needs the agent CLI and its login inside the image, which cannot be checked here.
+  Shipping it unverified would give false confidence, so the sandbox stays on the list. The seam it would need is a way to wrap each
+  runner's process start (every runner calls `ProcessRunner.RunAsync` directly today).
+- **Verified live, passing case only:** Claude wrote `result.txt`, the `outcome:` grep over the workspace passed, `max_cost_usd: 1` held
+  and `--max-cost-usd 2` did not trip. The failing paths are tested offline with a fake agent and real shell commands (the
+  POSIX-`test` cases are excluded on Windows); the cap tripping was not seen with a real agent.
+- **Mutation results:** both cap boundaries, the token sum, the first outcome command being skipped, the outcome not counting in `Pass`,
+  the trial file dropping the outcome, grading without a recorded outcome, the cost sum, the outer break and the exit code of the cap,
+  and the no-cost note each failed the suite.

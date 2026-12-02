@@ -58,7 +58,8 @@ internal sealed class SilkCli(
 		JudgeChoice judge,
 		int? trials,
 		CancellationToken cancellationToken,
-		string? arm = null
+		string? arm = null,
+		double? maxCostUsd = null
 	)
 	{
 		if (!TryLoad(suitePath, out var suite, out var suiteDirectory))
@@ -107,8 +108,13 @@ internal sealed class SilkCli(
 		var baseDirectory = outputDirectory ?? Path.Combine(currentDirectory, ".silk", "runs", $"{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}");
 		var runner = new TrialRunner(agent, judgeImplementation, environment, output);
 		List<(string? Name, List<ScenarioResult> Results, string Directory)> done = [];
+		double spent = 0;
+		var warnedNoCost = false;
+		var capped = false;
 		foreach (var (armName, armSkills) in arms)
 		{
+			if (capped)
+				break;
 			if (armName is not null)
 				output.WriteLine($"##### arm {armName} #####");
 			List<ScenarioResult> results = [];
@@ -124,8 +130,27 @@ internal sealed class SilkCli(
 					results.Add(result);
 					if (result.StructuralViolations.Count > 0)
 						output.WriteLine($"  structural violation(s): {string.Join("; ", result.StructuralViolations)}");
+					if (result.OutcomeViolations is { Count: > 0 } outcomeViolations)
+						output.WriteLine($"  outcome violation(s): {string.Join("; ", outcomeViolations)}");
 					output.WriteLine($"  {(result.Pass ? "PASS" : "FAIL")}: {result.Verdict.Reasons}");
+					if (result.Transcript.Usage?.CostUsd is { } cost)
+						spent += cost;
+					else if (maxCostUsd is not null && !warnedNoCost)
+					{
+						warnedNoCost = true;
+						output.WriteLine($"  note: {agent.Name} does not report a cost, so --max-cost-usd cannot count its runs.");
+					}
+
+					if (maxCostUsd is { } cap && spent > cap)
+					{
+						capped = true;
+						output.WriteLine($"  stopping: spent ${spent:0.0000}, over the --max-cost-usd cap of ${cap}; the remaining trials were not run.");
+						break;
+					}
 				}
+
+				if (capped)
+					break;
 			}
 
 			var directory = arms.Count > 1 && armName is not null ? Path.Combine(baseDirectory, armName) : baseDirectory;
@@ -179,6 +204,8 @@ internal sealed class SilkCli(
 		}
 
 		var all = done.SelectMany(d => d.Results).ToList();
+		if (capped)
+			return ExitCode.Failed;
 		if (all.Any(r => r.Transcript.RunFailed && r.Transcript.FinalAnswer is null))
 			return ExitCode.Io;
 		return all.All(r => r.Pass) ? ExitCode.Ok : ExitCode.Failed;
@@ -253,6 +280,9 @@ internal sealed class SilkCli(
 			["agent"] = agent,
 			["prompt"] = result.Prompt,
 			["transcript"] = TranscriptJson.ToJson(result.Transcript),
+			["outcomeViolations"] = result.OutcomeViolations is null
+				? null
+				: new JsonArray([.. result.OutcomeViolations.Select(v => (JsonNode?)JsonValue.Create(v))]),
 		}.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
 
 	/// <summary>
@@ -294,6 +324,7 @@ internal sealed class SilkCli(
 			{
 				string prompt;
 				Transcript transcript;
+				List<string>? outcome = null;
 				try
 				{
 					var root = JsonNode.Parse(await File.ReadAllTextAsync(file, cancellationToken).ConfigureAwait(false)) as JsonObject ??
@@ -301,6 +332,11 @@ internal sealed class SilkCli(
 					agentName ??= root["agent"]?.GetValue<string>();
 					prompt = root["prompt"]?.GetValue<string>() ?? throw new FormatException("no prompt.");
 					transcript = TranscriptJson.FromJson(root["transcript"]);
+					// an outcome check needs the agent's workspace, which is gone, so grading again keeps what the run recorded
+					if (root["outcomeViolations"] is JsonArray recorded)
+						outcome = [.. recorded.Select(n => n!.GetValue<string>())];
+					else if (scenario.Checks.OfType<OutcomeCheck>().Any())
+						outcome = ["outcome checks were not recorded in this saved run, so they cannot be re-checked"];
 				}
 				catch (Exception e) when (e is FormatException or IOException or System.Text.Json.JsonException or InvalidOperationException)
 				{
@@ -318,7 +354,8 @@ internal sealed class SilkCli(
 					transcript,
 					verdict,
 					Checking.StructuralCheck.Violations(scenario, transcript, suite.SkillNames),
-					trial
+					trial,
+					outcome
 				);
 				results.Add(result);
 				output.WriteLine($"  {(result.Pass ? "PASS" : "FAIL")}: {result.Verdict.Reasons}");

@@ -14,17 +14,19 @@ namespace Nullean.Silk.Reporting;
 /// <param name="Verdict">The judge's verdict.</param>
 /// <param name="StructuralViolations">The deterministic checks that did not hold.</param>
 /// <param name="Trial">Which trial of the scenario this is, from 1.</param>
+/// <param name="OutcomeViolations">The <c>outcome:</c> commands that did not exit 0, with what they said. Null or empty means they all passed, or there were none.</param>
 public sealed record ScenarioResult(
 	string ScenarioId,
 	string Prompt,
 	Transcript Transcript,
 	Verdict Verdict,
 	IReadOnlyList<string> StructuralViolations,
-	int Trial = 1
+	int Trial = 1,
+	IReadOnlyList<string>? OutcomeViolations = null
 )
 {
-	/// <summary>A structural violation always fails the scenario, whatever the judge said: these are facts, not opinion.</summary>
-	public bool Pass => Verdict.Pass && StructuralViolations.Count == 0;
+	/// <summary>A structural or outcome violation always fails the scenario, whatever the judge said: these are facts, not opinion.</summary>
+	public bool Pass => Verdict.Pass && StructuralViolations.Count == 0 && (OutcomeViolations ?? []).Count == 0;
 }
 
 /// <summary>Renders results as markdown.</summary>
@@ -75,6 +77,8 @@ public static class Report
 				sb.AppendLine(CultureInfo.InvariantCulture, $"**Usage:** {usage}");
 			if (r.StructuralViolations.Count > 0)
 				sb.AppendLine(CultureInfo.InvariantCulture, $"**Structural violations:** {string.Join("; ", r.StructuralViolations)}");
+			if (r.OutcomeViolations is { Count: > 0 } outcome)
+				sb.AppendLine(CultureInfo.InvariantCulture, $"**Outcome violations:** {string.Join("; ", outcome)}");
 			if (r.Verdict.Criteria is { Count: > 0 } criteria)
 			{
 				sb.AppendLine(CultureInfo.InvariantCulture, $"**Judge verdict:** {(r.Verdict.Pass ? "pass" : "fail")}");
