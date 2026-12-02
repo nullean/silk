@@ -5,8 +5,10 @@ using Nullean.Silk.Transcripts;
 
 namespace Nullean.Silk.Tests;
 
-internal sealed class FakeAgent(Func<TrialSpec, Transcript> run) : IAgentRunner
+internal sealed class FakeAgent(Func<TrialSpec, Transcript> run, string? skillsDirectory = null) : IAgentRunner
 {
+	public string? SkillsDirectory { get; } = skillsDirectory;
+
 	public List<TrialSpec> Specs { get; } = [];
 
 	public string Name => "fake";

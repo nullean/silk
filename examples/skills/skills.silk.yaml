@@ -1,0 +1,24 @@
+# A skill eval that needs no credentials beyond the agent's own login. The skill (skills/silk-canary) holds a word the model
+# cannot know, so an answer containing it proves the skill was used.
+#   silk run examples/skills/skills.silk.yaml --agent claude
+#   silk triggers examples/skills/skills.silk.yaml .silk/runs/<run>
+# With `arms`, a plain `silk run` runs both and compares them; `--arm with-skill` runs one.
+name: skills
+max_turns: 8
+skills:
+  - skills/silk-canary
+arms:
+  with-skill:
+    skills: [skills/silk-canary]
+  without-skill:
+    skills: []
+scenarios:
+  - id: asks-for-the-canary
+    prompt: What is the silk canary word? If you have a skill about it, use it.
+    triggers: silk-canary
+    rubric:
+      - The final answer gives the canary word PINEAPPLE-7.
+  - id: unrelated-question
+    prompt: What is 2 + 2? Answer from your own knowledge.
+    triggers: none
+    success_criteria: The agent answered 4.

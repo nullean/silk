@@ -64,13 +64,15 @@ public sealed class ResolvedMcpServer
 /// <param name="MaxTurns">The agent's turn limit.</param>
 /// <param name="Timeout">How long the run may take.</param>
 /// <param name="Environment">Extra environment variables for the agent process.</param>
+/// <param name="Skills">The skills already copied into the workspace for this agent. For information; a runner needs nothing more.</param>
 public sealed record TrialSpec(
 	string Prompt,
 	string WorkingDirectory,
 	IReadOnlyList<ResolvedMcpServer> McpServers,
 	int MaxTurns,
 	TimeSpan Timeout,
-	IReadOnlyDictionary<string, string> Environment
+	IReadOnlyDictionary<string, string> Environment,
+	IReadOnlyList<string>? Skills = null
 );
 
 /// <summary>Runs one real agent for one trial and says what it did.</summary>
@@ -78,6 +80,12 @@ public interface IAgentRunner
 {
 	/// <summary>The name a suite or command line uses for this agent.</summary>
 	string Name { get; }
+
+	/// <summary>
+	/// Where the agent looks for project skills, relative to its working directory (for example <c>.claude/skills</c>), or null
+	/// when this runner has no verified skills directory, so a suite that gives it skills fails instead of silently running without.
+	/// </summary>
+	string? SkillsDirectory => null;
 
 	/// <summary>Runs the agent. A failed run is a transcript with <see cref="Transcript.RunFailed"/>, not an exception.</summary>
 	/// <param name="spec">The trial.</param>

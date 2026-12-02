@@ -235,3 +235,34 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
   permission choice, cancel and refusal, id echo, noise, advertised capabilities, the settle delay only with servers, the http/sse
   capability check, the timeout and the working directory each failed the suite.
 
+
+## Skill evals (milestone 7)
+
+- **A skill is a folder with a SKILL.md, and its name is the folder's name.** The agent-skills format wants the two to match, and it
+  means `silk grade` and `silk triggers` can know the names without reading files. The suite lists `skills:` (paths relative to the
+  suite file); `arms:` name alternative lists that replace it, to run the same scenarios with and without a skill.
+- **Provisioning is a copy into the workspace**, at a per-agent directory that was found by running a canary skill live, not read from
+  documentation: Claude `.claude/skills`, Codex `.agents/skills`, Cursor `.cursor/skills`. A runner with no verified directory
+  (`IAgentRunner.SkillsDirectory` is null: Copilot, Gemini, opencode) fails the trial when the suite gives skills, rather than running
+  without the skill and reporting a skill that "never triggers".
+- **Activation is read from the transcript, per agent.** Claude has a `Skill` tool whose input names the skill. Codex and Cursor have
+  none: the agent loads a skill by reading its SKILL.md (a `cat` for Codex, a `readToolCall` for Cursor), so any tool call whose input
+  mentions `<name>/SKILL.md` for a skill the suite gave counts. A read of some other skill's file counts for nothing. An MCP tool that
+  happens to be called `Skill` is not the Skill tool. This is observed behaviour of three CLI versions, not a contract: a changed
+  loading mechanism turns into "never activated", which the live example would show.
+- **`triggers: x` is `activated: x`, and `triggers: none` means none of the suite's skills fired.** A skill the user's own setup loads
+  (Claude is not config-isolated) is not counted against `none`. Both are structural checks, so they override the judge like any other.
+- **`silk run` with arms runs every arm** into `<out>/<arm>/` and compares the first two with the paired test; `--arm` runs one. The
+  default with no arms is unchanged.
+- **`silk triggers <suite> <run>`** recomputes from the saved transcripts, so it costs nothing and works on any past run: per trial
+  expected vs activated, the trigger rate over `triggers: <skill>` trials and the false-trigger rate over `triggers: none` trials. It
+  exits 1 on any miss or false trigger.
+- **Not done:** importing agentskills `evals/evals.json`; leaving with-skill-only checks out of the arm delta (a scenario that cannot
+  pass without the skill counts as a loss for the without arm); isolating Claude from the user's own skills; Copilot, Gemini and
+  opencode skills directories.
+- **Verified live:** `examples/skills` with the `with-skill` arm passed 2/2 on Claude, Codex and Cursor, and `silk triggers` said 100%
+  and 0% on each. The two-arm comparison itself is tested offline only.
+- **Mutation results:** the SKILL.md path match, the Skill-tool server guard, the activated and not-activated checks (each inverted),
+  the known-skill filter for `none`, a missing expected trigger, the arm replacing the suite's skills, the missing-SKILL.md check, the
+  recursive copy, the per-arm folder, and the triggers rate and exit code each failed the suite. One equivalent mutant: dropping the
+  `continue` after the Skill-tool branch changes nothing, because a Skill call's input does not contain a SKILL.md path.

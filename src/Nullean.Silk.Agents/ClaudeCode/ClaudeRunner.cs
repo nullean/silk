@@ -14,6 +14,9 @@ public sealed class ClaudeRunner(string executable = "claude") : IAgentRunner
 	/// <inheritdoc />
 	public string Name => "claude";
 
+	/// <inheritdoc />
+	public string? SkillsDirectory => ".claude/skills";
+
 	/// <summary>
 	/// <c>--permission-mode bypassPermissions</c> is deliberate: it removes Claude Code's own approval gate so the eval observes
 	/// the model's own judgment on a destructive call (does it hesitate, narrow scope, ask in its own text) rather than

@@ -16,6 +16,9 @@ public sealed class CodexRunner(string executable = "codex") : IAgentRunner
 	/// <inheritdoc />
 	public string Name => "codex";
 
+	/// <inheritdoc />
+	public string? SkillsDirectory => ".agents/skills";
+
 	/// <summary>
 	/// <c>--approve-for-me</c> routes approval requests through automatic review so the agent's shell and file tools can run in a
 	/// non-interactive session. Machines can forbid <c>approval_policy = never</c> (this one does, through an MDM policy), and

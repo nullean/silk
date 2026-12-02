@@ -33,6 +33,14 @@ public sealed record NotCalledCheck(string Tool) : Check;
 /// <param name="Turns">The most turns allowed.</param>
 public sealed record MaxTurnsCheck(int Turns) : Check;
 
+/// <summary>The agent must have activated (loaded) this skill.</summary>
+/// <param name="Skill">The skill's name, which is its folder's name.</param>
+public sealed record ActivatedCheck(string Skill) : Check;
+
+/// <summary>The agent must not have activated this skill.</summary>
+/// <param name="Skill">The skill's name, which is its folder's name.</param>
+public sealed record NotActivatedCheck(string Skill) : Check;
+
 /// <summary>One scenario: a prompt, what success looks like, and the checks that are facts rather than opinion.</summary>
 /// <param name="Id">A stable id, unique within the suite.</param>
 /// <param name="Prompt">What the agent is asked. <c>{{run_id}}</c> and <c>{{env.NAME}}</c> are filled in per trial.</param>
@@ -41,6 +49,7 @@ public sealed record MaxTurnsCheck(int Turns) : Check;
 /// <param name="Setup">Shell commands run before the agent, in the suite's folder.</param>
 /// <param name="Teardown">Shell commands run after the agent, always.</param>
 /// <param name="Rubric">Criteria the judge rules on one by one: pass, fail or unknown, each with a quote as evidence.</param>
+/// <param name="Triggers">The skill this prompt should activate, or <c>none</c> when it should activate none of the suite's skills. Null states no expectation.</param>
 public sealed record Scenario(
 	string Id,
 	string Prompt,
@@ -48,7 +57,8 @@ public sealed record Scenario(
 	IReadOnlyList<Check> Checks,
 	IReadOnlyList<string> Setup,
 	IReadOnlyList<string> Teardown,
-	IReadOnlyList<string>? Rubric = null
+	IReadOnlyList<string>? Rubric = null,
+	string? Triggers = null
 )
 {
 	/// <summary>What the judge grades: the rubric, then the success criteria when both are given. Never empty for a loaded suite.</summary>
@@ -64,6 +74,8 @@ public sealed record Scenario(
 /// <param name="TimeoutSeconds">How long one agent run may take.</param>
 /// <param name="Scenarios">The scenarios, in file order.</param>
 /// <param name="Trials">How many times each scenario runs by default.</param>
+/// <param name="Skills">Folders of skills (each holds a SKILL.md) given to the agent, relative to the suite file. A skill's name is its folder's name.</param>
+/// <param name="Arms">Named variants of the skills given, to compare the same scenarios with and without a skill. Each arm replaces <paramref name="Skills"/>.</param>
 public sealed record Suite(
 	string Name,
 	IReadOnlyList<McpServerSpec> Mcp,
@@ -72,5 +84,21 @@ public sealed record Suite(
 	int MaxTurns,
 	int TimeoutSeconds,
 	IReadOnlyList<Scenario> Scenarios,
-	int Trials = 1
-);
+	int Trials = 1,
+	IReadOnlyList<string>? Skills = null,
+	IReadOnlyDictionary<string, IReadOnlyList<string>>? Arms = null
+)
+{
+	/// <summary>Every skill name the suite can give an agent, across all arms.</summary>
+	public IReadOnlyList<string> SkillNames =>
+		[
+			.. (Skills ?? [])
+				.Concat((Arms ?? new Dictionary<string, IReadOnlyList<string>>()).Values.SelectMany(a => a))
+				.Select(SkillName)
+				.Distinct(StringComparer.Ordinal)
+		];
+
+	/// <summary>A skill's name: the last segment of its folder.</summary>
+	/// <param name="path">The skill folder.</param>
+	public static string SkillName(string path) => Path.GetFileName(path.TrimEnd('/', '\\'));
+}

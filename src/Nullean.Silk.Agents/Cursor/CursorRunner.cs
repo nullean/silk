@@ -18,6 +18,9 @@ public sealed class CursorRunner(string executable = "cursor-agent") : IAgentRun
 	/// <inheritdoc />
 	public string Name => "cursor";
 
+	/// <inheritdoc />
+	public string? SkillsDirectory => ".cursor/skills";
+
 	/// <summary>
 	/// <c>--force</c> lets the agent run its own tools without asking (as Claude's bypassPermissions does), <c>--approve-mcps</c> approves
 	/// the suite's servers, and <c>--trust</c> trusts the temporary workspace.

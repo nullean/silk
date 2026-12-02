@@ -26,7 +26,14 @@ public sealed partial class TrialRunner(IAgentRunner agent, IJudge judge, Func<s
 	/// <param name="suiteDirectory">The suite file's folder, where hooks run.</param>
 	/// <param name="scenario">The scenario.</param>
 	/// <param name="cancellationToken">Cancels the trial.</param>
-	public async Task<ScenarioResult> RunAsync(Suite suite, string suiteDirectory, Scenario scenario, CancellationToken cancellationToken)
+	/// <param name="skillFolders">The skill folders to give the agent, relative to the suite folder; null for the suite's own.</param>
+	public async Task<ScenarioResult> RunAsync(
+		Suite suite,
+		string suiteDirectory,
+		Scenario scenario,
+		CancellationToken cancellationToken,
+		IReadOnlyList<string>? skillFolders = null
+	)
 	{
 		var runId = Guid.NewGuid().ToString("N")[..8];
 		var workspace = Path.Combine(Path.GetTempPath(), "silk-" + runId);
@@ -43,6 +50,7 @@ public sealed partial class TrialRunner(IAgentRunner agent, IJudge judge, Func<s
 				);
 
 			prompt = Fill(scenario.Prompt, runId, variables);
+			var skillNames = ProvisionSkills(skillFolders ?? suite.Skills ?? [], suiteDirectory, workspace);
 			var servers = suite.Mcp.Select(s => Resolve(s, suiteDirectory)).ToList();
 			log.WriteLine($"  running {agent.Name}...");
 			var spec = new TrialSpec(
@@ -51,14 +59,15 @@ public sealed partial class TrialRunner(IAgentRunner agent, IJudge judge, Func<s
 				servers,
 				suite.MaxTurns,
 				TimeSpan.FromSeconds(suite.TimeoutSeconds),
-				new Dictionary<string, string>(variables)
+				new Dictionary<string, string>(variables),
+				skillNames
 			);
 			var transcript = await agent.RunAsync(spec, cancellationToken).ConfigureAwait(false);
 			log.WriteLine($"  tool calls: {(transcript.ToolCalls.Count == 0 ? "(none)" : string.Join(", ", transcript.ToolCalls.Select(c => c.Qualified)))}");
 
 			log.WriteLine("  grading...");
 			var verdict = await judge.GradeAsync(new JudgeRequest(prompt, scenario.Criteria), transcript, cancellationToken).ConfigureAwait(false);
-			return new ScenarioResult(scenario.Id, prompt, transcript, verdict, StructuralCheck.Violations(scenario, transcript));
+			return new ScenarioResult(scenario.Id, prompt, transcript, verdict, StructuralCheck.Violations(scenario, transcript, suite.SkillNames));
 		}
 		catch (Exception e) when (e is InvalidOperationException or IOException)
 		{
@@ -99,6 +108,39 @@ public sealed partial class TrialRunner(IAgentRunner agent, IJudge judge, Func<s
 				// a leftover temp folder is harmless
 			}
 		}
+	}
+
+	/// <summary>
+	/// Copies each skill folder into the agent's skills directory inside the workspace, so the agent finds exactly these (plus
+	/// whatever the agent itself loads from the user's own setup, which silk cannot hide for every agent).
+	/// </summary>
+	private List<string> ProvisionSkills(IReadOnlyList<string> folders, string suiteDirectory, string workspace)
+	{
+		List<string> names = [];
+		if (folders.Count == 0)
+			return names;
+		var target = agent.SkillsDirectory ??
+			throw new InvalidOperationException($"the suite gives the agent skills, but silk has no verified skills folder for '{agent.Name}'.");
+		foreach (var folder in folders)
+		{
+			var source = Path.GetFullPath(folder, suiteDirectory);
+			if (!File.Exists(Path.Combine(source, "SKILL.md")))
+				throw new InvalidOperationException($"skill folder '{folder}' has no SKILL.md (looked in {source}).");
+			var name = Suite.SkillName(source);
+			CopyDirectory(source, Path.Combine(workspace, target, name));
+			names.Add(name);
+		}
+
+		return names;
+	}
+
+	private static void CopyDirectory(string source, string destination)
+	{
+		Directory.CreateDirectory(destination);
+		foreach (var file in Directory.GetFiles(source))
+			File.Copy(file, Path.Combine(destination, Path.GetFileName(file)), overwrite: true);
+		foreach (var directory in Directory.GetDirectories(source))
+			CopyDirectory(directory, Path.Combine(destination, Path.GetFileName(directory)));
 	}
 
 	private ResolvedMcpServer Resolve(McpServerSpec s, string suiteDirectory) =>
