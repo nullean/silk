@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Nullean.Silk</RootNamespace>
+    <Description>Evaluate MCP servers and agent skills by driving real agent CLIs against scenarios: normalized transcripts, deterministic checks, LLM rubric judging, trials and paired comparisons.</Description>
+    <PackageTags>agents;mcp;skills;evaluation;llm-as-a-judge;claude-code;codex</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SharpYaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nullean.Silk.Tests" />
+  </ItemGroup>
+
+</Project>

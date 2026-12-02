@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Nullean.Silk/Nullean.Silk.csproj" />
+    <Project Path="src/Nullean.Silk.Cli/Nullean.Silk.Cli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Nullean.Silk.Tests/Nullean.Silk.Tests.csproj" />
+  </Folder>
+</Solution>
