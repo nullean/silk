@@ -296,14 +296,14 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
 
 ## Docker sandbox, `silk agents` and `silk import-evals` (closing milestones 7 and 8)
 
-- **The Docker sandbox exists but has never touched a real Docker.** There is none on the machine this was built on. It is
+- **The Docker sandbox was first tested without Docker, then run on a real one** (see the last bullet of this section). It is
   `ISandbox`, a seam in `ProcessRunner.RunAsync` that rewrites an agent command into `docker run --rm --init --name silk-<id> -v
   <ws>:<ws> -w <ws> [--network n] -e NAME... <image> <agent> <args>`, tested against a fake `docker` script that records its
   arguments (and prints a real Claude capture). What that proves: the command shape, that values never appear on the command line
   (`-e NAME` takes the value from the docker client's environment), the container is killed by name on timeout, and that the agent's
   output is parsed as usual. What it does not prove: that the image runs the agent, that Docker Desktop can mount the macOS temp
-  folder, that the agent can log in inside the container, that anything is actually isolated. Treat it as unverified until
-  one real run.
+  folder, that the agent can log in inside the container, that anything is actually isolated: the first draft of this
+  section said to treat it as unverified until one real run, and the last bullet records that run.
 - **Same path inside and out**, because the workspace path appears in the prompt, the MCP config and the transcript. Stdio MCP
   servers named by a host path do not exist in the image: use http servers or bake the server in.
 - **Suite syntax:** `environment.sandbox: local` (default) or `{docker: {image, env: [NAME...], network}}`. `env` takes names only
@@ -388,3 +388,15 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
   criteria. Only the first two arms are compared, as in the existing comparison.
 - Not done: the other half of the same guidance, leaving checks that can only pass with the skill (`activated:`) out of the delta.
 - **Mutation results:** both arms' flags, unknown counting as a pass, the scenario in the key and the CLI printing each failed the suite.
+
+- **Run on real Docker (OrbStack, Docker 29.8, linux/arm64), with a stand-in agent.** The image was alpine with a `claude` script that
+  records where it ran and prints a captured Claude stream; the suite used `sandbox: {docker: {image, env: [SILK_TEST_SECRET],
+  network: none}}` and an `outcome:` check over the workspace. Observed: the agent ran on Linux with its working directory equal to
+  the host workspace path (the macOS temp folder mounts fine under OrbStack); a variable passed by name was visible inside and never on
+  a command line; a file the container wrote was visible on the host (the mount is read-write); `network: none` was accepted; the
+  stream parsed and the scenario passed; `--rm` left no container. A second run with an agent that sleeps and `timeout_seconds: 4`
+  ended after about 4 seconds as "timed out after 00:00:04" and `docker ps -a` showed no `silk-*` container left behind.
+- **Still not verified:** a real agent CLI inside an image (it needs an image with the CLI installed and a way to log in that does
+  not put credentials in the image or the suite, such as an API key variable passed by name: not tried), Docker Desktop (OrbStack
+  was used), Windows containers, and any security claim. The sandbox limits where the agent's files and network go; it is not
+  presented as a hardened boundary.
