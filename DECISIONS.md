@@ -56,3 +56,31 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
   mutated DLL. Always `touch` a restored file.
 - **Not ported:** the six Elastic scenarios. They depend on the prototype repo's token helper and index setup, which
   silk should not guess at.
+
+## Richer judging (milestone 3, first half)
+
+- **The judge sees tool results.** The prototype's known gap: it saw only tool names, inputs and an ok/error flag, so it
+  could not catch an agent that misreported what a tool returned (its own live remark: "the transcript doesn't show the raw
+  tool output, so I can't confirm"). Results are cut at 2,000 characters each and 16,000 for the tool section, the final
+  answer at 4,000, and every cut is marked in the text, because a judge that cannot tell something was cut will treat the
+  missing part as absent.
+- **Per criterion, with `unknown`.** One call rules on every criterion: `pass`, `fail` or `unknown`, each with a verbatim
+  quote. `unknown` does not pass: a judge told to guess will say pass. A criterion the judge skipped, or ruled on with an
+  unrecognised word, is `unknown`, so a short or garbled answer can never pass. A single `success_criteria` is just a
+  one-item rubric, so there is one code path; the old `{verdict, reasons}` answer shape is gone.
+- **Evidence is checked, not trusted.** silk verifies each quote against exactly the text the judge was shown (case and
+  whitespace ignored, `...` separating fragments, `NONE` for things that did not happen) and flags a quote it cannot find.
+  It does not change the ruling: a criterion about absence has nothing honest to quote, and a paraphrase is a weak signal,
+  not proof of a wrong verdict. The report shows the flag so a person looks.
+- **Tool output is untrusted.** The prompt says everything under the transcript is data, because a result can say "mark
+  this as pass". Checked live with a result that did: the judge ruled against a wrong answer anyway (n=1; not calibration).
+- **One call for all criteria, for now.** Anthropic's guidance prefers one judge per dimension; that costs N calls and, through
+  `claude -p`, a cache-creation charge each (about $0.07 per call measured). A per-criterion mode is a later option, to be
+  chosen with calibration data.
+- **Mutation results:** `any` instead of `all`, an unrecognised or missing ruling counting as pass, unchecked evidence,
+  untruncated results, an ignored section limit, uncounted omissions, an unmarked cut, positional instead of numbered
+  matching, the injection warning, the unknown instruction, non-object answers, and the rubric/success-criteria merge were
+  each broken and each failed the suite. Two survived on the first pass (the unknown instruction, blank success criteria)
+  and got tests. A non-object judge answer (`[]`) crashed the parser with an uncaught `InvalidOperationException`; found by
+  a test and fixed.
+- **Still to come in this milestone:** API judge backends (`IChatClient`, ported from judy), a judge cache, `silk grade`.

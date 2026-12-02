@@ -38,6 +38,37 @@ public class SuiteLoaderTests
 	}
 
 	[Test]
+	public void A_rubric_loads_and_can_stand_in_for_success_criteria()
+	{
+		var suite = SuiteLoader.Parse("name: s\nscenarios:\n  - id: a\n    prompt: p\n    rubric:\n      - first\n      - second");
+
+		suite.Scenarios.Single().Rubric.Should().Equal("first", "second");
+		suite.Scenarios.Single().Criteria.Should().Equal("first", "second");
+	}
+
+	[Test]
+	public void Success_criteria_and_a_rubric_are_both_graded_rubric_first()
+	{
+		var suite = SuiteLoader.Parse("name: s\nscenarios:\n  - id: a\n    prompt: p\n    success_criteria: overall\n    rubric: [first]");
+
+		suite.Scenarios.Single().Criteria.Should().Equal("first", "overall");
+	}
+
+	[Test]
+	public void Blank_success_criteria_is_not_a_criterion_and_real_ones_are_trimmed()
+	{
+		new Scenario("a", "p", "   ", [], [], [], ["r"]).Criteria.Should().Equal("r");
+		new Scenario("a", "p", "  overall  ", [], [], []).Criteria.Should().Equal("overall");
+	}
+
+	[Test]
+	public void An_empty_rubric_item_is_a_format_error() =>
+		((Action)(() => SuiteLoader.Parse("name: s\nscenarios:\n  - id: a\n    prompt: p\n    rubric: [first, \"\"]")))
+			.Should()
+			.Throw<FormatException>()
+			.WithMessage("*empty rubric item*");
+
+	[Test]
 	public void Hooks_and_http_servers_with_headers_load()
 	{
 		var suite = SuiteLoader.Parse(
@@ -66,7 +97,7 @@ public class SuiteLoaderTests
 	[Arguments("name: s", "needs scenarios")]
 	[Arguments("name: s\nscenarios: []", "no scenarios")]
 	[Arguments("name: s\nscenarios:\n  - id: a\n    success_criteria: c", "needs a prompt")]
-	[Arguments("name: s\nscenarios:\n  - id: a\n    prompt: p", "needs success_criteria")]
+	[Arguments("name: s\nscenarios:\n  - id: a\n    prompt: p", "needs success_criteria or a rubric")]
 	[Arguments("name: s\nscenarios:\n  - prompt: p\n    success_criteria: c", "needs an id")]
 	[Arguments("name: s\nscenarios:\n  - {id: a, prompt: p, success_criteria: c}\n  - {id: a, prompt: p, success_criteria: c}", "duplicate scenario id 'a'")]
 	[Arguments("name: s\nscenarios:\n  - {id: a, prompt: p, success_criteria: c, checks: [{called_not: x}]}", "unknown check 'called_not'")]

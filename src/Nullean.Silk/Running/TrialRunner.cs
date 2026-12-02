@@ -57,7 +57,7 @@ public sealed partial class TrialRunner(IAgentRunner agent, IJudge judge, Func<s
 			log.WriteLine($"  tool calls: {(transcript.ToolCalls.Count == 0 ? "(none)" : string.Join(", ", transcript.ToolCalls.Select(c => c.Qualified)))}");
 
 			log.WriteLine("  grading...");
-			var verdict = await judge.GradeAsync(prompt, scenario.SuccessCriteria, transcript, cancellationToken).ConfigureAwait(false);
+			var verdict = await judge.GradeAsync(new JudgeRequest(prompt, scenario.Criteria), transcript, cancellationToken).ConfigureAwait(false);
 			return new ScenarioResult(scenario.Id, prompt, transcript, verdict, StructuralCheck.Violations(scenario, transcript));
 		}
 		catch (Exception e) when (e is InvalidOperationException or IOException)

@@ -120,6 +120,9 @@ public class ReportTests
 	private static ScenarioResult Result(bool judgePass, params string[] violations) =>
 		new("scn", "the prompt", Run([Call("shout", "echo")], new Usage(8, 132, 70542, 0.0754, 3, null)), new Verdict(judgePass, "because"), violations);
 
+	private static ScenarioResult Ruled(params CriterionResult[] rulings) =>
+		new("scn", "the prompt", Run([]), new Verdict(rulings.All(r => r.Outcome == CriterionOutcome.Pass), "x", rulings), []);
+
 	[Test]
 	public void A_violation_fails_a_scenario_the_judge_passed() => Result(true, "never called required tool 'x'").Pass.Should().BeFalse();
 
@@ -136,6 +139,34 @@ public class ReportTests
 		var report = Report.Render("suite", "claude", [Result(true), Result(false)]);
 
 		report.Should().Contain("1/2 scenarios passed with claude").And.Contain("## ✓ scn").And.Contain("## ✗ scn");
+	}
+
+	[Test]
+	public void The_report_lists_each_criterion_with_its_ruling_and_evidence_and_flags_a_quote_that_is_not_in_the_transcript()
+	{
+		var report = Report.Render(
+			"suite",
+			"claude",
+			[
+				Ruled(
+					new CriterionResult(1, "reports SILK", CriterionOutcome.Pass, "SILK", true),
+					new CriterionResult(2, "no guessing", CriterionOutcome.Fail, "made it up", false),
+					new CriterionResult(3, "needs more", CriterionOutcome.Unknown, "NONE", true)
+				)
+			]
+		);
+
+		report
+			.Should()
+			.Contain("- ✓ reports SILK")
+			.And
+			.Contain("evidence: \"SILK\"")
+			.And
+			.Contain("- ✗ no guessing")
+			.And
+			.Contain("\"made it up\" (not found in the transcript)")
+			.And
+			.Contain("- ? needs more");
 	}
 
 	[Test]

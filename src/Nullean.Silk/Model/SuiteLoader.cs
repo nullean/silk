@@ -99,8 +99,11 @@ public static class SuiteLoader
 		if (string.IsNullOrWhiteSpace(prompt))
 			throw new FormatException($"scenario '{id}' needs a prompt.");
 		var criteria = map["success_criteria"].AsString($"{id}.success_criteria");
-		if (string.IsNullOrWhiteSpace(criteria))
-			throw new FormatException($"scenario '{id}' needs success_criteria.");
+		var rubric = map["rubric"].AsStringList($"{id}.rubric");
+		if (string.IsNullOrWhiteSpace(criteria) && rubric.Count == 0)
+			throw new FormatException($"scenario '{id}' needs success_criteria or a rubric.");
+		if (rubric.Any(string.IsNullOrWhiteSpace))
+			throw new FormatException($"scenario '{id}' has an empty rubric item.");
 
 		List<Check> checks = [];
 		foreach (var node in map["checks"].AsSeq($"{id}.checks")?.Items ?? [])
@@ -118,6 +121,6 @@ public static class SuiteLoader
 			});
 		}
 
-		return new Scenario(id, prompt, criteria, checks, map["setup"].AsStringList($"{id}.setup"), map["teardown"].AsStringList($"{id}.teardown"));
+		return new Scenario(id, prompt, criteria, checks, map["setup"].AsStringList($"{id}.setup"), map["teardown"].AsStringList($"{id}.teardown"), rubric);
 	}
 }

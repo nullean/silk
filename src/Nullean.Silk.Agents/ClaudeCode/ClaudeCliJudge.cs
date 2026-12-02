@@ -15,9 +15,9 @@ namespace Nullean.Silk.Agents.ClaudeCode;
 public sealed class ClaudeCliJudge : IJudge
 {
 	/// <inheritdoc />
-	public async Task<Verdict> GradeAsync(string prompt, string successCriteria, Transcript transcript, CancellationToken cancellationToken)
+	public async Task<Verdict> GradeAsync(JudgeRequest request, Transcript transcript, CancellationToken cancellationToken)
 	{
-		var judgePrompt = JudgeFormat.BuildPrompt(prompt, successCriteria, transcript);
+		var judgePrompt = JudgeFormat.BuildPrompt(request, transcript);
 		ProcessResult result;
 		try
 		{
@@ -35,14 +35,16 @@ public sealed class ClaudeCliJudge : IJudge
 			return new Verdict(false, e.Message);
 		}
 
-		return ParseEnvelope(result.StdOut, !result.TimedOut, result.StdErr);
+		return ParseEnvelope(result.StdOut, !result.TimedOut, result.StdErr, request, transcript);
 	}
 
 	/// <summary>Reads the <c>--output-format json</c> envelope and the verdict inside it. Separate from the process so it is testable.</summary>
 	/// <param name="stdout">What the judge process wrote.</param>
 	/// <param name="processExited">False when the judge was killed on timeout.</param>
 	/// <param name="stderr">What the judge process wrote to standard error.</param>
-	public static Verdict ParseEnvelope(string stdout, bool processExited, string stderr)
+	/// <param name="request">What was asked.</param>
+	/// <param name="transcript">What the judge was shown.</param>
+	public static Verdict ParseEnvelope(string stdout, bool processExited, string stderr, JudgeRequest request, Transcript transcript)
 	{
 		if (!processExited)
 			return new Verdict(false, $"judge process did not exit in time\nstderr: {JudgeFormat.Trim(stderr, 300)}");
@@ -57,6 +59,6 @@ public sealed class ClaudeCliJudge : IJudge
 		}
 
 		var resultText = outer?["result"] is JsonValue v && v.TryGetValue<string>(out var s) ? s : stdout;
-		return JudgeFormat.ParseVerdict(resultText);
+		return JudgeFormat.ParseVerdict(resultText, request, transcript);
 	}
 }
