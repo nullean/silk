@@ -264,16 +264,14 @@ jobs:
   # Publishing to nuget.org: publishing the release-drafter draft releases, and the packages go out only once main-green has
   # seen main's run on the released commit pass. Pushing a tag on its own publishes nothing. A failed run can be re-run:
   # pushing is skipped for packages already there.
-  # The 'release' environment has no reviewers: it is kept because the nuget.org trusted publishing policy names it,
-  # and it only lets tags deploy (a release run's ref is its tag).
-  # nuget.org trusts this workflow file (ci.yml) through a trusted publishing policy, so there is no long-lived key.
+  # nuget.org trusts this workflow file (ci.yml) through a trusted publishing policy with an empty environment, so this job names
+  # no environment (naming one would not match the policy) and there is no long-lived key.
   release:
     if: github.event_name == 'release'
     needs: [main-green, build, aot-pack, tool-pack, zizmor]
     runs-on: ubuntu-latest
     name: Publish to nuget.org
     timeout-minutes: 20
-    environment: release
     permissions:
       contents: write   # attach the packages to the release
       id-token: write   # trusted publishing: exchange the workflow's OIDC token for a short-lived key

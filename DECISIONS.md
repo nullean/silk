@@ -421,13 +421,14 @@ says it waits for the same copy.
   through three merges is the reason). Main and manual runs install the packed tool from a local feed on linux and windows and run
   the same script on the installed tool and through `dnx`. The script needs no agent CLI and no credential: `version`, `agents`,
   `list` on the hello suite, and a `demo-mcp` tool call.
-- **No long-lived key.** nuget.org's trusted publishing policy names `ci.yml` and the `release` environment, via `NuGet/login`.
+- **No long-lived key.** nuget.org's trusted publishing policy names `ci.yml` and an empty environment, via `NuGet/login`; the publish job therefore
+  names no environment (the owner chose this: a `release` environment would not match the policy).
 - **macOS tests live in `macos.yml`**, not `ci.yml`: a stuck macOS runner must not hold a release.
 - **Verified here:** the smoke script passes against a real osx-arm64 AOT binary, and fails against `true` and against a stub that only
   prints a version; zizmor reports nothing on the workflows. **Not verified until it runs on GitHub:** the release job itself, the
   RID matrix on the arm runners, `dnx`, the macOS job, trusted publishing. Those need the repository's settings below.
-- **Settings only the owner can make:** a nuget.org trusted publishing policy for `ci.yml` and environment `release`, the `NUGET_USER`
-  secret, the `release` environment (tags only), and the `ci` / `feature` / `breaking` ... labels pr-labels expects.
+- **Settings only the owner can make:** a nuget.org trusted publishing policy for `ci.yml` with an empty environment, the `NUGET_USER`
+  secret (an org secret, set), and the `ci` / `feature` / `breaking` ... labels pr-labels expects.
 
 ## Documentation site
 
