@@ -115,6 +115,7 @@ jobs:
           name: nupkg-libraries
           path: .artifacts/package-output/*.nupkg
           if-no-files-found: error
+          retention-days: 1 # only the release job in this same run reads them; the release attaches them to itself
 
   # Native AOT cannot cross-compile between operating systems, so each RID packs on a matching runner. osx-arm64 runs only on a
   # release, where it is the one macOS job here (macos.yml compiles it on pushes to main).
@@ -163,6 +164,7 @@ jobs:
           name: nupkg-cli-${{ matrix.rid }}
           path: .artifacts/package-output/*.nupkg
           if-no-files-found: error
+          retention-days: 1 # only the release job in this same run reads them; the release attaches them to itself
 
   # A plain pack emits the root package, the portable 'any' fallback and managed per-RID packages. Only the first two
   # are kept: the real per-RID packages are the AOT ones above.
@@ -204,6 +206,7 @@ jobs:
           name: nupkg-cli-root
           path: .artifacts/package-output/*.nupkg
           if-no-files-found: error
+          retention-days: 1 # only the release job in this same run reads them; the release attaches them to itself
 
   # Installs the packed tool from a local feed and runs it, once installed and once through dnx. Not on a release, which
   # relies on main's run of it; macOS is not covered.
