@@ -439,8 +439,10 @@ stylesheet and copies the fonts. `scripts/docs-pages.py` and `docs.yml` are judy
 - **The pages say only what has been verified.** The commands page is the CLI's own help; claims about agents, the sandbox and the
   judge repeat the README and this file, including what was not run (Gemini, opencode, Docker Desktop, the API judge backends).
 - **A silk brand of our own** (a three-thread mark, violet accent over judy's warm near-black), as inline SVG; the landing page is
-  one self-contained file. There are no PNG icons or social card: no SVG-to-PNG converter was available when this was written, so
-  the favicon and icon are SVG and `og-image` is not set. Adding them is a small follow-up.
+  one self-contained file. The PNG icons, lockups and the 1200x630 social card in `docs/images/brand/png` are committed and
+  generated from the SVGs by `scripts/brand-png.sh` (headless Chrome, transparent background, Google Fonts, so it needs the network);
+  rerun it only after changing a brand SVG. The wordmark is live text in the SVG, so a viewer without JetBrains Mono sees a
+  fallback monospace face; the PNGs have it baked in.
 - **Pull requests build the site to prove it builds; a push to main publishes it only when the repository variable `DOCS_DEPLOY` is
   `true`** (and GitHub Pages is enabled with the custom domain). Nothing is published until the owner turns that on.
 - **Not verified:** the site has not been built or looked at in a browser here (docs-builder is not installed locally); the docs
