@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>silk — Evaluate MCP servers and agent skills</title>
+<meta name="description" content="silk drives a real agent CLI against your scenarios and grades what it did: deterministic checks that are facts, plus an LLM judge working from a written rubric. One native binary."/>
+
+<!-- Copied verbatim over the generated index.html by scripts/docs-finish.sh, so it never goes through docs-builder's own head
+     generation and carries its metadata by hand. Its links are relative, so it works under any path. -->
+<meta property="og:type" content="website"/>
+<meta property="og:title" content="silk — Evaluate MCP servers and agent skills"/>
+<meta property="og:description" content="Drive the real agent against your scenarios. Checks that are facts, a judge that has to quote its evidence."/>
+<link rel="icon" type="image/svg+xml" href="images/brand/mark-small.svg"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet"/>
+<style>
+:root{--bg:#faf8f3;--surface:#fff;--ink:#0b0a08;--text:#2a251d;--muted:#6b6558;--line:#e4e0ee;--accent:#5b3fc4;--accent-ink:#fff;--code-bg:#0b0a08;--code-text:#efeae1;--add:#6ee7b7;--bad:#ff8a7a;--hi:#c4b5fd}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0a08;--surface:#12100c;--ink:#f7f3ea;--text:#efeae1;--muted:#a39b8d;--line:#1f1a2c;--accent:#a78bfa;--accent-ink:#0b0a08;--code-bg:#0f0d0a}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 'Inter',system-ui,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+a{color:var(--accent)}
+nav{border-bottom:1px solid var(--line)}nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+nav .links{display:flex;gap:20px;align-items:center}nav .links a{text-decoration:none;color:var(--text);font-size:15px}
+.nav-lockup{color:var(--ink)}
+.hero{padding:72px 0 48px}.hero .wrap{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
+.kicker{font:500 13px 'JetBrains Mono',monospace;color:var(--muted);letter-spacing:.02em;margin-bottom:12px}
+h1{font:700 clamp(32px,5vw,50px)/1.1 'Space Grotesk','Inter',sans-serif;color:var(--ink);margin:0 0 16px}
+h1 em{font-style:normal;color:var(--accent)}
+.lead{font-size:19px;color:var(--text);margin:0 0 24px}
+.actions{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-block;padding:11px 18px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;color:var(--ink);font-weight:500}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.status{font-size:14px;color:var(--muted);margin-top:16px}
+.panel{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:0 24px 60px -20px rgba(0,0,0,.35)}
+.panel-bar{padding:8px 14px;font:12px 'JetBrains Mono',monospace;color:#8a8478;border-bottom:1px solid #26221a;display:flex;justify-content:space-between}
+.panel pre{margin:0;padding:16px;font:13px/1.55 'JetBrains Mono',monospace;color:var(--code-text);overflow-x:auto}
+.t-add{color:var(--add)}.t-bad{color:var(--bad)}.t-hi{color:var(--hi)}
+.band{padding:56px 0;border-top:1px solid var(--line)}
+h2{font:700 clamp(24px,3vw,32px)/1.2 'Space Grotesk','Inter',sans-serif;color:var(--ink);margin:0 0 24px}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px}
+.card h3{font:700 18px 'Space Grotesk','Inter',sans-serif;color:var(--ink);margin:0 0 8px}.card p{margin:0;font-size:15px}
+code{font:500 .9em 'JetBrains Mono',monospace}
+.start pre{background:var(--code-bg);color:var(--code-text);padding:16px;border-radius:8px;overflow-x:auto;font:13px/1.6 'JetBrains Mono',monospace}
+footer{border-top:1px solid var(--line);padding:24px 0;font-size:14px;color:var(--muted)}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}.footer-links{display:flex;gap:16px}
+@media (max-width:800px){.hero .wrap,.cols{grid-template-columns:1fr}.hide-sm{display:none}}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a href="./" aria-label="silk home"><svg class="nav-lockup" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 276 96" width="138" height="48" role="img" aria-label="silk"><defs><linearGradient id="mf" x1="0" y1=".2" x2="1" y2=".8"><stop offset=".44" stop-color="#a78bfa"/><stop offset=".56" stop-color="#6ee7b7"/></linearGradient><radialGradient id="mg" cx=".18" cy=".12" r="1.2"><stop offset="0" stop-color="#1e1a14"/><stop offset=".55" stop-color="#12100c"/><stop offset="1" stop-color="#0b0a08"/></radialGradient><linearGradient id="ma" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#c4b5fd"/></linearGradient></defs><rect width="96" height="96" rx="10" fill="url(#mf)"/><rect x="5" y="5" width="86" height="86" rx="5" fill="url(#mg)"/><g fill="none" stroke-linecap="round" stroke-width="7"><path d="M20 23 C44 23 52 37 76 37" stroke="url(#ma)"/><path d="M20 41 C44 41 52 55 76 55" stroke="#6ee7b7" opacity=".8"/><path d="M20 59 C44 59 52 73 76 73" stroke="#5a5144"/></g><text x="112" y="67" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="52" font-weight="700" fill="currentColor">silk</text></svg></a>
+    <div class="links">
+      <a href="getting-started/">Get started</a>
+      <a href="concepts/" class="hide-sm">Concepts</a>
+      <a href="reference/commands/" class="hide-sm">Reference</a>
+      <a href="https://github.com/nullean/silk">GitHub</a>
+    </div>
+  </div>
+</nav>
+
+<main>
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <div class="kicker">MCP servers · agent skills · Claude Code · Codex · Cursor · Copilot</div>
+      <h1>Evaluate MCP servers and agent <em>skills</em> with the real agent</h1>
+      <p class="lead">
+        silk drives the agent CLI you ship against, on scenarios you write, and grades what it did. Some checks are facts. The rest is
+        judged from a written rubric, and a failed fact always beats a kind judge.
+      </p>
+      <div class="actions">
+        <a class="btn primary" href="getting-started/">Get started →</a>
+        <a class="btn" href="concepts/">How it works</a>
+      </div>
+      <p class="status">Pre-release: nothing is published yet. Build it from source for now.</p>
+    </div>
+    <div class="panel" aria-label="A real run of the example suite">
+      <div class="panel-bar"><span>silk run examples/hello/hello.silk.yaml</span><span>real output</span></div>
+<pre>=== uses-the-tool ===
+  tool calls: ToolSearch, echo/shout
+  <span class="t-add">PASS</span>: called echo/shout with text "silk"
+=== skips-the-tool ===
+  tool calls: (none)
+  <span class="t-add">PASS</span>: made no tool calls, answered '2 + 2 = 4.'
+<span class="t-hi">2/2 passed.</span> Report: .silk/runs/…/report.md</pre>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>What you get</h2>
+    <div class="cols">
+      <div class="card"><h3>Facts first</h3><p>Tool called or never called, turn, token and cost limits, and <code>outcome:</code> commands that inspect the end state. A violated check fails the scenario whatever the judge says.</p></div>
+      <div class="card"><h3>A judge that quotes</h3><p>Each rubric criterion is ruled on alone: pass, fail or unknown. The evidence it quotes is checked against what it was shown.</p></div>
+      <div class="card"><h3>Skills, with and without</h3><p>Does the skill trigger when it should, stay quiet when it should not, and help? Arms compare the same scenarios with different skills.</p></div>
+      <div class="card"><h3>Repeat and compare</h3><p><code>--trials</code> reports pass@n and pass^n. <code>silk compare</code> pairs two runs and tests the difference.</p></div>
+      <div class="card"><h3>Any of four agents</h3><p>Claude Code, Codex, Cursor and Copilot, each run live. One transcript shape for all of them.</p></div>
+      <div class="card"><h3>In a container</h3><p>Optionally run the agent in Docker, with secrets passed by name and the network off.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band start">
+  <div class="wrap">
+    <h2>Start in a minute</h2>
+    <pre>git clone git@github.com:nullean/silk.git &amp;&amp; cd silk &amp;&amp; mise install
+dotnet run --project src/Nullean.Silk.Cli -- run examples/hello/hello.silk.yaml</pre>
+    <p>Needs the <code>claude</code> CLI, logged in. The example runs silk's own demo MCP server, so no other credentials.</p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>silk · MIT licence · pre-release</div>
+    <div class="footer-links">
+      <a href="getting-started/">Docs</a>
+      <a href="reference/commands/">Reference</a>
+      <a href="https://github.com/nullean/silk">GitHub</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

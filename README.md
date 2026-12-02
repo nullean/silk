@@ -9,7 +9,7 @@ It generalizes the agentic-eval harness first built in
 style of [nullean/judy](https://github.com/nullean/judy): one native binary, YAML files, exit codes that mean something.
 Same ecosystem as [nullean/argh](https://github.com/nullean/argh) and [nullean/snapshots](https://github.com/nullean/snapshots).
 
-Pre-release. What works today, and what does not, is under [Status](#status).
+Pre-release, not published yet. What works today, and what does not, is under [Status](#status). Full docs: https://silk.nullean.net.
 
 ## Try it (no credentials beyond your Claude Code login)
 
@@ -101,4 +101,11 @@ Not built yet, in rough order (`DECISIONS.md` has the reasoning):
 - `silk agents` lists the agents, whether each is installed and its version, its transport and skills directory; `silk import-evals <skill-dir>` turns a skill's agentskills `evals/evals.json` into a suite with with-skill and without-skill arms.
 - The Elastic scenarios from the prototype are not ported: they need that repo's index setup and token helper.
 
-See [AGENTS.md](AGENTS.md) for the conventions and [docs/HANDOFF.md](docs/HANDOFF.md) for the original brief.
+## Documentation, releases and contributing
+
+- Documentation: https://silk.nullean.net, built from `docs/` (`mise run docs` builds and serves it; needs `docs-builder`). Pull
+  requests build the site; publishing it needs the repository variable `DOCS_DEPLOY=true`.
+- Releases: nothing is published yet. Merging labelled pull requests drafts a release (release-drafter); `mise run release publish`
+  publishes the draft, which makes CI pack the native tool per platform and push to nuget.org (trusted publishing, no stored key).
+  [DECISIONS.md](DECISIONS.md#release-pipeline) says what is and is not verified.
+- Conventions: [AGENTS.md](AGENTS.md). Non-obvious choices: [DECISIONS.md](DECISIONS.md).

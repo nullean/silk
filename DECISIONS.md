@@ -428,3 +428,21 @@ says it waits for the same copy.
   RID matrix on the arm runners, `dnx`, the macOS job, trusted publishing. Those need the repository's settings below.
 - **Settings only the owner can make:** a nuget.org trusted publishing policy for `ci.yml` and environment `release`, the `NUGET_USER`
   secret, the `release` environment (tags only), and the `ci` / `feature` / `breaking` ... labels pr-labels expects.
+||||||| d0ec222
+
+## Documentation site
+
+Built as judy builds it: `docs/` through elastic/docs-builder (design-system layout behind `FEATURE_NAVIGATION_PREVIEW`), then
+`scripts/docs-finish.sh` puts the landing page over the generated `index.html`, appends `docs/silk-docs.css` to the design system's
+stylesheet and copies the fonts. `scripts/docs-pages.py` and `docs.yml` are judy's with the name changed. The domain is
+`silk.nullean.net` (`docs/CNAME`, DNS registered by the owner).
+
+- **The pages say only what has been verified.** The commands page is the CLI's own help; claims about agents, the sandbox and the
+  judge repeat the README and this file, including what was not run (Gemini, opencode, Docker Desktop, the API judge backends).
+- **A silk brand of our own** (a three-thread mark, violet accent over judy's warm near-black), as inline SVG; the landing page is
+  one self-contained file. There are no PNG icons or social card: no SVG-to-PNG converter was available when this was written, so
+  the favicon and icon are SVG and `og-image` is not set. Adding them is a small follow-up.
+- **Pull requests build the site to prove it builds; a push to main publishes it only when the repository variable `DOCS_DEPLOY` is
+  `true`** (and GitHub Pages is enabled with the custom domain). Nothing is published until the owner turns that on.
+- **Not verified:** the site has not been built or looked at in a browser here (docs-builder is not installed locally); the docs
+  workflow on this change's pull request is the first build. The landing page's HTML was checked only for balanced tags.
