@@ -56,7 +56,7 @@ public static class AgentRegistry
 		"codex" => new CodexRunner(),
 		"cursor" => new CursorRunner(),
 		"gemini" => new AcpRunner("gemini", "gemini", ["--acp"]),
-		"copilot" => new AcpRunner("copilot", "copilot", ["--acp"], TimeSpan.FromSeconds(5)),
+		"copilot" => new AcpRunner("copilot", "copilot", ["--acp"], TimeSpan.FromSeconds(5), ".github/skills"),
 		"opencode" => new AcpRunner("opencode", "opencode", ["acp"]),
 		_ => null,
 	};

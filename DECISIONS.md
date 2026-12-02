@@ -357,3 +357,13 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
   its justification) for a demo. If an http demo is wanted, it belongs in its own example project, not in the shipped tool.
 - **The wiring in `TrialRunner` is not covered by an offline test** (under the test host the process is not silk, so nothing is
   rewritten; that mutant survived). `SelfCommand.Resolve` itself is tested for each host, and the whole path is covered by the live run.
+
+## Copilot skills
+
+- **Copilot finds project skills in `.github/skills/<name>/SKILL.md`**, found by running the canary skill live over ACP (not from
+  documentation): it loaded the skill and answered PINEAPPLE-7. It reports the load as a tool call titled `Using skill: <name>` with
+  `rawInput {skill: <name>}`, which `SkillActivation` now reads (input first, the title as a fallback). `examples/skills` passed 2/2 on
+  Copilot with `--arm with-skill`.
+- **Gemini and opencode stay unsupported** for skills: neither could be run here (no working login), so a directory would be a guess.
+  A suite that gives them skills still fails the trial instead of running without.
+- **Mutation results:** the Copilot title match, the title fallback and the registry's directory each failed the suite.

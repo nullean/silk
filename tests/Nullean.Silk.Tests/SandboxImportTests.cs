@@ -340,7 +340,7 @@ public class AgentsCommandTests
 		AgentRegistry.Catalog.Select(a => a.Name).Should().Equal("claude", "codex", "cursor", "gemini", "copilot", "opencode");
 		AgentRegistry.Catalog.Single(a => a.Name == "cursor").Executable.Should().Be("cursor-agent");
 		AgentRegistry.Catalog.Where(a => a.Transport == "native").Select(a => a.Name).Should().Equal("claude", "codex", "cursor");
-		AgentRegistry.Catalog.Where(a => a.SkillsDirectory is not null).Select(a => a.Name).Should().Equal("claude", "codex", "cursor");
+		AgentRegistry.Catalog.Where(a => a.SkillsDirectory is not null).Select(a => a.Name).Should().Equal("claude", "codex", "cursor", "copilot");
 	}
 
 	[Test]

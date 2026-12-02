@@ -22,10 +22,20 @@ namespace Nullean.Silk.Agents.Acp;
 /// servers in the background and answer a prompt that arrives too early as if the tools did not exist; ACP has no "ready" signal, so a
 /// wait is all there is. <c>SILK_ACP_SETTLE_MS</c> overrides it.
 /// </param>
-public sealed class AcpRunner(string name, string executable, IReadOnlyList<string> arguments, TimeSpan mcpSettle = default) : IAgentRunner
+/// <param name="skillsDirectory">Where the agent finds project skills relative to its working directory, or null when that is not verified.</param>
+public sealed class AcpRunner(
+	string name,
+	string executable,
+	IReadOnlyList<string> arguments,
+	TimeSpan mcpSettle = default,
+	string? skillsDirectory = null
+) : IAgentRunner
 {
 	/// <inheritdoc />
 	public string Name => name;
+
+	/// <inheritdoc />
+	public string? SkillsDirectory => skillsDirectory;
 
 	/// <inheritdoc />
 	public async Task<Transcript> RunAsync(TrialSpec spec, CancellationToken cancellationToken)

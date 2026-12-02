@@ -80,14 +80,14 @@ scenarios:
 
 ## Status
 
-Works and is tested offline (329 tests, mutation-checked, see `DECISIONS.md`) and live against Claude Code 2.1.334 and the
+Works and is tested offline (332 tests, mutation-checked, see `DECISIONS.md`) and live against Claude Code 2.1.334 and the
 Codex, Cursor and (through ACP) Copilot CLIs (`--agent claude`, the default, `codex`, `cursor`, `copilot`):
 
 - the Claude Code, Codex, Cursor and ACP (`copilot`, `gemini`, `opencode`) runners, their stream parsers (tool calls, results, usage, MCP startup failures), suite loader,
   hooks, structural checks, the `claude -p` judge (also for Codex runs), and the markdown report.
 - Codex and Cursor report no turn count, so a `max_turns` check fails for them rather than pass unchecked. Cursor is not isolated from your own Cursor setup.
 
-- Skill evals (`examples/skills`): a suite lists `skills:` (folders holding a SKILL.md), scenarios say what they should `triggers:` (a skill name, or `none`) and may `activated:` / `not_activated:`; `arms:` run the same scenarios with different skills and compare them; `silk triggers <suite> <run>` reports the trigger and false-trigger rates. Skills are provisioned for Claude (`.claude/skills`), Codex (`.agents/skills`) and Cursor (`.cursor/skills`), each run live 2/2; Copilot, Gemini and opencode have no verified skills folder, so a suite with skills fails on them rather than run without.
+- Skill evals (`examples/skills`): a suite lists `skills:` (folders holding a SKILL.md), scenarios say what they should `triggers:` (a skill name, or `none`) and may `activated:` / `not_activated:`; `arms:` run the same scenarios with different skills and compare them; `silk triggers <suite> <run>` reports the trigger and false-trigger rates. Skills are provisioned for Claude (`.claude/skills`), Codex (`.agents/skills`), Cursor (`.cursor/skills`) and Copilot (`.github/skills`), each run live 2/2; Gemini and opencode have no verified skills folder (no working login here), so a suite with skills fails on them rather than run without.
 
 - Outcome and cost checks: `outcome: <shell command>` runs after the agent in the suite's folder with `SILK_WORKSPACE` set and passes on exit 0 (the end state, not the path taken); `max_tokens` and `max_cost_usd` join `max_turns`; `silk run --max-cost-usd` stops a run once the reported cost passes the cap. Only Claude reports a cost.
 
