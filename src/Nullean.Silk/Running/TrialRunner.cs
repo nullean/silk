@@ -186,13 +186,28 @@ public sealed partial class TrialRunner(
 			CopyDirectory(directory, Path.Combine(destination, Path.GetFileName(directory)));
 	}
 
-	private ResolvedMcpServer Resolve(McpServerSpec s, string suiteDirectory) =>
+	private ResolvedMcpServer Resolve(McpServerSpec s, string suiteDirectory)
+	{
+		var args = s.Args.Select(a => EnvRefs.Resolve(a, getEnvironmentVariable)).ToList();
+		var command = s.Command is null ? null : InSuiteDirectory(EnvRefs.Resolve(s.Command, getEnvironmentVariable), suiteDirectory);
+		if (command is not null)
+		{
+			var entryName = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name;
+			var entry = entryName is null ? null : Path.Combine(AppContext.BaseDirectory, entryName + ".dll"); // Assembly.Location is not AOT-safe
+			(command, var resolved) = SelfCommand.Resolve(command, args, Environment.ProcessPath, entry);
+			args = [.. resolved];
+		}
+
+		return Build(s, command, args);
+	}
+
+	private ResolvedMcpServer Build(McpServerSpec s, string? command, List<string> args) =>
 		new(
 			s.Name,
 			s.Type,
 			s.Url is null ? null : EnvRefs.Resolve(s.Url, getEnvironmentVariable),
-			s.Command is null ? null : InSuiteDirectory(EnvRefs.Resolve(s.Command, getEnvironmentVariable), suiteDirectory),
-			[.. s.Args.Select(a => EnvRefs.Resolve(a, getEnvironmentVariable))],
+			command,
+			args,
 			s.Headers.ToDictionary(h => h.Key, h => EnvRefs.Resolve(h.Value, getEnvironmentVariable), StringComparer.Ordinal),
 			s.Env.ToDictionary(h => h.Key, h => EnvRefs.Resolve(h.Value, getEnvironmentVariable), StringComparer.Ordinal)
 		);

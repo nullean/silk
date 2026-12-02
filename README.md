@@ -13,7 +13,7 @@ Pre-release. What works today, and what does not, is under [Status](#status).
 
 ## Try it (no credentials beyond your Claude Code login)
 
-Needs the `claude` CLI, logged in, and `jq`. This runs a tiny local MCP server with one tool, `shout`:
+Needs the `claude` CLI, logged in. This runs silk's built-in demo MCP server (`silk demo-mcp`) with one tool, `shout`:
 
 ```sh
 dotnet run --project src/Nullean.Silk.Cli -- list examples/hello/hello.silk.yaml
@@ -80,7 +80,7 @@ scenarios:
 
 ## Status
 
-Works and is tested offline (314 tests, mutation-checked, see `DECISIONS.md`) and live against Claude Code 2.1.334 and the
+Works and is tested offline (329 tests, mutation-checked, see `DECISIONS.md`) and live against Claude Code 2.1.334 and the
 Codex, Cursor and (through ACP) Copilot CLIs (`--agent claude`, the default, `codex`, `cursor`, `copilot`):
 
 - the Claude Code, Codex, Cursor and ACP (`copilot`, `gemini`, `opencode`) runners, their stream parsers (tool calls, results, usage, MCP startup failures), suite loader,

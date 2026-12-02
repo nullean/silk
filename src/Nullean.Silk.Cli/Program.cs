@@ -115,6 +115,16 @@ namespace Nullean.Silk.Cli
 		public static async Task<int> Agents() =>
 			await Cli().AgentsAsync(AgentRegistry.Catalog, AgentRegistry.ProbeVersionAsync, CancellationToken.None).ConfigureAwait(false);
 
+		/// <summary>
+		/// Serve a tiny MCP server on stdin and stdout with one tool, shout, which upper-cases its text. Used by examples/hello to try
+		/// silk with no credentials: a suite's mcp entry is {type: stdio, command: silk, args: [demo-mcp]}.
+		/// </summary>
+		public static int DemoMcp()
+		{
+			DemoMcpServer.Run(Console.In, Console.Out);
+			return 0;
+		}
+
 		private static SilkCli Cli() =>
 			new(
 				Console.Out,
