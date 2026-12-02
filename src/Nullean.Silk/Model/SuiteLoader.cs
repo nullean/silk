@@ -52,6 +52,7 @@ public static class SuiteLoader
 		var trials = root["trials"].AsInt("trials") ?? 1;
 		if (trials < 1)
 			throw new FormatException("trials must be at least 1.");
+		var docker = ReadSandbox(environment?["sandbox"]);
 		var skills = root["skills"].AsStringList("skills");
 		Dictionary<string, IReadOnlyList<string>> arms = [];
 		if (root["arms"].AsMap("arms") is { } armMap)
@@ -76,8 +77,32 @@ public static class SuiteLoader
 			scenarios,
 			trials,
 			skills,
-			arms
+			arms,
+			docker
 		);
+	}
+
+	/// <summary><c>sandbox: local</c> (the default) or <c>sandbox: {docker: {image, env, network}}</c>.</summary>
+	private static DockerSpec? ReadSandbox(YamlNode? node)
+	{
+		if (node is null)
+			return null;
+		if (node is YamlScalar)
+		{
+			var kind = node.AsString("environment.sandbox");
+			return kind == "local" ? null : throw new FormatException($"environment.sandbox is '{kind}'; use local, or a map with docker.");
+		}
+
+		var map = node.AsMap("environment.sandbox") ?? throw new FormatException("environment.sandbox is empty.");
+		var docker = map["docker"].AsMap("environment.sandbox.docker") ??
+			throw new FormatException("environment.sandbox needs a docker map (or the word local).");
+		var image = docker["image"].AsString("sandbox.docker.image");
+		if (string.IsNullOrWhiteSpace(image))
+			throw new FormatException("sandbox.docker needs an image.");
+		var env = docker["env"].AsStringList("sandbox.docker.env");
+		if (env.Any(e => e.Contains('=', StringComparison.Ordinal)))
+			throw new FormatException("sandbox.docker.env lists variable names only: a value written here would end up in the suite file.");
+		return new DockerSpec(image, env, docker["network"].AsString("sandbox.docker.network"));
 	}
 
 	private static McpServerSpec ReadServer(string name, YamlMap map)

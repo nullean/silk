@@ -74,7 +74,8 @@ public sealed class CodexRunner(string executable = "codex") : IAgentRunner
 				spec.WorkingDirectory,
 				environment,
 				spec.Timeout,
-				cancellationToken
+				cancellationToken,
+				spec.Sandbox
 			).ConfigureAwait(false);
 			var transcript = CodexStreamParser.Parse(result.StdOut, result.ExitCode, result.StdErr);
 			return result.TimedOut
