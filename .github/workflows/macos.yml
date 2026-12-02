@@ -1,0 +1,53 @@
+name: macOS
+
+# macOS runners are severely constrained: a job can wait over an hour for one, and a runner has frozen mid-test. That must
+# not hold a release, and ci.yml's main-green waits for ci.yml's push run, so the macOS test job lives here instead. A failure
+# here is a red run on main to fix, not a gate on releasing.
+on:
+  push:
+    branches:
+      - main
+  # Only a change to this file, so that it is proven before it merges; workflow_dispatch needs the file on main already.
+  pull_request:
+    paths:
+      - .github/workflows/macos.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build and test (macos-latest)
+    runs-on: macos-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # MinVer derives the version from tags; fetch-depth: 0 above brings the full history and every tag.
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+        with:
+          cache: false
+        env:
+          MISE_JOBS: "1" # dotnet versions share one DOTNET_ROOT; installing them in parallel races
+
+      - name: Build
+        run: dotnet build -c Release
+
+      - name: Test
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          failed=0
+          for project in tests/*/*.csproj; do
+            dotnet test -c Release --no-build --project "$project" || failed=1
+          done
+          exit $failed
