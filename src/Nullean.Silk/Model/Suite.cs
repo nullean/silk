@@ -33,6 +33,21 @@ public sealed record NotCalledCheck(string Tool) : Check;
 /// <param name="Turns">The most turns allowed.</param>
 public sealed record MaxTurnsCheck(int Turns) : Check;
 
+/// <summary>The run must cost at most this much. Fails when the agent does not report a cost.</summary>
+/// <param name="Usd">The most, in US dollars.</param>
+public sealed record MaxCostCheck(double Usd) : Check;
+
+/// <summary>The run must use at most this many input plus output tokens (cache reads not counted). Fails when the agent does not report tokens.</summary>
+/// <param name="Tokens">The most tokens.</param>
+public sealed record MaxTokensCheck(long Tokens) : Check;
+
+/// <summary>
+/// A shell command that inspects the end state the agent left behind, run after the agent and before teardown, in the suite's
+/// folder with SILK_WORKSPACE, SILK_RUN_ID, SILK_SCENARIO and the hooks' variables set. Exit 0 passes: it grades the outcome, not the path taken.
+/// </summary>
+/// <param name="Command">The shell command.</param>
+public sealed record OutcomeCheck(string Command) : Check;
+
 /// <summary>The agent must have activated (loaded) this skill.</summary>
 /// <param name="Skill">The skill's name, which is its folder's name.</param>
 public sealed record ActivatedCheck(string Skill) : Check;

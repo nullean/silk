@@ -80,7 +80,7 @@ scenarios:
 
 ## Status
 
-Works and is tested offline (267 tests, mutation-checked, see `DECISIONS.md`) and live against Claude Code 2.1.334 and the
+Works and is tested offline (282 tests, mutation-checked, see `DECISIONS.md`) and live against Claude Code 2.1.334 and the
 Codex, Cursor and (through ACP) Copilot CLIs (`--agent claude`, the default, `codex`, `cursor`, `copilot`):
 
 - the Claude Code, Codex, Cursor and ACP (`copilot`, `gemini`, `opencode`) runners, their stream parsers (tool calls, results, usage, MCP startup failures), suite loader,
@@ -89,12 +89,15 @@ Codex, Cursor and (through ACP) Copilot CLIs (`--agent claude`, the default, `co
 
 - Skill evals (`examples/skills`): a suite lists `skills:` (folders holding a SKILL.md), scenarios say what they should `triggers:` (a skill name, or `none`) and may `activated:` / `not_activated:`; `arms:` run the same scenarios with different skills and compare them; `silk triggers <suite> <run>` reports the trigger and false-trigger rates. Skills are provisioned for Claude (`.claude/skills`), Codex (`.agents/skills`) and Cursor (`.cursor/skills`), each run live 2/2; Copilot, Gemini and opencode have no verified skills folder, so a suite with skills fails on them rather than run without.
 
+- Outcome and cost checks: `outcome: <shell command>` runs after the agent in the suite's folder with `SILK_WORKSPACE` set and passes on exit 0 (the end state, not the path taken); `max_tokens` and `max_cost_usd` join `max_turns`; `silk run --max-cost-usd` stops a run once the reported cost passes the cap. Only Claude reports a cost.
+
 Not built yet, in rough order (`DECISIONS.md` has the reasoning):
 
 - The judge is one call for all criteria. `--judge anthropic|openai` (API, stub-tested only) and `--judge-cache` exist; calibration
   against human labels is not built.
 - `--trials n` with pass@n, pass^n and `silk compare` exist. `gemini` and `opencode` are wired through ACP but could not be run end to end here (no working login).
 - With Claude the agent still sees your own user-level Claude Code settings, skills and `CLAUDE.md`: only MCP servers are isolated (Codex runs with `--ignore-user-config`).
+- No Docker sandbox: there is no Docker on the machine this was built on, so it was not written rather than shipped unverified. Agents run on the host in a temporary workspace.
 - The Elastic scenarios from the prototype are not ported: they need that repo's index setup and token helper.
 
 See [AGENTS.md](AGENTS.md) for the conventions and [docs/HANDOFF.md](docs/HANDOFF.md) for the original brief.

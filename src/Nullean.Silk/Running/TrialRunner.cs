@@ -65,9 +65,10 @@ public sealed partial class TrialRunner(IAgentRunner agent, IJudge judge, Func<s
 			var transcript = await agent.RunAsync(spec, cancellationToken).ConfigureAwait(false);
 			log.WriteLine($"  tool calls: {(transcript.ToolCalls.Count == 0 ? "(none)" : string.Join(", ", transcript.ToolCalls.Select(c => c.Qualified)))}");
 
+			var outcome = await RunOutcomeChecksAsync(scenario, suiteDirectory, workspace, runId, variables, cancellationToken).ConfigureAwait(false);
 			log.WriteLine("  grading...");
 			var verdict = await judge.GradeAsync(new JudgeRequest(prompt, scenario.Criteria), transcript, cancellationToken).ConfigureAwait(false);
-			return new ScenarioResult(scenario.Id, prompt, transcript, verdict, StructuralCheck.Violations(scenario, transcript, suite.SkillNames));
+			return new ScenarioResult(scenario.Id, prompt, transcript, verdict, StructuralCheck.Violations(scenario, transcript, suite.SkillNames), 1, outcome);
 		}
 		catch (Exception e) when (e is InvalidOperationException or IOException)
 		{
@@ -108,6 +109,41 @@ public sealed partial class TrialRunner(IAgentRunner agent, IJudge judge, Func<s
 				// a leftover temp folder is harmless
 			}
 		}
+	}
+
+	/// <summary>Runs the scenario's <c>outcome:</c> commands against the workspace the agent left. A command that fails to run counts as failed.</summary>
+	private static async Task<List<string>> RunOutcomeChecksAsync(
+		Scenario scenario,
+		string suiteDirectory,
+		string workspace,
+		string runId,
+		Dictionary<string, string> variables,
+		CancellationToken cancellationToken
+	)
+	{
+		List<string> violations = [];
+		foreach (var check in scenario.Checks.OfType<OutcomeCheck>())
+		{
+			try
+			{
+				await RunHookAsync(
+					check.Command,
+					suiteDirectory,
+					workspace,
+					runId,
+					scenario.Id,
+					variables,
+					captureVariables: false,
+					cancellationToken
+				).ConfigureAwait(false);
+			}
+			catch (InvalidOperationException e)
+			{
+				violations.Add($"outcome check failed: {e.Message}");
+			}
+		}
+
+		return violations;
 	}
 
 	/// <summary>

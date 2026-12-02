@@ -133,7 +133,9 @@ public static class SuiteLoader
 		{
 			var check = node.AsMap($"{id}.checks item") ?? throw new FormatException($"{id}.checks has an empty item.");
 			if (check.Entries.Count != 1)
-				throw new FormatException($"each check in {id} (line {check.Line}) is one key: called, not_called, activated, not_activated or max_turns.");
+				throw new FormatException(
+					$"each check in {id} (line {check.Line}) is one key: called, not_called, activated, not_activated, outcome, max_turns, max_tokens or max_cost_usd."
+				);
 			var (kind, value) = check.Entries[0];
 			checks.Add(kind switch
 			{
@@ -142,10 +144,13 @@ public static class SuiteLoader
 				"activated" => new ActivatedCheck(value.AsString($"{id}.activated") ?? throw new FormatException($"{id}: activated needs a skill.")),
 				"not_activated" =>
 					new NotActivatedCheck(value.AsString($"{id}.not_activated") ?? throw new FormatException($"{id}: not_activated needs a skill.")),
+				"outcome" => new OutcomeCheck(value.AsString($"{id}.outcome") ?? throw new FormatException($"{id}: outcome needs a command.")),
+				"max_cost_usd" => new MaxCostCheck(value.AsDouble($"{id}.max_cost_usd") ?? throw new FormatException($"{id}: max_cost_usd needs a number.")),
+				"max_tokens" => new MaxTokensCheck(value.AsInt($"{id}.max_tokens") ?? throw new FormatException($"{id}: max_tokens needs a number.")),
 				"max_turns" => new MaxTurnsCheck(value.AsInt($"{id}.max_turns") ?? throw new FormatException($"{id}: max_turns needs a number.")),
 				_ =>
 					throw new FormatException(
-						$"{id} (line {check.Line}): unknown check '{kind}'; use called, not_called, activated, not_activated or max_turns."
+						$"{id} (line {check.Line}): unknown check '{kind}'; use called, not_called, activated, not_activated, outcome, max_turns, max_tokens or max_cost_usd."
 					),
 			});
 		}

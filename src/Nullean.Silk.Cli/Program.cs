@@ -46,6 +46,7 @@ namespace Nullean.Silk.Cli
 		/// <param name="judgeModel">The model for an API judge. Defaults to claude-sonnet-5-5 for anthropic; required for openai.</param>
 		/// <param name="judgeCache">Remember verdicts in this folder, so grading the same thing again is free.</param>
 		/// <param name="trials">Run every scenario this many times (default: the suite's trials, or 1). Reports pass@n and pass^n per scenario.</param>
+		/// <param name="maxCostUsd">Stop running trials once their reported cost passes this many US dollars and exit 1. Only agents that report a cost (Claude) count.</param>
 		/// <param name="arm">Run only this arm of the suite's arms (named sets of skills). Without it, every arm runs into its own folder and the first two are compared.</param>
 		public static async Task<int> Run(
 			[Argument] string suite,
@@ -56,10 +57,11 @@ namespace Nullean.Silk.Cli
 			string? judgeModel = null,
 			string? judgeCache = null,
 			int? trials = null,
-			string? arm = null
+			string? arm = null,
+			double? maxCostUsd = null
 		) =>
 			await Cli()
-				.RunAsync(suite, agent, scenario, output, new JudgeChoice(judge, judgeModel, judgeCache), trials, CancellationToken.None, arm)
+				.RunAsync(suite, agent, scenario, output, new JudgeChoice(judge, judgeModel, judgeCache), trials, CancellationToken.None, arm, maxCostUsd)
 				.ConfigureAwait(false);
 
 		/// <summary>
