@@ -419,7 +419,7 @@ says it waits for the same copy.
   macOS AOT only compiles on macOS), plus the root and portable `any` tool packages from a plain pack. The root package goes up last.
 - **Two smoke tests.** Pull requests publish a linux-x64 AOT binary and run `build/smoke-cli.sh` on it (the AOT error that slipped
   through three merges is the reason). Main and manual runs install the packed tool from a local feed on linux and windows and run
-  the same script on the installed tool and through `dnx`. The script needs no agent CLI and no credential: `--version`, `agents`,
+  the same script on the installed tool and through `dnx`. The script needs no agent CLI and no credential: `version`, `agents`,
   `list` on the hello suite, and a `demo-mcp` tool call.
 - **No long-lived key.** nuget.org's trusted publishing policy names `ci.yml` and the `release` environment, via `NuGet/login`.
 - **macOS tests live in `macos.yml`**, not `ci.yml`: a stuck macOS runner must not hold a release.

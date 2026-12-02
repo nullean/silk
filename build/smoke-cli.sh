@@ -24,8 +24,8 @@ run() {
   printf '$ %s\n%s\n[exit %s]\n' "$*" "$out" "$code"
 }
 
-run "$@" --version
-[ "$code" -eq 0 ] || fail "--version should exit 0"
+run "$@" version
+[ "$code" -eq 0 ] || fail "version should exit 0"
 
 run "$@" agents
 [ "$code" -eq 0 ] || fail "agents should exit 0 whether or not any agent is installed"
