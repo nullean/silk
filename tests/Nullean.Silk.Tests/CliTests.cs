@@ -65,6 +65,7 @@ public class CliTests
 			null,
 			Path.Combine(env.Directory.FullName, "out"),
 			new JudgeChoice("cli", null, null),
+			null,
 			CancellationToken.None
 		);
 
@@ -77,7 +78,7 @@ public class CliTests
 	[Test]
 	public async Task A_failed_scenario_exits_one() =>
 		(await new Env().Using(
-			env => env.Cli(judgePass: false).RunAsync(env.SuitePath, "fake", null, null, new JudgeChoice("cli", null, null), CancellationToken.None)
+			env => env.Cli(judgePass: false).RunAsync(env.SuitePath, "fake", null, null, new JudgeChoice("cli", null, null), null, CancellationToken.None)
 		)).Should().Be(1);
 
 	[Test]
@@ -85,7 +86,7 @@ public class CliTests
 	{
 		using var env = new Env();
 
-		var code = await env.Cli(_ => Run([])).RunAsync(env.SuitePath, "fake", "one", null, new JudgeChoice("cli", null, null), CancellationToken.None);
+		var code = await env.Cli(_ => Run([])).RunAsync(env.SuitePath, "fake", "one", null, new JudgeChoice("cli", null, null), null, CancellationToken.None);
 
 		code.Should().Be(1);
 		env.Output.ToString().Should().Contain("never called required tool 'echo/shout'");
@@ -96,7 +97,7 @@ public class CliTests
 	{
 		using var env = new Env();
 
-		await env.Cli().RunAsync(env.SuitePath, "fake", "two", null, new JudgeChoice("cli", null, null), CancellationToken.None);
+		await env.Cli().RunAsync(env.SuitePath, "fake", "two", null, new JudgeChoice("cli", null, null), null, CancellationToken.None);
 
 		env.Output.ToString().Should().Contain("1/1 passed").And.NotContain("=== one ===");
 	}
@@ -112,6 +113,7 @@ public class CliTests
 			null,
 			null,
 			new JudgeChoice("cli", null, null),
+			null,
 			CancellationToken.None
 		);
 
@@ -123,9 +125,9 @@ public class CliTests
 	{
 		using var env = new Env();
 
-		(await env.Cli().RunAsync(env.SuitePath, "nope", null, null, new JudgeChoice("cli", null, null), CancellationToken.None)).Should().Be(2);
+		(await env.Cli().RunAsync(env.SuitePath, "nope", null, null, new JudgeChoice("cli", null, null), null, CancellationToken.None)).Should().Be(2);
 		env.Error.ToString().Should().Contain("unknown agent 'nope'");
-		(await env.Cli().RunAsync(env.SuitePath, "fake", "missing", null, new JudgeChoice("cli", null, null), CancellationToken.None)).Should().Be(2);
+		(await env.Cli().RunAsync(env.SuitePath, "fake", "missing", null, new JudgeChoice("cli", null, null), null, CancellationToken.None)).Should().Be(2);
 		env.Error.ToString().Should().Contain("no scenario named 'missing'");
 	}
 
@@ -134,7 +136,7 @@ public class CliTests
 	{
 		using var env = new Env("name: only-a-name");
 
-		(await env.Cli().RunAsync(env.SuitePath, "fake", null, null, new JudgeChoice("cli", null, null), CancellationToken.None)).Should().Be(2);
+		(await env.Cli().RunAsync(env.SuitePath, "fake", null, null, new JudgeChoice("cli", null, null), null, CancellationToken.None)).Should().Be(2);
 		env.Error.ToString().Should().Contain("t.silk.yaml").And.Contain("needs scenarios");
 	}
 
@@ -197,6 +199,7 @@ public class GradeCommandTests
 				null,
 				runDir,
 				new JudgeChoice("cli", null, null),
+				null,
 				CancellationToken.None
 			);
 			first.Should().Be(1);
@@ -242,6 +245,7 @@ public class GradeCommandTests
 				null,
 				runDir,
 				new JudgeChoice("cli", null, null),
+				null,
 				CancellationToken.None
 			);
 			File.WriteAllText(suite, Suite.Replace("called: echo/shout", "not_called: echo/shout", StringComparison.Ordinal));

@@ -49,6 +49,9 @@ public static class SuiteLoader
 		if (duplicate is not null)
 			throw new FormatException($"duplicate scenario id '{duplicate.Key}'.");
 
+		var trials = root["trials"].AsInt("trials") ?? 1;
+		if (trials < 1)
+			throw new FormatException("trials must be at least 1.");
 		return new Suite(
 			name,
 			mcp,
@@ -56,7 +59,8 @@ public static class SuiteLoader
 			hooks?["teardown"].AsStringList("hooks.teardown") ?? [],
 			root["max_turns"].AsInt("max_turns") ?? 12,
 			root["timeout_seconds"].AsInt("timeout_seconds") ?? 300,
-			scenarios
+			scenarios,
+			trials
 		);
 	}
 

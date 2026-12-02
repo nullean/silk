@@ -45,6 +45,7 @@ namespace Nullean.Silk.Cli
 		/// <param name="judge">The judge: cli (a claude -p call, the default), anthropic (needs ANTHROPIC_API_KEY) or openai (OPENAI_API_KEY, OPENAI_BASE_URL).</param>
 		/// <param name="judgeModel">The model for an API judge. Defaults to claude-sonnet-5-5 for anthropic; required for openai.</param>
 		/// <param name="judgeCache">Remember verdicts in this folder, so grading the same thing again is free.</param>
+		/// <param name="trials">Run every scenario this many times (default: the suite's trials, or 1). Reports pass@n and pass^n per scenario.</param>
 		public static async Task<int> Run(
 			[Argument] string suite,
 			string agent = "claude",
@@ -52,8 +53,22 @@ namespace Nullean.Silk.Cli
 			string? output = null,
 			string judge = "cli",
 			string? judgeModel = null,
-			string? judgeCache = null
-		) => await Cli().RunAsync(suite, agent, scenario, output, new JudgeChoice(judge, judgeModel, judgeCache), CancellationToken.None).ConfigureAwait(false);
+			string? judgeCache = null,
+			int? trials = null
+		) =>
+			await Cli()
+				.RunAsync(suite, agent, scenario, output, new JudgeChoice(judge, judgeModel, judgeCache), trials, CancellationToken.None)
+				.ConfigureAwait(false);
+
+		/// <summary>
+		/// Compare two runs scenario by scenario on pass rate, with a paired randomization test. Exits 1 when --max-regression is
+		/// given and the candidate's mean pass rate fell by more than that.
+		/// </summary>
+		/// <param name="baseline">The baseline run folder (or its results.json).</param>
+		/// <param name="candidate">The candidate run folder (or its results.json).</param>
+		/// <param name="maxRegression">The largest fall in mean pass rate to accept, from 0 to 1.</param>
+		public static int Compare([Argument] string baseline, [Argument] string candidate, double? maxRegression = null) =>
+			Cli().Compare(baseline, candidate, maxRegression);
 
 		/// <summary>
 		/// Grade a saved run again with the suite's current criteria, checks and judge, without running any agent. Writes

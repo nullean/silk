@@ -2,6 +2,7 @@
 using System.Globalization;
 using System.Text;
 using Nullean.Silk.Judging;
+using Nullean.Silk.Scoring;
 using Nullean.Silk.Transcripts;
 
 namespace Nullean.Silk.Reporting;
@@ -12,7 +13,15 @@ namespace Nullean.Silk.Reporting;
 /// <param name="Transcript">What the agent did.</param>
 /// <param name="Verdict">The judge's verdict.</param>
 /// <param name="StructuralViolations">The deterministic checks that did not hold.</param>
-public sealed record ScenarioResult(string ScenarioId, string Prompt, Transcript Transcript, Verdict Verdict, IReadOnlyList<string> StructuralViolations)
+/// <param name="Trial">Which trial of the scenario this is, from 1.</param>
+public sealed record ScenarioResult(
+	string ScenarioId,
+	string Prompt,
+	Transcript Transcript,
+	Verdict Verdict,
+	IReadOnlyList<string> StructuralViolations,
+	int Trial = 1
+)
 {
 	/// <summary>A structural violation always fails the scenario, whatever the judge said: these are facts, not opinion.</summary>
 	public bool Pass => Verdict.Pass && StructuralViolations.Count == 0;
@@ -30,11 +39,17 @@ public static class Report
 		var sb = new StringBuilder();
 		sb.AppendLine(CultureInfo.InvariantCulture, $"# {suiteName}: agentic eval report");
 		sb.AppendLine();
-		sb.AppendLine(CultureInfo.InvariantCulture, $"{results.Count(r => r.Pass)}/{results.Count} scenarios passed with {agent}.");
+		var repeated = results.Any(r => r.Trial > 1);
+		sb.AppendLine(CultureInfo.InvariantCulture, $"{results.Count(r => r.Pass)}/{results.Count} {(repeated ? "trials" : "scenarios")} passed with {agent}.");
 		sb.AppendLine();
+		if (repeated)
+		{
+			sb.AppendLine(Summarize(suiteName, agent, results).RenderTable());
+		}
+
 		foreach (var r in results)
 		{
-			sb.AppendLine(CultureInfo.InvariantCulture, $"## {(r.Pass ? "✓" : "✗")} {r.ScenarioId}");
+			sb.AppendLine(CultureInfo.InvariantCulture, $"## {(r.Pass ? "✓" : "✗")} {r.ScenarioId}{(repeated ? $" (trial {r.Trial})" : "")}");
 			sb.AppendLine();
 			sb.AppendLine(CultureInfo.InvariantCulture, $"**Prompt:** {r.Prompt}");
 			sb.AppendLine();
@@ -83,6 +98,21 @@ public static class Report
 
 		return sb.ToString();
 	}
+
+	/// <summary>The scores of a run, one entry per scenario in first-seen order.</summary>
+	/// <param name="suiteName">The suite's name.</param>
+	/// <param name="agent">The agent that ran.</param>
+	/// <param name="results">Every trial's result.</param>
+	public static RunSummary Summarize(string suiteName, string agent, IReadOnlyList<ScenarioResult> results) =>
+		new(
+			suiteName,
+			agent,
+			[
+				.. results.GroupBy(r => r.ScenarioId, StringComparer.Ordinal).Select(
+					g => new ScenarioScore(g.Key, [.. g.OrderBy(r => r.Trial).Select(r => r.Pass)])
+				)
+			]
+		);
 
 	private static string Mark(CriterionOutcome outcome) => outcome switch
 	{

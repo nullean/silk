@@ -145,3 +145,29 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
   written. One defensive check (cached criteria count equal to the request's) cannot be reached by a test, because the key already
   contains the criteria.
 
+## Trials, statistics and `silk compare` (milestone 4)
+
+- **`trials:` in a suite, `--trials n` on the command line** (the option wins). Every scenario runs n times, one after another, each
+  with a fresh workspace and its own setup and teardown hooks. Files are `<id>.trial.json` for one trial and `<id>.t<N>.trial.json`
+  for several, so a single-trial run looks exactly as before.
+- **Reported per scenario: passes out of n, pass@n and pass^n.** pass@k is the unbiased estimator (the probability that at least one
+  of k trials drawn without replacement passes), pass^k the probability that all k pass: capability versus reliability. silk reports
+  k = n, where they are "any passed" and "all passed"; the functions take any k.
+- **A Wilson interval is shown for the overall pass rate, with its caveat.** It treats every trial as independent, and trials of
+  one scenario are not (a scenario the agent cannot do fails every time), so it is optimistic. The report says so next to the number.
+- **`silk compare <baseline> <candidate>` pairs scenarios by id on pass rate** and runs judy's paired randomization test (exact up to
+  16 pairs, a fixed-seed sample beyond). Trials within a scenario are averaged first, so the unit of analysis is the scenario. It
+  says when there are fewer than 5 pairs, where significance is impossible. `--max-regression x` exits 1 when the mean pass rate
+  fell by more than x; without it a regression is reported but exits 0. Accepts a run folder or a `results.json`.
+- **A run writes `results.json`** (a boolean per trial per scenario); `silk grade` writes `results.regrade.json` beside the regraded
+  report so the original is never overwritten, and compare can read either.
+- **Arms (with and without a skill) are not here.** They need skill provisioning per agent, which is the skills milestone; until
+  then `compare` covers agent against agent and old against new.
+- **Not verified:** the statistics are checked against values computed independently in Python for pass@k, pass^k and the Wilson
+  interval, and against hand-enumerated sign patterns for the test; nothing here was checked against scipy or statsmodels.
+- **Mutation results:** the estimators' off-by-one, complement and denominators, the Wilson z and both clamps, the test's zero
+  shortcut and its "+1", win/loss direction, unpaired counting, no-trial scenarios, the gate's sign, trials override and the results
+  file each failed the suite. Equivalent mutants, not killed on purpose: flipping the sign of one pair in the exact enumeration
+  (symmetric), and `>` for `>=` in the exact test (absorbed by its epsilon). A first live run after the mutation pass ran a stale
+  mutated build; rebuild after every mutation pass.
+
