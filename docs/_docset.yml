@@ -1,0 +1,31 @@
+project: 'silk'
+max_toc_depth: 2
+dev_docs: true
+
+branding:
+  icon: images/brand/mark.svg
+  favicon: images/brand/mark-small.svg
+
+toc:
+  - file: index.md
+  - folder: getting-started
+    children:
+      - file: index.md
+  - folder: concepts
+    children:
+      - file: index.md
+      - file: suites.md
+      - file: checks.md
+      - file: judge.md
+      - file: skills.md
+      - file: trials.md
+  - folder: workflow
+    children:
+      - file: index.md
+      - file: sandbox.md
+      - file: ci.md
+  - folder: reference
+    children:
+      - file: index.md
+      - file: commands.md
+      - file: suite-file.md
