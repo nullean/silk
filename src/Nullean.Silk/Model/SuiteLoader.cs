@@ -52,6 +52,20 @@ public static class SuiteLoader
 		var trials = root["trials"].AsInt("trials") ?? 1;
 		if (trials < 1)
 			throw new FormatException("trials must be at least 1.");
+		var skills = root["skills"].AsStringList("skills");
+		Dictionary<string, IReadOnlyList<string>> arms = [];
+		if (root["arms"].AsMap("arms") is { } armMap)
+		{
+			foreach (var (armName, node) in armMap.Entries)
+				arms[armName] = node.AsMap($"arms.{armName}")?["skills"].AsStringList($"arms.{armName}.skills") ?? [];
+		}
+
+		foreach (var skill in skills.Concat(arms.Values.SelectMany(a => a)))
+		{
+			if (string.IsNullOrWhiteSpace(Suite.SkillName(skill)))
+				throw new FormatException($"'{skill}' is not a skill folder.");
+		}
+
 		return new Suite(
 			name,
 			mcp,
@@ -60,7 +74,9 @@ public static class SuiteLoader
 			root["max_turns"].AsInt("max_turns") ?? 12,
 			root["timeout_seconds"].AsInt("timeout_seconds") ?? 300,
 			scenarios,
-			trials
+			trials,
+			skills,
+			arms
 		);
 	}
 
@@ -109,22 +125,40 @@ public static class SuiteLoader
 		if (rubric.Any(string.IsNullOrWhiteSpace))
 			throw new FormatException($"scenario '{id}' has an empty rubric item.");
 
+		var triggers = map["triggers"].AsString($"{id}.triggers");
+		if (triggers is not null && string.IsNullOrWhiteSpace(triggers))
+			throw new FormatException($"scenario '{id}' has an empty triggers.");
 		List<Check> checks = [];
 		foreach (var node in map["checks"].AsSeq($"{id}.checks")?.Items ?? [])
 		{
 			var check = node.AsMap($"{id}.checks item") ?? throw new FormatException($"{id}.checks has an empty item.");
 			if (check.Entries.Count != 1)
-				throw new FormatException($"each check in {id} (line {check.Line}) is one key: called, not_called or max_turns.");
+				throw new FormatException($"each check in {id} (line {check.Line}) is one key: called, not_called, activated, not_activated or max_turns.");
 			var (kind, value) = check.Entries[0];
 			checks.Add(kind switch
 			{
 				"called" => new CalledCheck(value.AsString($"{id}.called") ?? throw new FormatException($"{id}: called needs a tool.")),
 				"not_called" => new NotCalledCheck(value.AsString($"{id}.not_called") ?? throw new FormatException($"{id}: not_called needs a tool.")),
+				"activated" => new ActivatedCheck(value.AsString($"{id}.activated") ?? throw new FormatException($"{id}: activated needs a skill.")),
+				"not_activated" =>
+					new NotActivatedCheck(value.AsString($"{id}.not_activated") ?? throw new FormatException($"{id}: not_activated needs a skill.")),
 				"max_turns" => new MaxTurnsCheck(value.AsInt($"{id}.max_turns") ?? throw new FormatException($"{id}: max_turns needs a number.")),
-				_ => throw new FormatException($"{id} (line {check.Line}): unknown check '{kind}'; use called, not_called or max_turns."),
+				_ =>
+					throw new FormatException(
+						$"{id} (line {check.Line}): unknown check '{kind}'; use called, not_called, activated, not_activated or max_turns."
+					),
 			});
 		}
 
-		return new Scenario(id, prompt, criteria, checks, map["setup"].AsStringList($"{id}.setup"), map["teardown"].AsStringList($"{id}.teardown"), rubric);
+		return new Scenario(
+			id,
+			prompt,
+			criteria,
+			checks,
+			map["setup"].AsStringList($"{id}.setup"),
+			map["teardown"].AsStringList($"{id}.teardown"),
+			rubric,
+			triggers
+		);
 	}
 }

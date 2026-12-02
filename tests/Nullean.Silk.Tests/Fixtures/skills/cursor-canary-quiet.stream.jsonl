@@ -1,0 +1,4 @@
+{"type":"system","subtype":"init","apiKeySource":"login","cwd":"/tmp/silk-WORKSPACE","session_id":"188eea7b-274f-4782-8781-04614fe87cff","model":"Auto","permissionMode":"default"}
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"What is 2 + 2? Answer from your own knowledge."}]},"session_id":"188eea7b-274f-4782-8781-04614fe87cff"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"4"}]},"session_id":"188eea7b-274f-4782-8781-04614fe87cff"}
+{"type":"result","subtype":"success","duration_ms":23668,"duration_api_ms":23668,"is_error":false,"result":"4","session_id":"188eea7b-274f-4782-8781-04614fe87cff","request_id":"6894ef4b-4164-4f36-9621-865d794bcb74","usage":{"inputTokens":9800,"outputTokens":38,"cacheReadTokens":4224,"cacheWriteTokens":0,"reasoningTokens":37}}

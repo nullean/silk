@@ -46,6 +46,7 @@ namespace Nullean.Silk.Cli
 		/// <param name="judgeModel">The model for an API judge. Defaults to claude-sonnet-5-5 for anthropic; required for openai.</param>
 		/// <param name="judgeCache">Remember verdicts in this folder, so grading the same thing again is free.</param>
 		/// <param name="trials">Run every scenario this many times (default: the suite's trials, or 1). Reports pass@n and pass^n per scenario.</param>
+		/// <param name="arm">Run only this arm of the suite's arms (named sets of skills). Without it, every arm runs into its own folder and the first two are compared.</param>
 		public static async Task<int> Run(
 			[Argument] string suite,
 			string agent = "claude",
@@ -54,10 +55,11 @@ namespace Nullean.Silk.Cli
 			string judge = "cli",
 			string? judgeModel = null,
 			string? judgeCache = null,
-			int? trials = null
+			int? trials = null,
+			string? arm = null
 		) =>
 			await Cli()
-				.RunAsync(suite, agent, scenario, output, new JudgeChoice(judge, judgeModel, judgeCache), trials, CancellationToken.None)
+				.RunAsync(suite, agent, scenario, output, new JudgeChoice(judge, judgeModel, judgeCache), trials, CancellationToken.None, arm)
 				.ConfigureAwait(false);
 
 		/// <summary>
@@ -93,6 +95,14 @@ namespace Nullean.Silk.Cli
 			await Cli()
 				.GradeAsync(suite, runDirectory, scenario, output, new JudgeChoice(judge, judgeModel, judgeCache), CancellationToken.None)
 				.ConfigureAwait(false);
+
+		/// <summary>
+		/// From a saved run, show which skill each scenario activated against the skill it should trigger, with the trigger rate
+		/// and the false-trigger rate. Exits 1 when a skill missed or fired where none was expected. Runs no agent.
+		/// </summary>
+		/// <param name="suite">The suite file, *.silk.yaml.</param>
+		/// <param name="runDirectory">A run folder written by silk run.</param>
+		public static int Triggers([Argument] string suite, [Argument] string runDirectory) => Cli().Triggers(suite, runDirectory);
 
 		private static SilkCli Cli() =>
 			new(

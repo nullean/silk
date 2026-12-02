@@ -34,7 +34,8 @@ public static class Report
 	/// <param name="suiteName">The suite's name.</param>
 	/// <param name="agent">The agent that ran.</param>
 	/// <param name="results">The scenario results.</param>
-	public static string Render(string suiteName, string agent, IReadOnlyList<ScenarioResult> results)
+	/// <param name="skills">The skill names the suite gives an agent; when given, each trial reports which of them the agent activated.</param>
+	public static string Render(string suiteName, string agent, IReadOnlyList<ScenarioResult> results, IReadOnlyCollection<string>? skills = null)
 	{
 		var sb = new StringBuilder();
 		sb.AppendLine(CultureInfo.InvariantCulture, $"# {suiteName}: agentic eval report");
@@ -59,6 +60,12 @@ public static class Report
 				CultureInfo.InvariantCulture,
 				$"**Tool calls:** {(r.Transcript.ToolCalls.Count == 0 ? "(none)" : string.Join(", ", r.Transcript.ToolCalls.Select(c => c.Qualified)))}"
 			);
+			if (skills is { Count: > 0 })
+			{
+				var activated = Checking.SkillActivation.Detect(r.Transcript, skills);
+				sb.AppendLine(CultureInfo.InvariantCulture, $"**Skills activated:** {(activated.Count == 0 ? "(none)" : string.Join(", ", activated))}");
+			}
+
 			if (r.Transcript.Warnings is { Count: > 0 } warnings)
 				sb.AppendLine(
 					CultureInfo.InvariantCulture,

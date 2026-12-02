@@ -57,7 +57,8 @@ internal sealed class SilkCli(
 		string? outputDirectory,
 		JudgeChoice judge,
 		int? trials,
-		CancellationToken cancellationToken
+		CancellationToken cancellationToken,
+		string? arm = null
 	)
 	{
 		if (!TryLoad(suitePath, out var suite, out var suiteDirectory))
@@ -85,57 +86,102 @@ internal sealed class SilkCli(
 			return ExitCode.Usage;
 		}
 
+		// no arms: one run with the suite's skills. Arms: --arm picks one, otherwise every arm runs into its own folder.
+		List<(string? Name, IReadOnlyList<string> Skills)> arms = [];
+		var suiteArms = suite.Arms ?? new Dictionary<string, IReadOnlyList<string>>();
+		if (arm is not null)
+		{
+			if (!suiteArms.TryGetValue(arm, out var chosen))
+			{
+				error.WriteLine($"no arm named '{arm}'; the suite has {(suiteArms.Count == 0 ? "none" : string.Join(", ", suiteArms.Keys))}.");
+				return ExitCode.Usage;
+			}
+
+			arms.Add((arm, chosen));
+		}
+		else if (suiteArms.Count > 0)
+			arms.AddRange(suiteArms.Select(a => ((string?)a.Key, a.Value)));
+		else
+			arms.Add((null, suite.Skills ?? []));
+
+		var baseDirectory = outputDirectory ?? Path.Combine(currentDirectory, ".silk", "runs", $"{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}");
 		var runner = new TrialRunner(agent, judgeImplementation, environment, output);
-		List<ScenarioResult> results = [];
-		foreach (var scenario in scenarios)
+		List<(string? Name, List<ScenarioResult> Results, string Directory)> done = [];
+		foreach (var (armName, armSkills) in arms)
 		{
-			for (var trial = 1; trial <= trialCount; trial++)
+			if (armName is not null)
+				output.WriteLine($"##### arm {armName} #####");
+			List<ScenarioResult> results = [];
+			foreach (var scenario in scenarios)
 			{
-				output.WriteLine(trialCount == 1 ? $"=== {scenario.Id} ===" : $"=== {scenario.Id} (trial {trial}/{trialCount}) ===");
-				var result = (await runner.RunAsync(suite, suiteDirectory, scenario, cancellationToken).ConfigureAwait(false)) with { Trial = trial };
-				results.Add(result);
-				if (result.StructuralViolations.Count > 0)
-					output.WriteLine($"  structural violation(s): {string.Join("; ", result.StructuralViolations)}");
-				output.WriteLine($"  {(result.Pass ? "PASS" : "FAIL")}: {result.Verdict.Reasons}");
-			}
-		}
-
-		var directory = outputDirectory ?? Path.Combine(currentDirectory, ".silk", "runs", $"{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}");
-		try
-		{
-			Directory.CreateDirectory(directory);
-			foreach (var result in results)
-			{
-				var stem = trialCount == 1 ? result.ScenarioId : $"{result.ScenarioId}.t{result.Trial}";
-				File.WriteAllText(Path.Combine(directory, stem + ".transcript.jsonl"), result.Transcript.RawOutput);
-				File.WriteAllText(Path.Combine(directory, stem + TrialSuffix), TrialFile(agent.Name, result));
+				for (var trial = 1; trial <= trialCount; trial++)
+				{
+					output.WriteLine(trialCount == 1 ? $"=== {scenario.Id} ===" : $"=== {scenario.Id} (trial {trial}/{trialCount}) ===");
+					var result = (await runner.RunAsync(suite, suiteDirectory, scenario, cancellationToken, armSkills).ConfigureAwait(false)) with
+					{
+						Trial = trial
+					};
+					results.Add(result);
+					if (result.StructuralViolations.Count > 0)
+						output.WriteLine($"  structural violation(s): {string.Join("; ", result.StructuralViolations)}");
+					output.WriteLine($"  {(result.Pass ? "PASS" : "FAIL")}: {result.Verdict.Reasons}");
+				}
 			}
 
-			await File.WriteAllTextAsync(
-				Path.Combine(directory, RunSummary.FileName),
-				Report.Summarize(suite.Name, agent.Name, results).ToJson(),
-				cancellationToken
-			).ConfigureAwait(false);
+			var directory = arms.Count > 1 && armName is not null ? Path.Combine(baseDirectory, armName) : baseDirectory;
+			try
+			{
+				Directory.CreateDirectory(directory);
+				foreach (var result in results)
+				{
+					var stem = trialCount == 1 ? result.ScenarioId : $"{result.ScenarioId}.t{result.Trial}";
+					File.WriteAllText(Path.Combine(directory, stem + ".transcript.jsonl"), result.Transcript.RawOutput);
+					File.WriteAllText(Path.Combine(directory, stem + TrialSuffix), TrialFile(agent.Name, result));
+				}
 
-			await File.WriteAllTextAsync(
-				Path.Combine(directory, "report.md"),
-				Report.Render(suite.Name, agent.Name, results),
-				cancellationToken
-			).ConfigureAwait(false);
+				await File.WriteAllTextAsync(
+					Path.Combine(directory, RunSummary.FileName),
+					Report.Summarize(suite.Name, agent.Name, results).ToJson(),
+					cancellationToken
+				).ConfigureAwait(false);
+
+				await File.WriteAllTextAsync(
+					Path.Combine(directory, "report.md"),
+					Report.Render(suite.Name, agent.Name, results, suite.SkillNames),
+					cancellationToken
+				).ConfigureAwait(false);
+			}
+			catch (IOException e)
+			{
+				error.WriteLine($"could not write the report to {directory}: {e.Message}");
+				return ExitCode.Io;
+			}
+
+			done.Add((armName, results, directory));
+			output.WriteLine();
+			output.WriteLine(
+				$"{(armName is null ? "" : armName + ": ")}{results.Count(r => r.Pass)}/{results.Count} passed. Report: {Path.Combine(directory, "report.md")}"
+			);
+			if (trialCount > 1)
+				output.WriteLine(Report.Summarize(suite.Name, agent.Name, results).RenderTable());
 		}
-		catch (IOException e)
+
+		if (done.Count > 1)
 		{
-			error.WriteLine($"could not write the report to {directory}: {e.Message}");
-			return ExitCode.Io;
+			output.WriteLine();
+			output.WriteLine($"{done[0].Name} vs {done[1].Name}{(done.Count > 2 ? $" (of {done.Count} arms)" : "")}:");
+			output.Write(
+				Comparison.Compute(
+					Report.Summarize(suite.Name, agent.Name, done[0].Results),
+					Report.Summarize(suite.Name, agent.Name, done[1].Results)
+				).Render()
+			);
 		}
 
-		output.WriteLine();
-		output.WriteLine($"{results.Count(r => r.Pass)}/{results.Count} passed. Report: {Path.Combine(directory, "report.md")}");
-		if (trialCount > 1)
-			output.WriteLine(Report.Summarize(suite.Name, agent.Name, results).RenderTable());
-		if (results.Any(r => r.Transcript.RunFailed && r.Transcript.FinalAnswer is null))
+		var all = done.SelectMany(d => d.Results).ToList();
+		if (all.Any(r => r.Transcript.RunFailed && r.Transcript.FinalAnswer is null))
 			return ExitCode.Io;
-		return results.All(r => r.Pass) ? ExitCode.Ok : ExitCode.Failed;
+		return all.All(r => r.Pass) ? ExitCode.Ok : ExitCode.Failed;
 	}
 
 	private const string TrialSuffix = ".trial.json";
@@ -266,7 +312,14 @@ internal sealed class SilkCli(
 				var verdict = await judgeImplementation.GradeAsync(new JudgeRequest(prompt, scenario.Criteria), transcript, cancellationToken).ConfigureAwait(
 					false
 				);
-				var result = new ScenarioResult(scenario.Id, prompt, transcript, verdict, Checking.StructuralCheck.Violations(scenario, transcript), trial);
+				var result = new ScenarioResult(
+					scenario.Id,
+					prompt,
+					transcript,
+					verdict,
+					Checking.StructuralCheck.Violations(scenario, transcript, suite.SkillNames),
+					trial
+				);
 				results.Add(result);
 				output.WriteLine($"  {(result.Pass ? "PASS" : "FAIL")}: {result.Verdict.Reasons}");
 			}
@@ -281,7 +334,11 @@ internal sealed class SilkCli(
 		var target = outputPath is null ? Path.Combine(directory, "report.regrade.md") : Path.GetFullPath(outputPath, currentDirectory);
 		try
 		{
-			await File.WriteAllTextAsync(target, Report.Render(suite.Name, agentName ?? "unknown", results), cancellationToken).ConfigureAwait(false);
+			await File.WriteAllTextAsync(
+				target,
+				Report.Render(suite.Name, agentName ?? "unknown", results, suite.SkillNames),
+				cancellationToken
+			).ConfigureAwait(false);
 			await File.WriteAllTextAsync(
 				Path.Combine(Path.GetDirectoryName(target) ?? directory, "results.regrade.json"),
 				Report.Summarize(suite.Name, agentName ?? "unknown", results).ToJson(),
@@ -299,6 +356,81 @@ internal sealed class SilkCli(
 		output.WriteLine();
 		output.WriteLine($"{results.Count(r => r.Pass)}/{results.Count} passed. Report: {target}");
 		return results.All(r => r.Pass) ? ExitCode.Ok : ExitCode.Failed;
+	}
+
+	/// <summary>
+	/// Reports, from a saved run, whether each scenario that states <c>triggers:</c> activated the skill it should (or, for
+	/// <c>none</c>, activated no skill), with the trigger rate and the false-trigger rate. Runs no agent.
+	/// </summary>
+	public int Triggers(string suitePath, string runDirectory)
+	{
+		if (!TryLoad(suitePath, out var suite, out _))
+			return ExitCode.Usage;
+		var directory = Path.GetFullPath(runDirectory, currentDirectory);
+		if (!Directory.Exists(directory))
+		{
+			error.WriteLine($"no such run folder: {directory}");
+			return ExitCode.Usage;
+		}
+
+		var skills = suite.SkillNames;
+		int expected = 0, triggered = 0, quiet = 0, falseTriggers = 0;
+		foreach (var scenario in suite.Scenarios.Where(s => s.Triggers is not null))
+		{
+			var files = TrialFiles(directory, scenario.Id);
+			if (files.Count == 0)
+			{
+				output.WriteLine($"{scenario.Id,-40}no saved trials");
+				continue;
+			}
+
+			foreach (var (trial, file) in files)
+			{
+				Transcript transcript;
+				try
+				{
+					transcript = TranscriptJson.FromJson((JsonNode.Parse(File.ReadAllText(file)) as JsonObject)?["transcript"]);
+				}
+				catch (Exception e) when (e is FormatException or IOException or System.Text.Json.JsonException)
+				{
+					error.WriteLine($"{file}: {e.Message}");
+					return ExitCode.Io;
+				}
+
+				var activated = Checking.SkillActivation.Detect(transcript, skills);
+				var none = string.Equals(scenario.Triggers, "none", StringComparison.OrdinalIgnoreCase);
+				bool ok;
+				if (none)
+				{
+					var unwanted = activated.Where(a => skills.Count == 0 || skills.Contains(a)).ToList();
+					quiet++;
+					ok = unwanted.Count == 0;
+					if (!ok)
+						falseTriggers++;
+				}
+				else
+				{
+					expected++;
+					ok = activated.Contains(scenario.Triggers);
+					if (ok)
+						triggered++;
+				}
+
+				output.WriteLine(
+					$"{scenario.Id + (files.Count > 1 ? $" t{trial}" : ""),-40}{(ok ? "ok  " : "MISS")} expected {scenario.Triggers}; activated {(activated.Count == 0 ? "(none)" : string.Join(", ", activated))}"
+				);
+			}
+		}
+
+		var stats = new TriggerStats(expected, triggered, quiet, falseTriggers);
+		output.WriteLine();
+		output.WriteLine(
+			$"trigger rate:       {(stats.TriggerRate is { } t ? $"{t:0%} ({triggered}/{expected})" : "n/a (no scenario should trigger a skill)")}"
+		);
+		output.WriteLine(
+			$"false-trigger rate: {(stats.FalseTriggerRate is { } f ? $"{f:0%} ({falseTriggers}/{quiet})" : "n/a (no scenario has triggers: none)")}"
+		);
+		return expected + quiet == 0 ? ExitCode.Usage : stats.Triggered == expected && stats.FalseTriggers == 0 ? ExitCode.Ok : ExitCode.Failed;
 	}
 
 	private bool TryCreateJudge(JudgeChoice choice, out IJudge judge)

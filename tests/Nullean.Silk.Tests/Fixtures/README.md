@@ -35,4 +35,10 @@ The Cursor captures had their `thinking` events removed (the parser does not rea
 The Codex captures begin with an `error` item about an MDM-forced `approval_policy`; that is this machine's policy, kept because the
 parser turns such items into warnings.
 
+| `skills/{claude,codex,cursor}-canary-activated.stream.jsonl` | the three CLIs | `silk run examples/skills/skills.silk.yaml --arm with-skill`, scenario `asks-for-the-canary`: the agent loads the `silk-canary` skill (Claude: a `Skill` tool call; Codex: `cat .agents/skills/silk-canary/SKILL.md`; Cursor: a `readToolCall` of that path) |
+| `skills/{claude,codex,cursor}-canary-quiet.stream.jsonl` | the three CLIs | the same run, scenario `unrelated-question`: no skill is loaded and no tool is called |
+
+The skill captures had Claude's `system` and `rate_limit_event` lines removed (the init line lists the machine's own skills, plugins and
+paths) and Cursor's `thinking` events, and the temporary workspace path replaced.
+
 To refresh one, capture again, trim with the same field list, and read the diff.

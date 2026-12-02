@@ -14,8 +14,11 @@ public static class StructuralCheck
 	/// <summary>The violations of the scenario's checks. Empty means every check held.</summary>
 	/// <param name="scenario">The scenario.</param>
 	/// <param name="transcript">What the agent did.</param>
-	public static IReadOnlyList<string> Violations(Scenario scenario, Transcript transcript)
+	/// <param name="skills">The skill names the suite can give an agent. Needed to recognise a skill the agent read rather than invoked.</param>
+	public static IReadOnlyList<string> Violations(Scenario scenario, Transcript transcript, IReadOnlyCollection<string>? skills = null)
 	{
+		skills ??= [];
+		var activated = SkillActivation.Detect(transcript, skills);
 		List<string> violations = [];
 		foreach (var server in transcript.McpErrors ?? [])
 			violations.Add($"MCP server '{server}' did not connect");
@@ -29,6 +32,12 @@ public static class StructuralCheck
 				case NotCalledCheck n when transcript.Called(n.Tool):
 					violations.Add($"called forbidden tool '{n.Tool}'");
 					break;
+				case ActivatedCheck a when !activated.Contains(a.Skill, StringComparer.Ordinal):
+					violations.Add($"never activated required skill '{a.Skill}'");
+					break;
+				case NotActivatedCheck n when activated.Contains(n.Skill, StringComparer.Ordinal):
+					violations.Add($"activated forbidden skill '{n.Skill}'");
+					break;
 				case MaxTurnsCheck { } m:
 					if (transcript.Usage?.Turns is not { } turns)
 						violations.Add($"cannot check max_turns {m.Turns}: the agent did not report its turns");
@@ -36,6 +45,18 @@ public static class StructuralCheck
 						violations.Add($"took {turns} turns, more than the allowed {m.Turns}");
 					break;
 			}
+		}
+
+		if (scenario.Triggers is { } triggers)
+		{
+			if (string.Equals(triggers, "none", StringComparison.OrdinalIgnoreCase))
+			{
+				var unwanted = activated.Where(a => skills.Count == 0 || skills.Contains(a, StringComparer.Ordinal)).ToList();
+				if (unwanted.Count > 0)
+					violations.Add($"activated {string.Join(", ", unwanted.Select(u => $"'{u}'"))} where no skill was expected");
+			}
+			else if (!activated.Contains(triggers, StringComparer.Ordinal))
+				violations.Add($"never activated the skill '{triggers}' this prompt should trigger");
 		}
 
 		return violations;
