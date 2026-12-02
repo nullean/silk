@@ -96,7 +96,7 @@ public static class TranscriptJson
 		}
 	}
 
-	private static JsonArray? Strings(IReadOnlyList<string>? list) => list is null ? null : [.. list.Select(s => JsonValue.Create(s))];
+	private static JsonArray? Strings(IReadOnlyList<string>? list) => list is null ? null : [.. list.Select(s => (JsonNode?)JsonValue.Create(s))];
 
 	private static List<string>? ReadStrings(JsonNode? node) => node is JsonArray a ? [.. a.Select(n => n!.GetValue<string>())] : null;
 }
