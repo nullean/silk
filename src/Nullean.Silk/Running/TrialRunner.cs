@@ -148,15 +148,35 @@ public sealed partial class TrialRunner(IAgentRunner agent, IJudge judge, Func<s
 			["SILK_SCENARIO"] = scenarioId,
 			["SILK_WORKSPACE"] = workspace,
 		};
-		var shell = OperatingSystem.IsWindows() ? "cmd" : "/bin/sh";
-		var result = await ProcessRunner.RunAsync(
-			shell,
-			OperatingSystem.IsWindows() ? ["/c", command] : ["-c", command],
-			directory,
-			environment,
-			TimeSpan.FromMinutes(2),
-			cancellationToken
-		).ConfigureAwait(false);
+		// On Windows the command goes through a .cmd file: .NET escapes a quote inside an argument as \", which cmd does not
+		// understand, so `cmd /c <command with quotes>` breaks any hook that quotes a path.
+		string? script = null;
+		ProcessResult result;
+		try
+		{
+			if (OperatingSystem.IsWindows())
+			{
+				script = Path.Combine(workspace, $"hook-{Guid.NewGuid():N}.cmd");
+				await File.WriteAllTextAsync(script, "@echo off\r\n" + command + "\r\n", new System.Text.UTF8Encoding(false), cancellationToken).ConfigureAwait(
+					false
+				);
+			}
+
+			result = await ProcessRunner.RunAsync(
+				script is null ? "/bin/sh" : "cmd",
+				script is null ? ["-c", command] : ["/c", script],
+				directory,
+				environment,
+				TimeSpan.FromMinutes(2),
+				cancellationToken
+			).ConfigureAwait(false);
+		}
+		finally
+		{
+			if (script is not null)
+				File.Delete(script);
+		}
+
 		if (result.TimedOut || result.ExitCode != 0)
 			throw new InvalidOperationException(
 				$"hook '{command}' {(result.TimedOut ? "timed out" : $"exited {result.ExitCode}")}: {JudgeFormat.Trim(result.StdErr.Trim(), 300)}"

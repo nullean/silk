@@ -39,6 +39,8 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
   would also drop the user's skills and `CLAUDE.md`, but it also drops the login, so it needs an auth hand-over that has
   not been verified. Until then a run can be influenced by the user's own Claude Code setup; skill evals must not rely on
   this.
+- **Windows hooks run from a `.cmd` file.** `cmd /c <command>` breaks on any command containing a quote, because .NET
+  escapes it as `\"`. Found by CI on windows-latest, not locally; the fix is untested outside CI.
 - **Hooks print `KEY=VALUE`** to hand values to the prompt. It is the smallest mechanism that replaces the prototype's
   per-run index name, and it needs no templating language.
 - **Exit 3 means the run itself failed** (could not start, timed out, no result message), kept apart from exit 1 (a
