@@ -63,6 +63,7 @@ public sealed record Scenario(
 /// <param name="MaxTurns">The agent's turn limit.</param>
 /// <param name="TimeoutSeconds">How long one agent run may take.</param>
 /// <param name="Scenarios">The scenarios, in file order.</param>
+/// <param name="Trials">How many times each scenario runs by default.</param>
 public sealed record Suite(
 	string Name,
 	IReadOnlyList<McpServerSpec> Mcp,
@@ -70,5 +71,6 @@ public sealed record Suite(
 	IReadOnlyList<string> Teardown,
 	int MaxTurns,
 	int TimeoutSeconds,
-	IReadOnlyList<Scenario> Scenarios
+	IReadOnlyList<Scenario> Scenarios,
+	int Trials = 1
 );

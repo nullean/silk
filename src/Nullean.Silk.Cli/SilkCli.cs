@@ -3,6 +3,7 @@ using Nullean.Silk.Judging;
 using Nullean.Silk.Model;
 using Nullean.Silk.Reporting;
 using Nullean.Silk.Running;
+using Nullean.Silk.Scoring;
 using Nullean.Silk.Transcripts;
 
 namespace Nullean.Silk.Cli;
@@ -55,6 +56,7 @@ internal sealed class SilkCli(
 		string? scenarioId,
 		string? outputDirectory,
 		JudgeChoice judge,
+		int? trials,
 		CancellationToken cancellationToken
 	)
 	{
@@ -76,16 +78,26 @@ internal sealed class SilkCli(
 
 		if (!TryCreateJudge(judge, out var judgeImplementation))
 			return ExitCode.Usage;
+		var trialCount = trials ?? suite.Trials;
+		if (trialCount < 1)
+		{
+			error.WriteLine("--trials must be at least 1.");
+			return ExitCode.Usage;
+		}
+
 		var runner = new TrialRunner(agent, judgeImplementation, environment, output);
 		List<ScenarioResult> results = [];
 		foreach (var scenario in scenarios)
 		{
-			output.WriteLine($"=== {scenario.Id} ===");
-			var result = await runner.RunAsync(suite, suiteDirectory, scenario, cancellationToken).ConfigureAwait(false);
-			results.Add(result);
-			if (result.StructuralViolations.Count > 0)
-				output.WriteLine($"  structural violation(s): {string.Join("; ", result.StructuralViolations)}");
-			output.WriteLine($"  {(result.Pass ? "PASS" : "FAIL")}: {result.Verdict.Reasons}");
+			for (var trial = 1; trial <= trialCount; trial++)
+			{
+				output.WriteLine(trialCount == 1 ? $"=== {scenario.Id} ===" : $"=== {scenario.Id} (trial {trial}/{trialCount}) ===");
+				var result = (await runner.RunAsync(suite, suiteDirectory, scenario, cancellationToken).ConfigureAwait(false)) with { Trial = trial };
+				results.Add(result);
+				if (result.StructuralViolations.Count > 0)
+					output.WriteLine($"  structural violation(s): {string.Join("; ", result.StructuralViolations)}");
+				output.WriteLine($"  {(result.Pass ? "PASS" : "FAIL")}: {result.Verdict.Reasons}");
+			}
 		}
 
 		var directory = outputDirectory ?? Path.Combine(currentDirectory, ".silk", "runs", $"{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}");
@@ -94,9 +106,16 @@ internal sealed class SilkCli(
 			Directory.CreateDirectory(directory);
 			foreach (var result in results)
 			{
-				File.WriteAllText(Path.Combine(directory, result.ScenarioId + ".transcript.jsonl"), result.Transcript.RawOutput);
-				File.WriteAllText(Path.Combine(directory, result.ScenarioId + TrialSuffix), TrialFile(agent.Name, result));
+				var stem = trialCount == 1 ? result.ScenarioId : $"{result.ScenarioId}.t{result.Trial}";
+				File.WriteAllText(Path.Combine(directory, stem + ".transcript.jsonl"), result.Transcript.RawOutput);
+				File.WriteAllText(Path.Combine(directory, stem + TrialSuffix), TrialFile(agent.Name, result));
 			}
+
+			await File.WriteAllTextAsync(
+				Path.Combine(directory, RunSummary.FileName),
+				Report.Summarize(suite.Name, agent.Name, results).ToJson(),
+				cancellationToken
+			).ConfigureAwait(false);
 
 			await File.WriteAllTextAsync(
 				Path.Combine(directory, "report.md"),
@@ -112,12 +131,74 @@ internal sealed class SilkCli(
 
 		output.WriteLine();
 		output.WriteLine($"{results.Count(r => r.Pass)}/{results.Count} passed. Report: {Path.Combine(directory, "report.md")}");
+		if (trialCount > 1)
+			output.WriteLine(Report.Summarize(suite.Name, agent.Name, results).RenderTable());
 		if (results.Any(r => r.Transcript.RunFailed && r.Transcript.FinalAnswer is null))
 			return ExitCode.Io;
 		return results.All(r => r.Pass) ? ExitCode.Ok : ExitCode.Failed;
 	}
 
 	private const string TrialSuffix = ".trial.json";
+
+	/// <summary>The saved trials of a scenario: <c>id.trial.json</c> for a single trial, <c>id.t1.trial.json</c>, <c>id.t2.trial.json</c>... for several.</summary>
+	private static List<(int Trial, string File)> TrialFiles(string directory, string id)
+	{
+		var pattern = new System.Text.RegularExpressions.Regex(
+			"^" + System.Text.RegularExpressions.Regex.Escape(id) + @"(\.t(?<n>\d+))?\.trial\.json$",
+			System.Text.RegularExpressions.RegexOptions.CultureInvariant
+		);
+		List<(int, string)> files = [];
+		foreach (var path in Directory.GetFiles(directory, id + "*" + TrialSuffix))
+		{
+			if (pattern.Match(Path.GetFileName(path)) is { Success: true } m)
+				files.Add((m.Groups["n"].Success ? int.Parse(m.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture) : 1, path));
+		}
+
+		return [.. files.OrderBy(f => f.Item1)];
+	}
+
+	/// <summary>
+	/// Compares two runs scenario by scenario on pass rate (a run folder, or a results file) with a paired randomization test.
+	/// With a <paramref name="maxRegression"/>, exits 1 when the candidate's mean pass rate fell by more than that much.
+	/// </summary>
+	public int Compare(string baselinePath, string candidatePath, double? maxRegression)
+	{
+		if (!TryReadSummary(baselinePath, out var baseline) || !TryReadSummary(candidatePath, out var candidate))
+			return ExitCode.Usage;
+		var comparison = Comparison.Compute(baseline, candidate);
+		output.Write(comparison.Render());
+		if (comparison.Paired == 0)
+		{
+			error.WriteLine("no scenario appears in both runs.");
+			return ExitCode.Usage;
+		}
+
+		if (maxRegression is { } allowed && comparison.MeanDelta < -allowed - 1e-9)
+		{
+			output.WriteLine($"FAIL: the mean pass rate fell by {-comparison.MeanDelta:0%}, more than the allowed {allowed:0%}.");
+			return ExitCode.Failed;
+		}
+
+		return ExitCode.Ok;
+	}
+
+	private bool TryReadSummary(string path, out RunSummary summary)
+	{
+		summary = null!;
+		var full = Path.GetFullPath(path, currentDirectory);
+		if (Directory.Exists(full))
+			full = Path.Combine(full, RunSummary.FileName);
+		try
+		{
+			summary = RunSummary.FromJson(File.ReadAllText(full));
+			return true;
+		}
+		catch (Exception e) when (e is FormatException or IOException)
+		{
+			error.WriteLine($"{full}: {e.Message}");
+			return false;
+		}
+	}
 
 	private static string TrialFile(string agent, ScenarioResult result) =>
 		new JsonObject
@@ -156,36 +237,39 @@ internal sealed class SilkCli(
 		string? agentName = null;
 		foreach (var scenario in suite.Scenarios.Where(s => scenarioId is null || s.Id == scenarioId))
 		{
-			var file = Path.Combine(directory, scenario.Id + TrialSuffix);
-			if (!File.Exists(file))
+			var files = TrialFiles(directory, scenario.Id);
+			if (files.Count == 0)
 			{
 				output.WriteLine($"=== {scenario.Id} === skipped: no {scenario.Id}{TrialSuffix} in the run folder");
 				continue;
 			}
 
-			string prompt;
-			Transcript transcript;
-			try
+			foreach (var (trial, file) in files)
 			{
-				var root = JsonNode.Parse(await File.ReadAllTextAsync(file, cancellationToken).ConfigureAwait(false)) as JsonObject ??
-					throw new FormatException("not a JSON object.");
-				agentName ??= root["agent"]?.GetValue<string>();
-				prompt = root["prompt"]?.GetValue<string>() ?? throw new FormatException("no prompt.");
-				transcript = TranscriptJson.FromJson(root["transcript"]);
-			}
-			catch (Exception e) when (e is FormatException or IOException or System.Text.Json.JsonException or InvalidOperationException)
-			{
-				error.WriteLine($"{file}: {e.Message}");
-				return ExitCode.Io;
-			}
+				string prompt;
+				Transcript transcript;
+				try
+				{
+					var root = JsonNode.Parse(await File.ReadAllTextAsync(file, cancellationToken).ConfigureAwait(false)) as JsonObject ??
+						throw new FormatException("not a JSON object.");
+					agentName ??= root["agent"]?.GetValue<string>();
+					prompt = root["prompt"]?.GetValue<string>() ?? throw new FormatException("no prompt.");
+					transcript = TranscriptJson.FromJson(root["transcript"]);
+				}
+				catch (Exception e) when (e is FormatException or IOException or System.Text.Json.JsonException or InvalidOperationException)
+				{
+					error.WriteLine($"{file}: {e.Message}");
+					return ExitCode.Io;
+				}
 
-			output.WriteLine($"=== {scenario.Id} ===");
-			var verdict = await judgeImplementation.GradeAsync(new JudgeRequest(prompt, scenario.Criteria), transcript, cancellationToken).ConfigureAwait(
-				false
-			);
-			var result = new ScenarioResult(scenario.Id, prompt, transcript, verdict, Checking.StructuralCheck.Violations(scenario, transcript));
-			results.Add(result);
-			output.WriteLine($"  {(result.Pass ? "PASS" : "FAIL")}: {result.Verdict.Reasons}");
+				output.WriteLine(files.Count == 1 ? $"=== {scenario.Id} ===" : $"=== {scenario.Id} (trial {trial}) ===");
+				var verdict = await judgeImplementation.GradeAsync(new JudgeRequest(prompt, scenario.Criteria), transcript, cancellationToken).ConfigureAwait(
+					false
+				);
+				var result = new ScenarioResult(scenario.Id, prompt, transcript, verdict, Checking.StructuralCheck.Violations(scenario, transcript), trial);
+				results.Add(result);
+				output.WriteLine($"  {(result.Pass ? "PASS" : "FAIL")}: {result.Verdict.Reasons}");
+			}
 		}
 
 		if (results.Count == 0)
@@ -198,6 +282,11 @@ internal sealed class SilkCli(
 		try
 		{
 			await File.WriteAllTextAsync(target, Report.Render(suite.Name, agentName ?? "unknown", results), cancellationToken).ConfigureAwait(false);
+			await File.WriteAllTextAsync(
+				Path.Combine(Path.GetDirectoryName(target) ?? directory, "results.regrade.json"),
+				Report.Summarize(suite.Name, agentName ?? "unknown", results).ToJson(),
+				cancellationToken
+			).ConfigureAwait(false);
 		}
 		catch (IOException e)
 		{
