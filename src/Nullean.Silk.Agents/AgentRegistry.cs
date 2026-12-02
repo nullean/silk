@@ -1,5 +1,6 @@
 using Nullean.Silk.Agents.ClaudeCode;
 using Nullean.Silk.Agents.Codex;
+using Nullean.Silk.Agents.Cursor;
 using Nullean.Silk.Running;
 
 namespace Nullean.Silk.Agents;
@@ -8,7 +9,7 @@ namespace Nullean.Silk.Agents;
 public static class AgentRegistry
 {
 	/// <summary>The names of the available agents.</summary>
-	public static IReadOnlyList<string> Names { get; } = ["claude", "codex"];
+	public static IReadOnlyList<string> Names { get; } = ["claude", "codex", "cursor"];
 
 	/// <summary>Creates the runner for <paramref name="name"/>.</summary>
 	/// <param name="name">An agent name.</param>
@@ -17,6 +18,7 @@ public static class AgentRegistry
 	{
 		"claude" => new ClaudeRunner(),
 		"codex" => new CodexRunner(),
+		"cursor" => new CursorRunner(),
 		_ => null,
 	};
 }
