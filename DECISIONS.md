@@ -171,3 +171,34 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
   (symmetric), and `>` for `>=` in the exact test (absorbed by its epsilon). A first live run after the mutation pass ran a stale
   mutated build; rebuild after every mutation pass.
 
+## The Cursor runner (milestone 5, second agent)
+
+- **`cursor-agent -p --output-format stream-json --force --approve-mcps --trust --workspace <temp>`**, with the suite's servers in
+  the workspace's `.cursor/mcp.json` (owner-only, deleted after the run, as the Claude runner treats its credentials file).
+  `--force` is the equivalent of Claude's `bypassPermissions`.
+- **Not isolated from the user's own Cursor setup.** Cursor also loads the servers in `~/.cursor/mcp.json`, plus rules and skills,
+  and the agent can see them (a run with a broken server listed the user's other servers in its own error). Pointing `HOME`
+  elsewhere does isolate the MCP servers but also loses the login, and the login's location was not examined further: reaching
+  into a credential store to copy it was judged out of bounds. So every Cursor transcript carries a warning, shown in the report.
+  An API-key path (`CURSOR_API_KEY`, documented in `--help`) with a scratch `HOME` is the likely fix; not tried.
+- **Tools.** An MCP call is `mcpToolCall` (`providerIdentifier`/`toolName`, result text from `success.content[].text.text`).
+  Cursor finds MCP tools lazily through `getMcpToolsToolCall`, which is a lookup, not a call: it is recorded as the server-less tool
+  `getMcpTools` (like Claude's `ToolSearch`), so `called: echo/shout` cannot be satisfied by it. Other kinds (`shellToolCall`,
+  `readToolCall`, `globToolCall`...) are tools named by their key without the `ToolCall` suffix. A `failure` or `error` result is an
+  error.
+- **The final answer is the last assistant message.** The `result` event's text joins every assistant message of the run.
+- **A broken server is not announced.** The run exits 0 with `success`. What Cursor does say: the agent's lookup gets `namespace "X"
+  not found` and its call gets `MCP server does not exist: X`. Either marks the server as failed, but only for servers the suite
+  configured (an agent that asks for a server it invented is not an infrastructure error). If the agent never touches the server,
+  nothing is detected: weaker than Claude's init event or Codex's stderr line.
+- **Usage:** input and cache-read tokens are separate counts (the cache count exceeded the input count in a capture), duration comes
+  from the result event; no cost and no turns, and `max_turns` cannot be checked, as with Codex.
+- **`--approve-mcps` leaves an approval record per workspace under `~/.cursor/projects/`.** Cursor does it; silk does not clean it.
+- **Not verified:** an MCP tool that returns `isError: true` (no capture; the parser reads `success.isError`), Windows, and every
+  model other than the account default (`Auto`).
+- **Mutation results:** server and tool names, discovery is not a call, the result text, the error flags, the last-answer rule, both
+  not-found signals alone, the configured-server filter, a result without success, no result at all, usage fields, config keys, each
+  flag passed, the workspace, the warning, the timeout, the config file's mode and deletion, and no file for a suite without servers
+  each failed the suite. Equivalent or unreached: the stdout/stderr fallback of a failed shell result (the same text as the
+  interleaved output), the `success.isError` branch (no capture), and the unknown-type refusal (its test exists, the mutant did not compile).
+

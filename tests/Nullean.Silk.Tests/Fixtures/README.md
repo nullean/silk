@@ -18,6 +18,12 @@ The content of the messages and of the fields the parsers read is untouched.
 | `codex/command-failed.stream.jsonl` | Codex CLI | `Run the shell command ls /silk-does-not-exist`: exit 1 arrives as `status: "failed"` |
 | `codex/turn-failed.stream.jsonl` | Codex CLI | `--model not-a-real-model`: `turn.failed` and an `error` event |
 
+| `cursor/shout.stream.jsonl` | Cursor CLI 2026.12 | `silk run examples/hello/hello.silk.yaml --agent cursor` equivalent: one MCP call, with the discovery call before it |
+| `cursor/mcp-broken.stream.jsonl` | Cursor CLI | a workspace `mcp.json` naming a server whose command does not exist; trimmed to the MCP and lookup events and the answers |
+| `cursor/shell-failed.stream.jsonl` | Cursor CLI | `Run the shell command: ls /silk-does-not-exist`: a `failure` result with exit code 1 |
+
+The Cursor captures had their `thinking` events removed (the parser does not read them) and the temporary workspace and home paths replaced.
+
 The Codex captures begin with an `error` item about an MDM-forced `approval_policy`; that is this machine's policy, kept because the
 parser turns such items into warnings.
 
