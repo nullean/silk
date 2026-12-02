@@ -101,4 +101,6 @@ Not built yet, in rough order (`DECISIONS.md` has the reasoning):
 - `silk agents` lists the agents, whether each is installed and its version, its transport and skills directory; `silk import-evals <skill-dir>` turns a skill's agentskills `evals/evals.json` into a suite with with-skill and without-skill arms.
 - The Elastic scenarios from the prototype are not ported: they need that repo's index setup and token helper.
 
+Documentation: https://silk.nullean.net (built from `docs/` with `mise run docs`).
+
 See [AGENTS.md](AGENTS.md) for the conventions and [docs/HANDOFF.md](docs/HANDOFF.md) for the original brief.
