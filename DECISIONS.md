@@ -83,7 +83,7 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
   each broken and each failed the suite. Two survived on the first pass (the unknown instruction, blank success criteria)
   and got tests. A non-object judge answer (`[]`) crashed the parser with an uncaught `InvalidOperationException`; found by
   a test and fixed.
-- **Still to come in this milestone:** API judge backends (`IChatClient`, ported from judy), a judge cache, `silk grade`.
+- **Still to come in this milestone:** none; see the next section.
 
 ## The Codex runner (milestone 5, first agent)
 
@@ -117,4 +117,31 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
   sse refusal, name validation, TOML escaping (quote, backslash, newline), `RUST_LOG`, `--ignore-user-config`, `--approve-for-me`,
   the secret environment and the timeout each failed the suite. An exit-code check survived (the status already covers it), so it
   was removed instead of tested.
+
+## API judges, the judge cache and `silk grade` (milestone 3, second half)
+
+- **Backends are copied from judy** (`AnthropicChat`, `OpenAiChat`, `ChatHttp`: retry of 429/5xx with Retry-After, errors that carry the
+  status and the start of the body but never a header). `ChatJudge` adds the same prompt and parsing every judge uses. A transport error,
+  a refusal, a cut-off or an unreadable answer is a failed verdict with the reason, never a pass. `max_tokens` is 4096 (judy's 2048
+  suits one grade, not a list of criteria with quotes).
+- **`--judge cli|anthropic|openai`**, `--judge-model`. Credentials are environment variables only (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
+  `OPENAI_BASE_URL`; a local OpenAI-compatible endpoint needs no key). The default stays `cli` so nothing changes for existing use. The
+  default Anthropic model is `claude-sonnet-5-5`; an OpenAI-compatible judge must name its model.
+- **The cache key is a hash of the judge's identity and the exact prompt** (which holds the task, the criteria and the transcript the
+  judge sees), plus a format version. Changing the model, a criterion, the prompt wording or the run asks again. One JSON file per key,
+  written atomically. A damaged entry is a miss. A verdict that did not rule on criteria (a failed call) is never stored, or one outage
+  would be replayed as a verdict forever. It is off for `run` unless `--judge-cache` is given (a fresh run's prompt never repeats), and
+  on by default for `grade` (`.silk/judge-cache`).
+- **`silk run` now saves `<scenario>.trial.json`**: the prompt as sent and the normalized transcript. `silk grade <suite> <run-dir>`
+  reads those, so it needs no agent parser and works for any agent. It applies the suite's *current* criteria and checks, so editing a
+  rubric and grading again is cheap, and writes `report.regrade.md` without touching the original `report.md`. Runs saved before this
+  change have no trial file and are skipped.
+- **A cached verdict does not re-check its evidence quotes** against the transcript: it is the stored result of the original check.
+- **Not verified:** the Anthropic and OpenAI backends were tested against stubbed HTTP only; no live API call was made (no key on
+  this machine).
+- **Mutation results:** cache key parts (judge, prompt), failed verdicts not cached, a hit not returned, criterion outcome and evidence
+  flag preserved, 429 retried and 4xx not, the key never in an error, refusal detection, the API key header, the judge failing closed,
+  transcript fields kept (result, warnings), checks and criteria applied on grade, the original report left alone, the trial file
+  written. One defensive check (cached criteria count equal to the request's) cannot be reached by a test, because the key already
+  contains the criteria.
 

@@ -34,6 +34,7 @@ dotnet run --project src/Nullean.Silk.Cli -- run  examples/hello/hello.silk.yaml
 2/2 passed. Report: .silk/runs/20261202-170000/report.md
 ```
 
+`silk grade <suite> <run-dir>` grades a saved run again with the suite's current criteria and checks, without running an agent.
 `run` spends real agent and judge calls. It writes `report.md` and one raw `*.transcript.jsonl` per scenario.
 
 ## A suite file
@@ -77,7 +78,7 @@ scenarios:
 
 ## Status
 
-Works and is tested offline (136 tests, mutation-checked, see `DECISIONS.md`) and live against Claude Code 2.1.334 and the
+Works and is tested offline (157 tests, mutation-checked, see `DECISIONS.md`) and live against Claude Code 2.1.334 and the
 Codex CLI (`--agent claude`, the default, or `--agent codex`):
 
 - the Claude Code and Codex runners, their stream parsers (tool calls, results, usage, MCP startup failures), suite loader,
@@ -86,8 +87,8 @@ Codex CLI (`--agent claude`, the default, or `--agent codex`):
 
 Not built yet, in rough order (`DECISIONS.md` has the reasoning):
 
-- The judge is one call for all criteria, through `claude -p` only; Anthropic and OpenAI-compatible API backends, a judge
-  cache, `silk grade` (re-grade saved transcripts) and calibration against human labels are not built.
+- The judge is one call for all criteria. `--judge anthropic|openai` (API, stub-tested only) and `--judge-cache` exist; calibration
+  against human labels is not built.
 - One trial per scenario, no with/without-skill arms, no statistics. Cursor, Gemini, Copilot, opencode and ACP
   agents are not built.
 - With Claude the agent still sees your own user-level Claude Code settings, skills and `CLAUDE.md`: only MCP servers are isolated (Codex runs with `--ignore-user-config`).
