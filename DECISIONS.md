@@ -377,3 +377,14 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
   `SelfCommand` path the offline tests cannot reach.
 - **CI now publishes native AOT on linux and runs the demo server** from the result, so this kind of error fails a PR. Windows and
   macOS publishes are not in CI (the per-RID packing is still to come from nullean/snapshots, as the workflow comment says).
+
+## Criteria that do not separate the arms
+
+- After a two-arm `silk run`, silk lists the rubric criteria that passed in **every** judged trial of **both** arms, as
+  `scenario: criterion` (`ArmSignal`), with the note that they say nothing about the difference. The agentskills guidance is to drop
+  such assertions. It is a **listing, not a change to the pass rates**: silk does not remove them from the numbers, because which
+  criteria to drop is the author's call, and a criterion that happens to pass in a small sample may still be a real check.
+- Unknown counts as not passing; a trial without a per-criterion verdict contributes nothing; the same text in two scenarios is two
+  criteria. Only the first two arms are compared, as in the existing comparison.
+- Not done: the other half of the same guidance, leaving checks that can only pass with the skill (`activated:`) out of the delta.
+- **Mutation results:** both arms' flags, unknown counting as a pass, the scenario in the key and the CLI printing each failed the suite.

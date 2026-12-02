@@ -201,6 +201,12 @@ internal sealed class SilkCli(
 					Report.Summarize(suite.Name, agent.Name, done[1].Results)
 				).Render()
 			);
+			if (ArmSignal.PassedInBoth(done[0].Results, done[1].Results) is { Count: > 0 } quiet)
+			{
+				output.WriteLine("Passed in every trial of both arms, so they say nothing about the difference (consider dropping them):");
+				foreach (var criterion in quiet)
+					output.WriteLine($"  {criterion}");
+			}
 		}
 
 		var all = done.SelectMany(d => d.Results).ToList();
