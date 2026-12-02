@@ -39,7 +39,7 @@ namespace Nullean.Silk.Cli
 		/// and judge calls.
 		/// </summary>
 		/// <param name="suite">The suite file, *.silk.yaml.</param>
-		/// <param name="agent">The agent to run: claude, codex or cursor.</param>
+		/// <param name="agent">The agent to run: claude, codex, cursor, copilot, gemini or opencode.</param>
 		/// <param name="scenario">Run only this scenario id.</param>
 		/// <param name="output">The folder for the report. Defaults to .silk/runs/{timestamp}.</param>
 		/// <param name="judge">The judge: cli (a claude -p call, the default), anthropic (needs ANTHROPIC_API_KEY) or openai (OPENAI_API_KEY, OPENAI_BASE_URL).</param>
