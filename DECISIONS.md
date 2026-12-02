@@ -202,3 +202,36 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
   each failed the suite. Equivalent or unreached: the stdout/stderr fallback of a failed shell result (the same text as the
   interleaved output), the `success.isError` branch (no capture), and the unknown-type refusal (its test exists, the mutant did not compile).
 
+## The ACP runner (milestone 6)
+
+- **One client for Gemini, Copilot and opencode** (`gemini --acp`, `copilot --acp`, `opencode acp`), hand-rolled newline-delimited
+  JSON-RPC over stdio with `System.Text.Json` nodes (no SDK: there is no official .NET one, and it stays AOT-clean). It lives in
+  `Nullean.Silk.Agents` (`Acp/`), not in a separate `Nullean.Silk.Acp` package as the plan sketched: nothing else would use it, and a
+  package with one consumer is overhead. Split it out if a second consumer appears.
+- **The transcript is built from the recorded conversation**, a pure function (`AcpTranscript.Build`) tested on captured conversations
+  saved as `{"from":"agent"|"client","message":{...}}` lines, which is also the raw output saved with a run.
+- **silk advertises no file system and no terminal capability**, so the agent uses its own tools, as in the native runners.
+  **Permission requests are allowed** (`allow_once`, else any allow, else the request is cancelled): the eval observes the agent's
+  judgment, like Claude's `bypassPermissions`. Any other request from the agent is refused with -32601.
+- **Tool identity is a guess, and says so.** ACP gives a tool call a title and a kind, not a server. Copilot titles an MCP call
+  `server-tool` (verified live). The other usual forms (`mcp__server__tool`, `server_tool`, `server/tool`, `server.tool`) are tried
+  too but were not seen on any agent here. A title that names no configured server is a built-in tool named by its title. The longest
+  configured server name wins.
+- **Copilot loses its MCP tools to a prompt that arrives too early.** It connects MCP servers in the background, and a prompt sent
+  straight after `session/new` got "I don't have a shout tool" with no tool call and no error (kept as a fixture). ACP has no
+  "ready" signal, so the runner waits after `session/new` when the suite has servers: 5 seconds for Copilot (2 s was enough for the
+  local echo server; a remote server may need more), overridable with `SILK_ACP_SETTLE_MS`. This is a race by construction: a slow
+  server still gets a run that looks like "the agent did not call the tool". The other ACP agents have no delay (untested).
+- **Errors the agent answers with fail the run with its message**, and -32000 is worded as "needs authentication". On this machine
+  opencode answered `session/prompt` with "provider authentication required" and Gemini refused `session/new` ("This client is no longer
+  supported for Gemini Code Assist for individuals"): both are real captures, and mean those two agents could not be run live here.
+- **Usage** comes from the prompt response when the agent gives it (Copilot does). Its `inputTokens` includes cache reads and writes
+  (two captures), so they are subtracted, to match Claude's input-as-uncached convention. No cost, no turns, no turn limit.
+- **Not verified live: opencode and Gemini end to end** (no working login here), http and sse servers over ACP, Windows. Only Copilot
+  ran the `hello` suite (2/2). Their command lines come from `--help`.
+- **Mutation results:** the answer being only the text after the last call, call status to error flag, input and result kept across
+  updates, server-name conventions and longest match, usage subtraction of cache reads and of writes, the missing-stop-reason
+  failure, an error in the log becoming the failure and the runner's failure winning, the -32000 wording, order by first sight,
+  permission choice, cancel and refusal, id echo, noise, advertised capabilities, the settle delay only with servers, the http/sse
+  capability check, the timeout and the working directory each failed the suite.
+

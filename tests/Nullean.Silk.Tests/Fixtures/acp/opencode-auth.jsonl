@@ -1,0 +1,6 @@
+{"from":"client","message":{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false}}}}
+{"from":"agent","message":{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true,"mcpCapabilities":{"http":true,"sse":false},"promptCapabilities":{"embeddedContext":true,"image":true},"sessionCapabilities":{"additionalDirectories":{},"close":{},"delete":{},"fork":{},"list":{},"resume":{}},"_meta":{"opencode/child-session-updates":true}},"authMethods":[{"id":"opencode-login","name":"Login with opencode"}]}}}
+{"from":"client","message":{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"/tmp/silk-workspace","mcpServers":[{"name":"echo","command":"/path/to/echo-mcp.sh","args":[],"env":[]}]}}}
+{"from":"agent","message":{"jsonrpc":"2.0","id":2,"result":{"sessionId":"ses_dc816e8e7ffeqvBgsqZlK3Sl67"}}}
+{"from":"client","message":{"jsonrpc":"2.0","id":3,"method":"session/prompt","params":{"sessionId":"ses_dc816e8e7ffeqvBgsqZlK3Sl67","prompt":[{"type":"text","text":"Use the shout tool to shout the word \"silk\", then tell me exactly what it returned."}]}}}
+{"from":"agent","message":{"jsonrpc":"2.0","id":3,"error":{"code":-32000,"message":"Authentication required: provider authentication required","data":{}}}}

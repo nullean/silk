@@ -22,6 +22,14 @@ The content of the messages and of the fields the parsers read is untouched.
 | `cursor/mcp-broken.stream.jsonl` | Cursor CLI | a workspace `mcp.json` naming a server whose command does not exist; trimmed to the MCP and lookup events and the answers |
 | `cursor/shell-failed.stream.jsonl` | Cursor CLI | `Run the shell command: ls /silk-does-not-exist`: a `failure` result with exit code 1 |
 
+| `acp/copilot-shout.jsonl` | Copilot CLI 1.0.101 (`copilot --acp`) | the `hello` suite's `uses-the-tool` prompt, after the settle delay: one MCP call with a permission request |
+| `acp/copilot-too-early.jsonl` | Copilot CLI | the same prompt sent straight after `session/new`: the MCP tool did not exist yet |
+| `acp/opencode-auth.jsonl` | opencode 2.1.0 (`opencode acp`) | no provider login on this machine: `session/prompt` answers "authentication required" |
+| `acp/gemini-auth.jsonl` | Gemini CLI 0.65.0 (`gemini --acp`) | `session/new` is refused ("no longer supported for Gemini Code Assist for individuals") |
+
+The ACP captures are the recorded conversation (`from` says who spoke), with the agents' model lists, commands and config options, thoughts,
+and usage and session-info notifications removed (the builder does not read them), and the temporary workspace and server paths replaced.
+
 The Cursor captures had their `thinking` events removed (the parser does not read them) and the temporary workspace and home paths replaced.
 
 The Codex captures begin with an `error` item about an MDM-forced `approval_policy`; that is this machine's policy, kept because the
