@@ -341,3 +341,19 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
   `CLAUDE_CONFIG_DIR` to a scratch folder was not tried: it would also hide the login, and credential stores are not something to probe.
 - **A behaviour change** for existing suites: anything that relied on a user-level skill, `CLAUDE.md` or hook no longer sees it.
   That is the point (a result should not depend on whose machine it ran on), but numbers from before and after are not comparable.
+
+## A demo MCP server inside silk
+
+- **`silk demo-mcp`** serves one tool, `shout`, over stdio, so `examples/hello` needs only the agent CLI: it replaces `echo-mcp.sh`,
+  which needed `jq` and bash (no Windows). It is about 100 lines over `System.Text.Json` nodes (`initialize`, `tools/list`,
+  `tools/call`, `ping`; notifications ignored; anything else -32601) and AOT-clean. It is tested by speaking JSON-RPC to the handler,
+  and was run live: `hello` 2/2 through Claude with the server started as `silk demo-mcp`.
+- **`command: silk` in a suite means this silk**, however it was started (`SelfCommand`): the native executable when that is what
+  is running, `dotnet <silk.dll>` under `dotnet run`, and otherwise `silk` on PATH. A source checkout has no `silk` on PATH, so
+  without this the example could not start its own server. The entry assembly path is built from `AppContext.BaseDirectory`
+  because `Assembly.Location` is not AOT-safe.
+- **Deliberately not the ModelContextProtocol SDK or ASP.NET Core.** That would give http as well as stdio and the reference
+  protocol implementation, but it adds a large dependency to a native AOT tool (size, trimming risk, a runtime dependency that needs
+  its justification) for a demo. If an http demo is wanted, it belongs in its own example project, not in the shipped tool.
+- **The wiring in `TrialRunner` is not covered by an offline test** (under the test host the process is not silk, so nothing is
+  rewritten; that mutant survived). `SelfCommand.Resolve` itself is tested for each host, and the whole path is covered by the live run.

@@ -1,10 +1,10 @@
-# A suite that needs no credentials: a tiny local MCP server (echo-mcp.sh, needs jq) with one tool.
+# A suite that needs no credentials: silk's own demo MCP server (`silk demo-mcp`) with one tool.
 #   silk run examples/hello/hello.silk.yaml
 name: hello
 max_turns: 8
 environment:
   mcp:
-    echo: {type: stdio, command: ./echo-mcp.sh}
+    echo: {type: stdio, command: silk, args: [demo-mcp]}   # "silk" means this silk, however it was started
 scenarios:
   - id: uses-the-tool
     prompt: Use the shout tool to shout the word "silk", then tell me exactly what it returned.
