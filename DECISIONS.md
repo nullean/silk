@@ -428,7 +428,6 @@ says it waits for the same copy.
   RID matrix on the arm runners, `dnx`, the macOS job, trusted publishing. Those need the repository's settings below.
 - **Settings only the owner can make:** a nuget.org trusted publishing policy for `ci.yml` and environment `release`, the `NUGET_USER`
   secret, the `release` environment (tags only), and the `ci` / `feature` / `breaking` ... labels pr-labels expects.
-||||||| d0ec222
 
 ## Documentation site
 
