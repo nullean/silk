@@ -1,8 +1,6 @@
 project: 'silk'
 max_toc_depth: 2
 dev_docs: true
-exclude:
-  - HANDOFF.md
 
 branding:
   icon: images/brand/mark.svg
