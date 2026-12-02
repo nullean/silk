@@ -367,3 +367,13 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
 - **Gemini and opencode stay unsupported** for skills: neither could be run here (no working login), so a directory would be a guess.
   A suite that gives them skills still fails the trial instead of running without.
 - **Mutation results:** the Copilot title match, the title fallback and the registry's directory each failed the suite.
+
+## Native AOT check
+
+- **A real `dotnet publish -r osx-arm64` failed** when first tried after the milestones above: `TranscriptJson.Strings` used the
+  generic `JsonArray.Add<JsonValue>` (IL3050/IL2026), which the JIT build and the unit tests never see. It had been there since the
+  judge-cache change. Fixed by casting the elements to `JsonNode?`. The published binary (9 MB) then ran: `silk --version`,
+  `silk demo-mcp`, `silk agents`, and `examples/hello` 2/2 with `command: silk` resolving to the native executable, which is the
+  `SelfCommand` path the offline tests cannot reach.
+- **CI now publishes native AOT on linux and runs the demo server** from the result, so this kind of error fails a PR. Windows and
+  macOS publishes are not in CI (the per-RID packing is still to come from nullean/snapshots, as the workflow comment says).

@@ -56,6 +56,15 @@ jobs:
           done
           exit $failed
 
+      # A native AOT publish catches trim and AOT errors the JIT build never shows (one slipped through three merged changes before
+      # this step existed), and running the result proves the binary starts and serves its demo MCP server.
+      - name: Publish native AOT and smoke test (linux)
+        if: runner.os == 'Linux'
+        run: |
+          dotnet publish src/Nullean.Silk.Cli -c Release -r linux-x64 -o .artifacts/aot
+          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"shout","arguments":{"text":"aot"}}}' | .artifacts/aot/silk demo-mcp | grep -q AOT
+          .artifacts/aot/silk list examples/hello/hello.silk.yaml
+
       - name: Pack the libraries
         shell: bash
         run: |
