@@ -396,7 +396,12 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
   a command line; a file the container wrote was visible on the host (the mount is read-write); `network: none` was accepted; the
   stream parsed and the scenario passed; `--rm` left no container. A second run with an agent that sleeps and `timeout_seconds: 4`
   ended after about 4 seconds as "timed out after 00:00:04" and `docker ps -a` showed no `silk-*` container left behind.
-- **Still not verified:** a real agent CLI inside an image (it needs an image with the CLI installed and a way to log in that does
-  not put credentials in the image or the suite, such as an API key variable passed by name: not tried), Docker Desktop (OrbStack
-  was used), Windows containers, and any security claim. The sandbox limits where the agent's files and network go; it is not
-  presented as a hardened boundary.
+- **Run with the real Claude CLI in a container (OrbStack).** The image was `node:22-slim` with `npm install -g @anthropic-ai/claude-code`
+  (2.1.334) and `USER node` (Claude Code refuses `bypassPermissions` as root, so the image must not run as root). The suite
+  (`examples/skills` with `sandbox: {docker: {image, env: [ANTHROPIC_API_KEY]}}`) passed 2/2: the `Skill` tool activated for the canary
+  scenario, the skills loaded from the mounted workspace's `.claude/skills`, and the quiet scenario made no tool call. The key reached
+  the container by name only; `sk-ant` appears in neither report nor transcripts, and no `silk-*` container was left. The login is an
+  API key variable, not the host's Claude login (that lives in the keychain and is not copied in).
+- **Still not verified:** Docker Desktop (OrbStack was used), Windows containers, Codex and Cursor inside an image, and any security
+  claim. The sandbox limits where the agent's files and network go; it is not presented as a hardened boundary. A stdio MCP server
+  given by a host path (`silk demo-mcp`, `./server.sh`) does not exist inside the image, so such suites need an image that has it.
