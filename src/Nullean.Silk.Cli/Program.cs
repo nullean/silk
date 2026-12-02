@@ -1,6 +1,5 @@
 using Nullean.Argh;
 using Nullean.Silk.Agents;
-using Nullean.Silk.Agents.ClaudeCode;
 using Nullean.Silk.Cli;
 
 var app = new ArghApp();
@@ -43,8 +42,42 @@ namespace Nullean.Silk.Cli
 		/// <param name="agent">The agent to run: claude or codex.</param>
 		/// <param name="scenario">Run only this scenario id.</param>
 		/// <param name="output">The folder for the report. Defaults to .silk/runs/{timestamp}.</param>
-		public static async Task<int> Run([Argument] string suite, string agent = "claude", string? scenario = null, string? output = null) =>
-			await Cli().RunAsync(suite, agent, scenario, output, CancellationToken.None).ConfigureAwait(false);
+		/// <param name="judge">The judge: cli (a claude -p call, the default), anthropic (needs ANTHROPIC_API_KEY) or openai (OPENAI_API_KEY, OPENAI_BASE_URL).</param>
+		/// <param name="judgeModel">The model for an API judge. Defaults to claude-sonnet-5-5 for anthropic; required for openai.</param>
+		/// <param name="judgeCache">Remember verdicts in this folder, so grading the same thing again is free.</param>
+		public static async Task<int> Run(
+			[Argument] string suite,
+			string agent = "claude",
+			string? scenario = null,
+			string? output = null,
+			string judge = "cli",
+			string? judgeModel = null,
+			string? judgeCache = null
+		) => await Cli().RunAsync(suite, agent, scenario, output, new JudgeChoice(judge, judgeModel, judgeCache), CancellationToken.None).ConfigureAwait(false);
+
+		/// <summary>
+		/// Grade a saved run again with the suite's current criteria, checks and judge, without running any agent. Writes
+		/// report.regrade.md in the run folder and leaves the original report alone.
+		/// </summary>
+		/// <param name="suite">The suite file, *.silk.yaml.</param>
+		/// <param name="runDirectory">A run folder written by silk run.</param>
+		/// <param name="scenario">Grade only this scenario id.</param>
+		/// <param name="output">Where to write the report. Defaults to report.regrade.md in the run folder.</param>
+		/// <param name="judge">The judge: cli, anthropic or openai. See run.</param>
+		/// <param name="judgeModel">The model for an API judge.</param>
+		/// <param name="judgeCache">Remember verdicts in this folder.</param>
+		public static async Task<int> Grade(
+			[Argument] string suite,
+			[Argument] string runDirectory,
+			string? scenario = null,
+			string? output = null,
+			string judge = "cli",
+			string? judgeModel = null,
+			string judgeCache = ".silk/judge-cache"
+		) =>
+			await Cli()
+				.GradeAsync(suite, runDirectory, scenario, output, new JudgeChoice(judge, judgeModel, judgeCache), CancellationToken.None)
+				.ConfigureAwait(false);
 
 		private static SilkCli Cli() =>
 			new(
@@ -53,7 +86,7 @@ namespace Nullean.Silk.Cli
 				Directory.GetCurrentDirectory(),
 				Environment.GetEnvironmentVariable,
 				AgentRegistry.Create,
-				() => new ClaudeCliJudge()
+				choice => JudgeFactory.Create(choice, Environment.GetEnvironmentVariable)
 			);
 	}
 }
