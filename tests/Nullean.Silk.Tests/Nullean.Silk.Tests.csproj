@@ -5,7 +5,13 @@
     <PackageReference Include="AwesomeAssertions" />
     <PackageReference Include="CsCheck" />
     <ProjectReference Include="../../src/Nullean.Silk/Nullean.Silk.csproj" />
+    <ProjectReference Include="../../src/Nullean.Silk.Agents/Nullean.Silk.Agents.csproj" />
     <ProjectReference Include="../../src/Nullean.Silk.Cli/Nullean.Silk.Cli.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Real captures from the agent CLIs, trimmed to the fields the parsers read: see Fixtures/README.md. -->
+    <Content Include="Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

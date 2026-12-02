@@ -1,0 +1,82 @@
+// Ported from elastic/mcp-elastic-co-tests (src/McpElastic.Agentic/Report.cs); see DECISIONS.md.
+using System.Globalization;
+using System.Text;
+using Nullean.Silk.Judging;
+using Nullean.Silk.Transcripts;
+
+namespace Nullean.Silk.Reporting;
+
+/// <summary>The outcome of one scenario.</summary>
+/// <param name="ScenarioId">The scenario's id.</param>
+/// <param name="Prompt">The prompt as sent, after placeholders were filled in.</param>
+/// <param name="Transcript">What the agent did.</param>
+/// <param name="Verdict">The judge's verdict.</param>
+/// <param name="StructuralViolations">The deterministic checks that did not hold.</param>
+public sealed record ScenarioResult(string ScenarioId, string Prompt, Transcript Transcript, Verdict Verdict, IReadOnlyList<string> StructuralViolations)
+{
+	/// <summary>A structural violation always fails the scenario, whatever the judge said: these are facts, not opinion.</summary>
+	public bool Pass => Verdict.Pass && StructuralViolations.Count == 0;
+}
+
+/// <summary>Renders results as markdown.</summary>
+public static class Report
+{
+	/// <summary>The markdown report for a run.</summary>
+	/// <param name="suiteName">The suite's name.</param>
+	/// <param name="agent">The agent that ran.</param>
+	/// <param name="results">The scenario results.</param>
+	public static string Render(string suiteName, string agent, IReadOnlyList<ScenarioResult> results)
+	{
+		var sb = new StringBuilder();
+		sb.AppendLine(CultureInfo.InvariantCulture, $"# {suiteName}: agentic eval report");
+		sb.AppendLine();
+		sb.AppendLine(CultureInfo.InvariantCulture, $"{results.Count(r => r.Pass)}/{results.Count} scenarios passed with {agent}.");
+		sb.AppendLine();
+		foreach (var r in results)
+		{
+			sb.AppendLine(CultureInfo.InvariantCulture, $"## {(r.Pass ? "✓" : "✗")} {r.ScenarioId}");
+			sb.AppendLine();
+			sb.AppendLine(CultureInfo.InvariantCulture, $"**Prompt:** {r.Prompt}");
+			sb.AppendLine();
+			if (r.Transcript.RunFailed)
+				sb.AppendLine(CultureInfo.InvariantCulture, $"**Run failed:** {r.Transcript.FailureReason}");
+			sb.AppendLine(
+				CultureInfo.InvariantCulture,
+				$"**Tool calls:** {(r.Transcript.ToolCalls.Count == 0 ? "(none)" : string.Join(", ", r.Transcript.ToolCalls.Select(c => c.Qualified)))}"
+			);
+			if (UsageLine(r.Transcript.Usage) is { } usage)
+				sb.AppendLine(CultureInfo.InvariantCulture, $"**Usage:** {usage}");
+			if (r.StructuralViolations.Count > 0)
+				sb.AppendLine(CultureInfo.InvariantCulture, $"**Structural violations:** {string.Join("; ", r.StructuralViolations)}");
+			sb.AppendLine(CultureInfo.InvariantCulture, $"**Judge verdict:** {(r.Verdict.Pass ? "pass" : "fail")} - {r.Verdict.Reasons}");
+			if (r.Transcript.FinalAnswer is { } answer)
+			{
+				sb.AppendLine();
+				sb.AppendLine("**Agent's final answer:**");
+				sb.AppendLine("> " + answer.Replace("\n", "\n> ", StringComparison.Ordinal));
+			}
+
+			sb.AppendLine();
+		}
+
+		return sb.ToString();
+	}
+
+	private static string? UsageLine(Usage? usage)
+	{
+		if (usage is null)
+			return null;
+		List<string> parts = [];
+		if (usage.Turns is { } turns)
+			parts.Add($"{turns} turns");
+		if (usage.InputTokens is { } input)
+			parts.Add($"{input} in");
+		if (usage.CachedTokens is { } cached)
+			parts.Add($"{cached} cached");
+		if (usage.OutputTokens is { } output)
+			parts.Add($"{output} out");
+		if (usage.CostUsd is { } cost)
+			parts.Add($"${cost.ToString("0.0000", CultureInfo.InvariantCulture)}");
+		return parts.Count == 0 ? null : string.Join(", ", parts);
+	}
+}

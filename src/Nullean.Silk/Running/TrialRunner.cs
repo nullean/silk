@@ -1,0 +1,172 @@
+using System.Text.RegularExpressions;
+using Nullean.Silk.Checking;
+using Nullean.Silk.Judging;
+using Nullean.Silk.Model;
+using Nullean.Silk.Reporting;
+using Nullean.Silk.Transcripts;
+
+namespace Nullean.Silk.Running;
+
+/// <summary>
+/// Runs one scenario end to end: setup hooks, a fresh working directory, the agent, grading, deterministic checks, and teardown
+/// hooks that run whatever happened. Hooks are shell commands run in the suite's folder. They receive SILK_RUN_ID,
+/// SILK_SCENARIO and SILK_WORKSPACE, and any <c>KEY=VALUE</c> line a hook prints becomes an environment variable for later hooks
+/// and a <c>{{env.KEY}}</c> value for the prompt.
+/// </summary>
+public sealed partial class TrialRunner(IAgentRunner agent, IJudge judge, Func<string, string?> getEnvironmentVariable, TextWriter log)
+{
+	[GeneratedRegex(@"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$")]
+	private static partial Regex Assignment();
+
+	[GeneratedRegex(@"\{\{\s*([A-Za-z_][A-Za-z0-9_.]*)\s*\}\}")]
+	private static partial Regex Placeholder();
+
+	/// <summary>Runs one scenario.</summary>
+	/// <param name="suite">The suite it belongs to.</param>
+	/// <param name="suiteDirectory">The suite file's folder, where hooks run.</param>
+	/// <param name="scenario">The scenario.</param>
+	/// <param name="cancellationToken">Cancels the trial.</param>
+	public async Task<ScenarioResult> RunAsync(Suite suite, string suiteDirectory, Scenario scenario, CancellationToken cancellationToken)
+	{
+		var runId = Guid.NewGuid().ToString("N")[..8];
+		var workspace = Path.Combine(Path.GetTempPath(), "silk-" + runId);
+		Directory.CreateDirectory(workspace);
+		Dictionary<string, string> variables = [];
+		var prompt = scenario.Prompt;
+		var hooksStarted = false;
+		try
+		{
+			hooksStarted = true;
+			foreach (var command in suite.Setup.Concat(scenario.Setup))
+				await RunHookAsync(command, suiteDirectory, workspace, runId, scenario.Id, variables, captureVariables: true, cancellationToken).ConfigureAwait(
+					false
+				);
+
+			prompt = Fill(scenario.Prompt, runId, variables);
+			var servers = suite.Mcp.Select(s => Resolve(s, suiteDirectory)).ToList();
+			log.WriteLine($"  running {agent.Name}...");
+			var spec = new TrialSpec(
+				prompt,
+				workspace,
+				servers,
+				suite.MaxTurns,
+				TimeSpan.FromSeconds(suite.TimeoutSeconds),
+				new Dictionary<string, string>(variables)
+			);
+			var transcript = await agent.RunAsync(spec, cancellationToken).ConfigureAwait(false);
+			log.WriteLine($"  tool calls: {(transcript.ToolCalls.Count == 0 ? "(none)" : string.Join(", ", transcript.ToolCalls.Select(c => c.Qualified)))}");
+
+			log.WriteLine("  grading...");
+			var verdict = await judge.GradeAsync(prompt, scenario.SuccessCriteria, transcript, cancellationToken).ConfigureAwait(false);
+			return new ScenarioResult(scenario.Id, prompt, transcript, verdict, StructuralCheck.Violations(scenario, transcript));
+		}
+		catch (Exception e) when (e is InvalidOperationException or IOException)
+		{
+			return new ScenarioResult(scenario.Id, prompt, Transcript.Failed(e.Message), new Verdict(false, "the trial did not run: " + e.Message), []);
+		}
+		finally
+		{
+			if (hooksStarted)
+			{
+				foreach (var command in scenario.Teardown.Concat(suite.Teardown))
+				{
+					try
+					{
+						await RunHookAsync(
+							command,
+							suiteDirectory,
+							workspace,
+							runId,
+							scenario.Id,
+							variables,
+							captureVariables: false,
+							CancellationToken.None
+						).ConfigureAwait(false);
+					}
+					catch (InvalidOperationException e)
+					{
+						log.WriteLine($"  teardown failed: {e.Message} (clean up by hand)");
+					}
+				}
+			}
+
+			try
+			{
+				Directory.Delete(workspace, recursive: true);
+			}
+			catch (IOException)
+			{
+				// a leftover temp folder is harmless
+			}
+		}
+	}
+
+	private ResolvedMcpServer Resolve(McpServerSpec s, string suiteDirectory) =>
+		new(
+			s.Name,
+			s.Type,
+			s.Url is null ? null : EnvRefs.Resolve(s.Url, getEnvironmentVariable),
+			s.Command is null ? null : InSuiteDirectory(EnvRefs.Resolve(s.Command, getEnvironmentVariable), suiteDirectory),
+			[.. s.Args.Select(a => EnvRefs.Resolve(a, getEnvironmentVariable))],
+			s.Headers.ToDictionary(h => h.Key, h => EnvRefs.Resolve(h.Value, getEnvironmentVariable), StringComparer.Ordinal),
+			s.Env.ToDictionary(h => h.Key, h => EnvRefs.Resolve(h.Value, getEnvironmentVariable), StringComparer.Ordinal)
+		);
+
+	/// <summary>A command written as ./server or ../server is relative to the suite file, not to the agent's temporary working directory.</summary>
+	private static string InSuiteDirectory(string command, string suiteDirectory) =>
+		command.StartsWith("./", StringComparison.Ordinal) || command.StartsWith("../", StringComparison.Ordinal)
+			? Path.GetFullPath(command, suiteDirectory)
+			: command;
+
+	private static string Fill(string prompt, string runId, Dictionary<string, string> variables) =>
+		Placeholder().Replace(prompt, m =>
+		{
+			var key = m.Groups[1].Value;
+			if (key == "run_id")
+				return runId;
+			if (key.StartsWith("env.", StringComparison.Ordinal) && variables.TryGetValue(key[4..], out var value))
+				return value;
+			throw new InvalidOperationException(
+				$"the prompt uses {{{{{key}}}}}, which no hook defined (hooks print KEY=VALUE lines; {{{{run_id}}}} is built in)."
+			);
+		});
+
+	private static async Task RunHookAsync(
+		string command,
+		string directory,
+		string workspace,
+		string runId,
+		string scenarioId,
+		Dictionary<string, string> variables,
+		bool captureVariables,
+		CancellationToken cancellationToken
+	)
+	{
+		Dictionary<string, string?> environment = new(variables.Select(v => new KeyValuePair<string, string?>(v.Key, v.Value)), StringComparer.Ordinal)
+		{
+			["SILK_RUN_ID"] = runId,
+			["SILK_SCENARIO"] = scenarioId,
+			["SILK_WORKSPACE"] = workspace,
+		};
+		var shell = OperatingSystem.IsWindows() ? "cmd" : "/bin/sh";
+		var result = await ProcessRunner.RunAsync(
+			shell,
+			OperatingSystem.IsWindows() ? ["/c", command] : ["-c", command],
+			directory,
+			environment,
+			TimeSpan.FromMinutes(2),
+			cancellationToken
+		).ConfigureAwait(false);
+		if (result.TimedOut || result.ExitCode != 0)
+			throw new InvalidOperationException(
+				$"hook '{command}' {(result.TimedOut ? "timed out" : $"exited {result.ExitCode}")}: {JudgeFormat.Trim(result.StdErr.Trim(), 300)}"
+			);
+		if (!captureVariables)
+			return;
+		foreach (var line in result.StdOut.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+		{
+			if (Assignment().Match(line.TrimEnd('\r')) is { Success: true } m)
+				variables[m.Groups[1].Value] = m.Groups[2].Value;
+		}
+	}
+}

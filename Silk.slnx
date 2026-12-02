@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Nullean.Silk/Nullean.Silk.csproj" />
+    <Project Path="src/Nullean.Silk.Agents/Nullean.Silk.Agents.csproj" />
     <Project Path="src/Nullean.Silk.Cli/Nullean.Silk.Cli.csproj" />
   </Folder>
   <Folder Name="/tests/">
