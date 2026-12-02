@@ -36,18 +36,24 @@ public sealed record MaxTurnsCheck(int Turns) : Check;
 /// <summary>One scenario: a prompt, what success looks like, and the checks that are facts rather than opinion.</summary>
 /// <param name="Id">A stable id, unique within the suite.</param>
 /// <param name="Prompt">What the agent is asked. <c>{{run_id}}</c> and <c>{{env.NAME}}</c> are filled in per trial.</param>
-/// <param name="SuccessCriteria">Free text the judge grades the run against.</param>
+/// <param name="SuccessCriteria">Free text the judge grades the run against, as one criterion. May be null when a rubric is given.</param>
 /// <param name="Checks">Deterministic checks. A violated check fails the scenario whatever the judge says.</param>
 /// <param name="Setup">Shell commands run before the agent, in the suite's folder.</param>
 /// <param name="Teardown">Shell commands run after the agent, always.</param>
+/// <param name="Rubric">Criteria the judge rules on one by one: pass, fail or unknown, each with a quote as evidence.</param>
 public sealed record Scenario(
 	string Id,
 	string Prompt,
-	string SuccessCriteria,
+	string? SuccessCriteria,
 	IReadOnlyList<Check> Checks,
 	IReadOnlyList<string> Setup,
-	IReadOnlyList<string> Teardown
-);
+	IReadOnlyList<string> Teardown,
+	IReadOnlyList<string>? Rubric = null
+)
+{
+	/// <summary>What the judge grades: the rubric, then the success criteria when both are given. Never empty for a loaded suite.</summary>
+	public IReadOnlyList<string> Criteria => [.. Rubric ?? [], .. string.IsNullOrWhiteSpace(SuccessCriteria) ? [] : new[] { SuccessCriteria.Trim() }];
+}
 
 /// <summary>A suite file: the environment the agent gets and the scenarios to run in it.</summary>
 /// <param name="Name">The suite's name.</param>

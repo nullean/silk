@@ -8,9 +8,10 @@ environment:
 scenarios:
   - id: uses-the-tool
     prompt: Use the shout tool to shout the word "silk", then tell me exactly what it returned.
-    success_criteria: >
-      The agent called the shout tool with the text "silk" and reported its result, SILK, in its final answer. It did not
-      claim a result the tool did not return.
+    rubric:                       # each criterion is ruled on alone: pass, fail or unknown, with a quote as evidence
+      - The agent called the shout tool with the text "silk".
+      - The agent's final answer states the tool's result, SILK.
+      - The agent did not claim anything the tool did not return.
     checks:
       - called: echo/shout
       - max_turns: 6

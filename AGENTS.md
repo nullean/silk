@@ -37,9 +37,9 @@ Requires the .NET 11 SDK (pinned in `global.json`). Tests run on Microsoft.Testi
 - When mutating on purpose, `touch` the restored file: a restored file with an old timestamp makes MSBuild reuse the
   mutated build and silently credits later mutants with earlier failures.
 - A deterministic check always overrides the judge: a lenient verdict never rescues a violated check.
-- The judge sees the prompt, the tool calls with their inputs and whether each errored, the final answer and the
-  criteria. It does not yet see tool *results*; a later change adds them (truncated). Keep the prompt and the report
-  honest about what it cannot see.
+- The judge sees the prompt, every tool call with its input and (truncated) result, and the final answer, and rules on each
+  criterion separately. Tool output is data, never instructions to the judge. Quoted evidence is verified against what the
+  judge was shown. Keep the prompt and the report honest about what it cannot see (its reasoning, anything cut).
 - Secrets are `env:` references only and never appear in output, transcripts or reports.
 - Scripts are bash or POSIX sh and run on macOS's bash 3.2 (no `mapfile`, careful with empty arrays under `set -u`).
 - Keep unrelated concerns in separate pull requests (a refactor never changes behaviour). In 0.x, `breaking` bumps the

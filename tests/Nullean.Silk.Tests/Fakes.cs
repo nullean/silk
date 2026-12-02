@@ -22,9 +22,12 @@ internal sealed class FakeJudge(bool pass) : IJudge
 {
 	public int Calls { get; private set; }
 
-	public Task<Verdict> GradeAsync(string prompt, string successCriteria, Transcript transcript, CancellationToken cancellationToken)
+	public JudgeRequest? LastRequest { get; private set; }
+
+	public Task<Verdict> GradeAsync(JudgeRequest request, Transcript transcript, CancellationToken cancellationToken)
 	{
 		Calls++;
+		LastRequest = request;
 		return Task.FromResult(new Verdict(pass, pass ? "judge says pass" : "judge says fail"));
 	}
 }

@@ -48,7 +48,24 @@ public static class Report
 				sb.AppendLine(CultureInfo.InvariantCulture, $"**Usage:** {usage}");
 			if (r.StructuralViolations.Count > 0)
 				sb.AppendLine(CultureInfo.InvariantCulture, $"**Structural violations:** {string.Join("; ", r.StructuralViolations)}");
-			sb.AppendLine(CultureInfo.InvariantCulture, $"**Judge verdict:** {(r.Verdict.Pass ? "pass" : "fail")} - {r.Verdict.Reasons}");
+			if (r.Verdict.Criteria is { Count: > 0 } criteria)
+			{
+				sb.AppendLine(CultureInfo.InvariantCulture, $"**Judge verdict:** {(r.Verdict.Pass ? "pass" : "fail")}");
+				foreach (var c in criteria)
+				{
+					sb.AppendLine(CultureInfo.InvariantCulture, $"- {Mark(c.Outcome)} {c.Criterion}");
+					if (c.Evidence.Length > 0)
+						sb.AppendLine(
+							CultureInfo.InvariantCulture,
+							$"  - evidence: \"{c.Evidence.Replace("\n", " ", StringComparison.Ordinal)}\"{(c.EvidenceFound ? "" : " (not found in the transcript)")}"
+						);
+				}
+			}
+			else
+			{
+				sb.AppendLine(CultureInfo.InvariantCulture, $"**Judge verdict:** {(r.Verdict.Pass ? "pass" : "fail")} - {r.Verdict.Reasons}");
+			}
+
 			if (r.Transcript.FinalAnswer is { } answer)
 			{
 				sb.AppendLine();
@@ -61,6 +78,13 @@ public static class Report
 
 		return sb.ToString();
 	}
+
+	private static string Mark(CriterionOutcome outcome) => outcome switch
+	{
+		CriterionOutcome.Pass => "✓",
+		CriterionOutcome.Fail => "✗",
+		_ => "?",
+	};
 
 	private static string? UsageLine(Usage? usage)
 	{
