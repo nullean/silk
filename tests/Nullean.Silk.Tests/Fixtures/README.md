@@ -10,5 +10,15 @@ The content of the messages and of the fields the parsers read is untouched.
 |---|---|---|
 | `claude/shout.stream.jsonl` | Claude Code 2.1.334 | `silk run examples/hello/hello.silk.yaml --scenario uses-the-tool`: one stdio MCP server, one tool call |
 | `claude/mcp-failed.stream.jsonl` | Claude Code 2.1.334 | `claude -p "Reply with the single word ok." --output-format stream-json --verbose --strict-mcp-config --mcp-config <a stdio server whose command does not exist>`. The run still exits 0 with `is_error: false`; only the init event says the server failed |
+| `codex/shout.stream.jsonl` | Codex CLI (`codex exec --json`) | `silk run examples/hello/hello.silk.yaml --agent codex`, scenario `uses-the-tool`: one MCP call |
+| `codex/mcp-cancelled.stream.jsonl` | Codex CLI | the same, without `default_tools_approval_mode="approve"`: Codex cancels the MCP call ("user cancelled MCP tool call") |
+| `codex/mcp-broken.stream.jsonl` and `.stderr.txt` | Codex CLI | a stdio server whose command does not exist, with `RUST_LOG=codex_mcp=warn`. The run succeeds; only stderr says the server failed |
+| `codex/tools-rejected.stream.jsonl` | Codex CLI | a prompt that makes it run a shell command and write a file, before `--approve-for-me` was passed: both are `status: "failed"` |
+| `codex/shell-and-file.stream.jsonl` | Codex CLI | the same prompt as `tools-rejected` with `--approve-for-me`: the command succeeds |
+| `codex/command-failed.stream.jsonl` | Codex CLI | `Run the shell command ls /silk-does-not-exist`: exit 1 arrives as `status: "failed"` |
+| `codex/turn-failed.stream.jsonl` | Codex CLI | `--model not-a-real-model`: `turn.failed` and an `error` event |
+
+The Codex captures begin with an `error` item about an MDM-forced `approval_policy`; that is this machine's policy, kept because the
+parser turns such items into warnings.
 
 To refresh one, capture again, trim with the same field list, and read the diff.

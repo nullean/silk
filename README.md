@@ -77,18 +77,20 @@ scenarios:
 
 ## Status
 
-Works and is tested offline (116 tests, mutation-checked, see `DECISIONS.md`) and live against Claude Code 2.1.334:
+Works and is tested offline (136 tests, mutation-checked, see `DECISIONS.md`) and live against Claude Code 2.1.334 and the
+Codex CLI (`--agent claude`, the default, or `--agent codex`):
 
-- the Claude Code runner, stream-json parser (tool calls, results, usage, MCP startup failures), suite loader, hooks,
-  structural checks, the `claude -p` judge, and the markdown report.
+- the Claude Code and Codex runners, their stream parsers (tool calls, results, usage, MCP startup failures), suite loader,
+  hooks, structural checks, the `claude -p` judge (also for Codex runs), and the markdown report.
+- Codex reports no turn count, so a `max_turns` check fails for it rather than pass unchecked.
 
 Not built yet, in rough order (`DECISIONS.md` has the reasoning):
 
 - The judge is one call for all criteria, through `claude -p` only; Anthropic and OpenAI-compatible API backends, a judge
   cache, `silk grade` (re-grade saved transcripts) and calibration against human labels are not built.
-- One trial per scenario, no with/without-skill arms, no statistics. Every other agent (Codex, Cursor, Gemini, Copilot,
-  opencode) and ACP.
-- The agent still sees your own user-level Claude Code settings, skills and `CLAUDE.md`: only MCP servers are isolated.
+- One trial per scenario, no with/without-skill arms, no statistics. Cursor, Gemini, Copilot, opencode and ACP
+  agents are not built.
+- With Claude the agent still sees your own user-level Claude Code settings, skills and `CLAUDE.md`: only MCP servers are isolated (Codex runs with `--ignore-user-config`).
 - The Elastic scenarios from the prototype are not ported: they need that repo's index setup and token helper.
 
 See [AGENTS.md](AGENTS.md) for the conventions and [docs/HANDOFF.md](docs/HANDOFF.md) for the original brief.

@@ -1,0 +1,2 @@
+2026-12-02T16:49:46.731129Z  WARN codex_mcp::rmcp_client: MCP server startup failed server_name="broken" error=No such file or directory (os error 2)
+2026-12-02T16:49:47.055589Z  WARN codex_mcp::rmcp_client: MCP server startup failed server_name="broken" error=No such file or directory (os error 2)

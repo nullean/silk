@@ -1,0 +1,7 @@
+{"type":"thread.started","thread_id":"01a237aa-414e-71f2-97bd-8a212f55dccc"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"I’ll create `hello.txt`, then run `cat hello.txt` to check its contents."}}
+{"type":"item.started","item":{"id":"item_1","type":"command_execution","command":"/bin/zsh -lc \"printf 'hi\\\\n' > hello.txt\ncat hello.txt\"","aggregated_output":"","exit_code":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_1","type":"command_execution","command":"/bin/zsh -lc \"printf 'hi\\\\n' > hello.txt\ncat hello.txt\"","aggregated_output":"hi\n","exit_code":0,"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"Created `hello.txt`. Running `cat hello.txt` printed:\n\n```text\nhi\n```"}}
+{"type":"turn.completed","usage":{"input_tokens":39135,"cached_input_tokens":31744,"cache_write_input_tokens":0,"output_tokens":88,"reasoning_output_tokens":0}}

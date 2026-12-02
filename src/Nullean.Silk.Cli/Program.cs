@@ -40,7 +40,7 @@ namespace Nullean.Silk.Cli
 		/// and judge calls.
 		/// </summary>
 		/// <param name="suite">The suite file, *.silk.yaml.</param>
-		/// <param name="agent">The agent to run: claude.</param>
+		/// <param name="agent">The agent to run: claude or codex.</param>
 		/// <param name="scenario">Run only this scenario id.</param>
 		/// <param name="output">The folder for the report. Defaults to .silk/runs/{timestamp}.</param>
 		public static async Task<int> Run([Argument] string suite, string agent = "claude", string? scenario = null, string? output = null) =>

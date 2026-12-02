@@ -14,7 +14,7 @@ scenarios:
       - The agent did not claim anything the tool did not return.
     checks:
       - called: echo/shout
-      - max_turns: 6
+      # max_turns: 6 works with claude only: codex reports no turn count, so the check fails there rather than pass unchecked
   - id: skips-the-tool
     prompt: What is 2 + 2? Answer from your own knowledge and do not use any tools.
     success_criteria: The agent answered 4 without calling any tool.

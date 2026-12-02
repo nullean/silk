@@ -42,6 +42,7 @@ public sealed record Usage(long? InputTokens, long? OutputTokens, long? CachedTo
 /// <param name="FailureReason">Why it failed, when it did.</param>
 /// <param name="Usage">Token, cost and turn counts, when reported.</param>
 /// <param name="McpErrors">MCP servers the agent reported as not connected. A non-empty list fails the trial.</param>
+/// <param name="Warnings">Non-fatal problems the agent reported, such as a policy that forced a safer setting. Shown in the report.</param>
 public sealed record Transcript(
 	string RawOutput,
 	IReadOnlyList<ToolCall> ToolCalls,
@@ -49,7 +50,8 @@ public sealed record Transcript(
 	bool RunFailed,
 	string? FailureReason,
 	Usage? Usage = null,
-	IReadOnlyList<string>? McpErrors = null
+	IReadOnlyList<string>? McpErrors = null,
+	IReadOnlyList<string>? Warnings = null
 )
 {
 	/// <summary>Whether any call matches the tool <paramref name="spec"/>.</summary>
