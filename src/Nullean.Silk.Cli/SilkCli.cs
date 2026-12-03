@@ -447,12 +447,16 @@ internal sealed class SilkCli(
 
 		if (GitHubActions.IsActive(environment))
 		{
-			var file = GitHubActions.RelativeToWorkspace(environment, Path.GetFullPath(suitePath, currentDirectory));
+			var suiteFile = Path.GetFullPath(suitePath, currentDirectory);
+			// A scenario in its own file (a suite folder) is annotated there; anything else points at the suite path.
+			string? FileOf(ScenarioResult r) =>
+				GitHubActions.RelativeToWorkspace(environment, suite.Scenarios.FirstOrDefault(s => s.Id == r.ScenarioId)?.File ?? suiteFile);
+
 			List<string> annotations = [];
 			var markdown = new System.Text.StringBuilder();
 			foreach (var (arm, results) in arms)
 			{
-				annotations.AddRange(GitHubActions.Annotations(suite.Name, arm, file, results));
+				annotations.AddRange(GitHubActions.Annotations(suite.Name, arm, FileOf, results));
 				markdown.AppendLine(Report.Render(suite.Name + (arm is null ? "" : $" [{arm}]"), agentName, results, suite.SkillNames));
 			}
 
@@ -616,10 +620,12 @@ internal sealed class SilkCli(
 	private bool TryLoad(string suitePath, out Suite suite, out string directory)
 	{
 		suite = null!;
-		directory = Path.GetDirectoryName(Path.GetFullPath(suitePath, currentDirectory)) ?? currentDirectory;
+		var full = Path.GetFullPath(suitePath, currentDirectory);
+		// A suite folder is its own base for relative paths; a suite file's base is the folder it is in.
+		directory = Directory.Exists(full) ? full : Path.GetDirectoryName(full) ?? currentDirectory;
 		try
 		{
-			suite = SuiteLoader.Load(Path.GetFullPath(suitePath, currentDirectory));
+			suite = SuiteLoader.Load(full);
 			return true;
 		}
 		catch (Exception e) when (e is FormatException or IOException)

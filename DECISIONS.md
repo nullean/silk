@@ -546,3 +546,19 @@ example suite passed 2/2.
 - Unverified: a token that expires mid-run (the suite is short), and whether the exchange is repeated per call or per process, since one
   token file served the agent and the judge.
 
+## Suite folders
+
+`silk <path>` takes a suite file or a suite folder, decided by whether the path is a directory (`SuiteLoader.Load`).
+
+- **One file per scenario, the id from the file name.** An `id:` key in a scenario file is an error rather than an override: a copied
+  file would otherwise keep its old id and collide (or worse, silently shadow) another scenario. Rename the file to rename the scenario.
+- **Layout.** Settings in `suite.yaml` (or `.yml`, not both), optional; scenario files directly in the folder and in `scenarios/`, no
+  deeper. Both places are read because people disagree about which is tidier; a flat folder is fine for a handful of scenarios.
+- **Order is by file name, ordinally**, inline scenarios first. It never depends on the file system, so a report and a trial order are the
+  same on every machine.
+- **`*.silk.yaml` inside a folder is an error**, not a scenario: copying a whole suite file into a folder is a likely mistake, and reading
+  its `name:`/`scenarios:` keys as a scenario would fail confusingly.
+- **Relative paths start at the suite folder** (hooks, `outcome:`, skills, stdio commands), the same base a suite file's own folder
+  gives. A GitHub annotation points at the scenario's own file (`Scenario.File`); a scenario inline in `suite.yaml` points there.
+- `silk import-evals` still writes a single file. Not verified: a folder suite against a real agent (the offline tests use a fake one).
+

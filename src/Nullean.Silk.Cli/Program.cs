@@ -30,7 +30,7 @@ namespace Nullean.Silk.Cli
 		}
 
 		/// <summary>List the scenarios in a suite.</summary>
-		/// <param name="suite">The suite file, *.silk.yaml.</param>
+		/// <param name="suite">The suite file (*.silk.yaml), or a suite folder (suite.yaml plus one file per scenario).</param>
 		public static int List([Argument] string suite) => Cli().List(suite);
 
 		/// <summary>
@@ -38,7 +38,7 @@ namespace Nullean.Silk.Cli
 		/// write report.md and the raw transcripts. A violated check fails a scenario whatever the judge says. Spends real agent
 		/// and judge calls.
 		/// </summary>
-		/// <param name="suite">The suite file, *.silk.yaml.</param>
+		/// <param name="suite">The suite file (*.silk.yaml), or a suite folder (suite.yaml plus one file per scenario).</param>
 		/// <param name="agent">The agent to run: claude, codex, cursor, copilot, gemini or opencode.</param>
 		/// <param name="scenario">Run only this scenario id.</param>
 		/// <param name="output">The folder for the report. Defaults to .silk/runs/{timestamp}.</param>
@@ -91,7 +91,7 @@ namespace Nullean.Silk.Cli
 		/// Grade a saved run again with the suite's current criteria, checks and judge, without running any agent. Writes
 		/// report.regrade.md in the run folder and leaves the original report alone.
 		/// </summary>
-		/// <param name="suite">The suite file, *.silk.yaml.</param>
+		/// <param name="suite">The suite file (*.silk.yaml), or a suite folder (suite.yaml plus one file per scenario).</param>
 		/// <param name="runDirectory">A run folder written by silk run.</param>
 		/// <param name="scenario">Grade only this scenario id.</param>
 		/// <param name="output">Where to write the report. Defaults to report.regrade.md in the run folder.</param>
@@ -117,7 +117,7 @@ namespace Nullean.Silk.Cli
 		/// From a saved run, show which skill each scenario activated against the skill it should trigger, with the trigger rate
 		/// and the false-trigger rate. Exits 1 when a skill missed or fired where none was expected. Runs no agent.
 		/// </summary>
-		/// <param name="suite">The suite file, *.silk.yaml.</param>
+		/// <param name="suite">The suite file (*.silk.yaml), or a suite folder (suite.yaml plus one file per scenario).</param>
 		/// <param name="runDirectory">A run folder written by silk run.</param>
 		public static int Triggers([Argument] string suite, [Argument] string runDirectory) => Cli().Triggers(suite, runDirectory);
 

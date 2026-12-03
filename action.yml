@@ -6,7 +6,7 @@ branding:
 
 inputs:
   suite:
-    description: 'The suite file (*.silk.yaml), relative to working-directory'
+    description: 'The suite file (*.silk.yaml) or suite folder (suite.yaml plus one file per scenario), relative to working-directory'
     required: true
   agent:
     description: 'The agent to run: claude, codex, cursor, copilot, gemini or opencode. It must already be installed and logged in (or have its API key in the environment); this action does not install it.'

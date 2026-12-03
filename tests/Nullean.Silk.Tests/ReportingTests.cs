@@ -178,7 +178,7 @@ public class GitHubActionsTests
 	[Test]
 	public void One_error_per_failed_scenario_with_the_file_and_a_title_and_nothing_for_passes()
 	{
-		var commands = GitHubActions.Annotations("my-suite", null, "suites/a.silk.yaml", [Passed("ok"), Failed("bad")]);
+		var commands = GitHubActions.Annotations("my-suite", null, _ => "suites/a.silk.yaml", [Passed("ok"), Failed("bad")]);
 
 		commands.Should().ContainSingle();
 		commands[0].Should().StartWith("::error file=suites/a.silk.yaml,title=silk my-suite%3A bad::");
@@ -189,7 +189,7 @@ public class GitHubActionsTests
 	[Test]
 	public void Separators_and_percent_signs_are_escaped_so_a_title_or_message_cannot_break_the_command()
 	{
-		var commands = GitHubActions.Annotations("s,x", null, "a,b:c.yaml", [Failed("100%", criterion: "50% of ::error things")]);
+		var commands = GitHubActions.Annotations("s,x", null, _ => "a,b:c.yaml", [Failed("100%", criterion: "50% of ::error things")]);
 
 		commands[0].Should().StartWith("::error file=a%2Cb%3Ac.yaml,title=silk s%2Cx%3A 100%25::");
 		commands[0].Should().Contain("50%25 of ::error things"); // data keeps its colons: only %, CR and LF are special there
@@ -199,7 +199,7 @@ public class GitHubActionsTests
 	[Test]
 	public void An_arm_and_a_trial_appear_in_the_title_and_without_a_file_the_property_is_left_off()
 	{
-		var commands = GitHubActions.Annotations("s", "with-skill", null, [Failed("a", trial: 1), Failed("a", trial: 2)]);
+		var commands = GitHubActions.Annotations("s", "with-skill", _ => null, [Failed("a", trial: 1), Failed("a", trial: 2)]);
 
 		commands.Should().HaveCount(2);
 		commands[1].Should().StartWith("::error title=silk s [with-skill]%3A a (trial 2)::");
