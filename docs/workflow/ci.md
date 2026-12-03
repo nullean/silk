@@ -48,6 +48,5 @@ failure. Neither output holds a secret: the report never does.
 ```
 
 :::{note}
-Install the tool in a job with `dotnet tool install -g Nullean.Silk.Cli`. `0.0.1` is on nuget.org but predates `--junit` and the GitHub
-Actions output above; use a build from `main` (`mise run build`) until the next release.
+Install the tool in a job with `dotnet tool install -g Nullean.Silk.Cli` (`--junit` and the GitHub Actions output need 0.1.0 or later).
 :::

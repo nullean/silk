@@ -48,5 +48,5 @@ That is a real run of the example suite, against silk's own demo MCP server. New
 | look up a command or an option | [Reference](reference/index.md) |
 
 :::{note}
-silk is pre-release: `0.0.1` is on nuget.org (`dotnet tool install -g Nullean.Silk.Cli`). See [Getting started](getting-started/index.md).
+silk is pre-release: `0.1.0` is on nuget.org (`dotnet tool install -g Nullean.Silk.Cli`). See [Getting started](getting-started/index.md).
 :::

@@ -41,5 +41,5 @@ Copy `examples/hello/hello.silk.yaml`, point `environment.mcp` at your server an
 [suite file](../reference/suite-file.md) page lists every key.
 
 :::{note}
-silk is pre-release. `0.0.1` is on nuget.org; `--junit` and the GitHub Actions output are newer than it and arrive with the next release.
+silk is pre-release. `0.1.0` is on nuget.org.
 :::
