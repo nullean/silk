@@ -38,8 +38,9 @@ failure. Neither output holds a secret: the report never does.
 
 ## A complete workflow
 
-This runs a suite on demand and weekly, writes JUnit and the run folder, and uploads both. It was linted with zizmor (clean apart from
-pinning, which it does) and has **not** been run: the first run in your repository is the check.
+This runs a suite on demand and weekly, writes JUnit and the run folder, and uploads both. It was linted with zizmor, whose only finding is its low-severity
+notice about installing a package outside a lockfile (the `npm install`, which is pinned to a version), and it has **not** been run: the
+first run in your repository is the check.
 
 ```yaml
 name: silk
