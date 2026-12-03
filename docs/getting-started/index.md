@@ -1,6 +1,14 @@
 # Getting started
 
-You need the .NET 11 SDK (`mise install` reads it from `global.json`) and the `claude` CLI, logged in. Nothing else: the
+Install the tool (a native binary for your platform), or build it from source as below:
+
+```sh
+dotnet tool install -g Nullean.Silk.Cli
+silk version
+```
+
+To run the example you need the repository's `examples/hello` suite, the `claude` CLI, logged in, and, to build from source, the .NET 11 SDK
+(`mise install` reads it from `global.json`). Nothing else: the
 example runs silk's own demo MCP server, which has one tool, `shout`.
 
 ```sh
@@ -33,6 +41,5 @@ Copy `examples/hello/hello.silk.yaml`, point `environment.mcp` at your server an
 [suite file](../reference/suite-file.md) page lists every key.
 
 :::{note}
-silk is pre-release and not on NuGet yet. Release packages (a native binary per platform) are built by CI but nothing has been
-published.
+silk is pre-release. `0.0.1` is on nuget.org; `--junit` and the GitHub Actions output are newer than it and arrive with the next release.
 :::
