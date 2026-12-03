@@ -22,7 +22,7 @@ Run a suite against a real agent CLI, grade each scenario with an LLM judge and 
 | `--trials <n>` | run each scenario n times; reports pass@n and pass^n |
 | `--arm <name>` | run only this arm; without it every arm runs and the first two are compared |
 | `--max-cost-usd <n>` | stop once the reported cost passes n; exit 1 |
-| `--junit <file>` | (newer than 0.0.1) also write the results as JUnit XML; see [In CI](../workflow/ci.md#reports-for-ci-systems) |
+| `--junit <file>` | (0.1.0 and later) also write the results as JUnit XML; see [In CI](../workflow/ci.md#reports-for-ci-systems) |
 
 ## grade
 

@@ -490,3 +490,15 @@ empty environment.
 - **A watcher that found nothing was the watcher's fault**: the first monitor reported 0 of 9 packages for 28 minutes because it was
   written for bash and the shell here is zsh, which does not word-split an unquoted variable. The packages were up; an independent query
   (registration, nuspec, search) is what showed it.
+
+## Release 0.1.0
+
+Published on 2026-12-03 from `5a403ad` (JUnit output and the GitHub Actions outputs, #25, and the docs fix #26). The release run passed
+and nuget.org took all nine packages; indexing took about 10 minutes for the first four and about 16 for the last five.
+
+- **Verified from nuget.org:** `dotnet tool install Nullean.Silk.Cli --version 0.1.0` into a clean folder (macOS arm64) installed a native
+  binary; `silk version` printed `0.1.0`; `--junit` is in the help of both `run` and `grade`; `build/smoke-cli.sh` passed; so did
+  `dotnet dnx Nullean.Silk.Cli@0.1.0`.
+- **Not verified:** Linux and Windows installs from nuget.org; `--junit` and the annotations in a real GitHub Actions run or a JUnit
+  reporter (the tests are offline).
+- **The watcher this time ran under `bash -c`** with one quoted loop per package id, after the 0.0.1 watcher's zsh word-splitting mistake.

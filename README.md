@@ -9,7 +9,7 @@ It generalizes the agentic-eval harness first built in
 style of [nullean/judy](https://github.com/nullean/judy): one native binary, YAML files, exit codes that mean something.
 Same ecosystem as [nullean/argh](https://github.com/nullean/argh) and [nullean/snapshots](https://github.com/nullean/snapshots).
 
-Pre-release: `0.0.1` is on nuget.org (`dotnet tool install -g Nullean.Silk.Cli`, [below](#install)). What works today, and what does not, is under [Status](#status). Full docs: https://silk.nullean.net.
+Pre-release: `0.1.0` is on nuget.org (`dotnet tool install -g Nullean.Silk.Cli`, [below](#install)). What works today, and what does not, is under [Status](#status). Full docs: https://silk.nullean.net.
 
 ## Install
 
@@ -18,9 +18,9 @@ dotnet tool install -g Nullean.Silk.Cli     # a native binary for your platform;
 silk version
 ```
 
-`0.0.1` was installed from nuget.org on macOS arm64 and its smoke test passed (version, agents, `list`, the demo MCP server), both with
-`dotnet tool install` and with `dnx`. The other platforms' packages are published and passed the same test in CI before publishing,
-but nobody has installed them from nuget.org. `0.0.1` predates `--junit` and the GitHub Actions output; they arrive with the next release.
+`0.1.0` (which has `--junit` and the GitHub Actions output) was installed from nuget.org on macOS arm64 and its smoke test passed (version, agents,
+`list`, the demo MCP server), both with `dotnet tool install` and with `dnx`. The other platforms' packages are published and passed the same
+test in CI before publishing, but nobody has installed them from nuget.org.
 
 ## Try it (no credentials beyond your Claude Code login)
 
@@ -118,7 +118,7 @@ Not built yet, in rough order (`DECISIONS.md` has the reasoning):
 
 - Documentation: https://silk.nullean.net, built from `docs/` (`mise run docs` builds and serves it; needs `docs-builder`). Pull
   requests build the site; publishing it needs the repository variable `DOCS_DEPLOY=true`.
-- Releases: `0.0.1` is published (nine packages: `Nullean.Silk`, `Nullean.Silk.Agents`, `Nullean.Silk.Cli` and its six platform packages). Merging
+- Releases: `0.1.0` is the latest (`0.0.1` was the first); each release is nine packages: `Nullean.Silk`, `Nullean.Silk.Agents`, `Nullean.Silk.Cli` and its six platform packages). Merging
   labelled pull requests drafts the next release (release-drafter); `mise run release publish` publishes the draft, which makes CI pack the
   native tool per platform and push to nuget.org (trusted publishing, no stored key).
   [DECISIONS.md](DECISIONS.md#release-pipeline) says what is and is not verified.
