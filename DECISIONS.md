@@ -531,3 +531,18 @@ container would not see.
   adopted) and so installs the latest *published* silk, not the one in the branch.
 - **Not verified:** the action itself in a real workflow run (until `live.yml` runs), a Windows or macOS runner, an agent other than
   Claude, and the floating-tag workflow (it runs on the next release).
+
+## Short-lived credentials for the live run
+
+`live.yml` has no API key: it fetches the job's GitHub OIDC token (audience `https://api.anthropic.com`) and the `claude` CLI exchanges it
+through Anthropic workload identity federation. Verified on 2026-12-03 with `claude` 2.1.334: both the agent and the judge exchanged, the
+example suite passed 2/2.
+
+- The federation ids are in the workflow file: they are identifiers. The rule pins the repository, the owner and the workflow file
+  (`job_workflow_ref`), not just a subject prefix.
+- The nullean organization's `sub` claim carries immutable ids (`repo:nullean@36402410/silk@1480891668:ref:...`), so the plain
+  `repo:nullean/silk:*` pattern from Anthropic's example was denied (`match_subject_prefix`). The workflow prints the claims it is
+  matched against to make that visible.
+- Unverified: a token that expires mid-run (the suite is short), and whether the exchange is repeated per call or per process, since one
+  token file served the agent and the judge.
+
