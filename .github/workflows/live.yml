@@ -1,8 +1,11 @@
 name: live
 
 # Runs silk's own credential-free example suite (examples/hello, with the demo MCP server) against the real claude CLI, through the
-# action in this repository. It spends real agent and judge calls, so it runs on demand only, never on a push or a pull request. It
-# needs the repository secret ANTHROPIC_API_KEY.
+# action in this repository. It spends real agent and judge calls, so it runs on demand only, never on a push or a pull request.
+#
+# It holds no API key. The job trades its GitHub OIDC token for a short-lived Anthropic token (workload identity federation):
+# the federation rule in the Claude Console only accepts repo:nullean/silk on refs/heads/main, so run it from main. The ids below
+# are identifiers, not secrets. ANTHROPIC_API_KEY must not be set here: it would take precedence over the federation.
 on:
   workflow_dispatch:
 
@@ -13,6 +16,15 @@ jobs:
   hello:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # request the OIDC token the federation exchanges
+    env:
+      ANTHROPIC_FEDERATION_RULE_ID: fdrl_01EBAV2PGPe22VcSMJHcorsC
+      ANTHROPIC_ORGANIZATION_ID: 93cdde6e-1dc9-4b36-80bb-dfbc75f2d1f8
+      ANTHROPIC_SERVICE_ACCOUNT_ID: svac_0143zY2qAJLkrzuxidNPuAiw
+      ANTHROPIC_WORKSPACE_ID: wrkspc_01WZ8HxwXEJAtJnabnphvLyG
+      ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-identity-token
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -21,10 +33,17 @@ jobs:
       - name: Install the agent
         run: npm install --global @anthropic-ai/claude-code@2.1.334
 
+      - name: Fetch the GitHub OIDC token
+        run: |
+          set -euo pipefail
+          jwt=$(curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" | jq -r '.value')
+          echo "::add-mask::$jwt"
+          umask 077
+          printf '%s' "$jwt" > "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+
       - name: Run the example suite
         uses: ./
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         with:
           suite: examples/hello/hello.silk.yaml
           max-cost-usd: '2'
