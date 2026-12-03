@@ -562,3 +562,15 @@ example suite passed 2/2.
   gives. A GitHub annotation points at the scenario's own file (`Scenario.File`); a scenario inline in `suite.yaml` points there.
 - `silk import-evals` still writes a single file. Not verified: a folder suite against a real agent (the offline tests use a fake one).
 
+## Landing page positioning
+
+The page and the docs home lead with what silk is (a lightweight CLI for agentic evals) and then the four kinds of eval it runs (MCP
+servers, skills, agent behaviour and tasks, agents and versions), rather than a feature list. Layout follows judy.nullean.net (tabbed
+terminal of real output, numbered steps, a section per idea); the page stays light by default and follows the OS, unlike judy's dark-only
+page, and keeps silk's violet accent.
+
+- Every terminal block is real output from a run (the `triggers`, `compare` and violated-check blocks come from a live run of
+  `examples/skills` with three trials; the annotation line from `silk grade --junit` with `GITHUB_ACTIONS=true`). None is written to match.
+- Not verified: the layout below the browser's 500 px minimum window (no overflow at 500 px), a Safari or Firefox render, and the
+  `nullean/silk@v0.2` ref from a real workflow (the floating tag exists; no job has run the action from a release tag yet).
+

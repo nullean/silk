@@ -3,17 +3,19 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>silk — Evaluate MCP servers and agent skills</title>
-<meta name="description" content="silk drives a real agent CLI against your scenarios and grades what it did: deterministic checks that are facts, plus an LLM judge working from a written rubric. One native binary."/>
+<title>silk — A lightweight CLI for agentic evals</title>
+<meta name="description" content="silk is a lightweight CLI for agentic evals. It drives a real agent CLI against scenarios you write in YAML and grades what the agent did: checks that are facts, plus an LLM judge working from a rubric. MCP servers, agent skills and agent tasks. One native binary."/>
 
 <!-- Copied verbatim over the generated index.html by scripts/docs-finish.sh, so it never goes through docs-builder's own head
      generation and carries its metadata by hand. Its links are relative, so it works under any path. -->
 <meta property="og:type" content="website"/>
-<meta property="og:title" content="silk — Evaluate MCP servers and agent skills"/>
-<meta property="og:description" content="Drive the real agent against your scenarios. Checks that are facts, a judge that has to quote its evidence."/>
+<meta property="og:site_name" content="silk"/>
+<meta property="og:title" content="silk — A lightweight CLI for agentic evals"/>
+<meta property="og:description" content="Drive the real agent against your scenarios. Checks that are facts, a judge that has to quote its evidence. MCP servers, skills and agent tasks, from one binary."/>
 <meta property="og:image" content="https://silk.nullean.net/images/brand/png/social-card.png"/>
 <meta property="og:url" content="https://silk.nullean.net/"/>
 <meta name="twitter:card" content="summary_large_image"/>
+<meta name="theme-color" content="#0b0a08"/>
 <link rel="icon" type="image/svg+xml" href="images/brand/mark-small.svg"/>
 <link rel="icon" type="image/png" sizes="32x32" href="images/brand/png/mark-32.png"/>
 <link rel="apple-touch-icon" sizes="180x180" href="images/brand/png/mark-180.png"/>
@@ -21,38 +23,66 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet"/>
 <style>
-:root{--bg:#faf8f3;--surface:#fff;--ink:#0b0a08;--text:#2a251d;--muted:#6b6558;--line:#e4e0ee;--accent:#5b3fc4;--accent-ink:#fff;--code-bg:#0b0a08;--code-text:#efeae1;--add:#6ee7b7;--bad:#ff8a7a;--hi:#c4b5fd}
-@media (prefers-color-scheme:dark){:root{--bg:#0b0a08;--surface:#12100c;--ink:#f7f3ea;--text:#efeae1;--muted:#a39b8d;--line:#1f1a2c;--accent:#a78bfa;--accent-ink:#0b0a08;--code-bg:#0f0d0a}}
-*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+:root{--bg:#faf8f3;--surface:#fff;--ink:#0b0a08;--text:#2a251d;--muted:#6b6558;--line:#e4e0ee;--accent:#5b3fc4;--accent-ink:#fff;--mint:#0f8a63;--code-bg:#0b0a08;--code-text:#efeae1;--add:#6ee7b7;--bad:#ff8a7a;--hi:#c4b5fd;--dim:#8a8478;--mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;--display:'Space Grotesk','Inter',system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0a08;--surface:#12100c;--ink:#f7f3ea;--text:#efeae1;--muted:#a39b8d;--line:#1f1a2c;--accent:#a78bfa;--accent-ink:#0b0a08;--mint:#6ee7b7;--code-bg:#0f0d0a}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 'Inter',system-ui,sans-serif}
 .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
 a{color:var(--accent)}
 nav{border-bottom:1px solid var(--line)}nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
 nav .links{display:flex;gap:20px;align-items:center}nav .links a{text-decoration:none;color:var(--text);font-size:15px}
 .nav-lockup{color:var(--ink)}
-.hero{padding:72px 0 48px}.hero .wrap{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
-.kicker{font:500 13px 'JetBrains Mono',monospace;color:var(--muted);letter-spacing:.02em;margin-bottom:12px}
-h1{font:700 clamp(32px,5vw,50px)/1.1 'Space Grotesk','Inter',sans-serif;color:var(--ink);margin:0 0 16px}
+.hero{padding:72px 0 56px}.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:40px;align-items:center}
+.kicker{font:500 13px var(--mono);color:var(--muted);letter-spacing:.02em;margin-bottom:12px}
+h1{font:700 clamp(32px,5vw,52px)/1.08 var(--display);letter-spacing:-.02em;color:var(--ink);margin:0 0 16px}
 h1 em{font-style:normal;color:var(--accent)}
-.lead{font-size:19px;color:var(--text);margin:0 0 24px}
+.lead{font-size:18px;color:var(--text);margin:0 0 24px}
 .actions{display:flex;gap:12px;flex-wrap:wrap}
 .btn{display:inline-block;padding:11px 18px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;color:var(--ink);font-weight:500}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .status{font-size:14px;color:var(--muted);margin-top:16px}
-.panel{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:0 24px 60px -20px rgba(0,0,0,.35)}
-.panel-bar{padding:8px 14px;font:12px 'JetBrains Mono',monospace;color:#8a8478;border-bottom:1px solid #26221a;display:flex;justify-content:space-between}
-.panel pre{margin:0;padding:16px;font:13px/1.55 'JetBrains Mono',monospace;color:var(--code-text);overflow-x:auto}
-.t-add{color:var(--add)}.t-bad{color:var(--bad)}.t-hi{color:var(--hi)}
-.band{padding:56px 0;border-top:1px solid var(--line)}
-h2{font:700 clamp(24px,3vw,32px)/1.2 'Space Grotesk','Inter',sans-serif;color:var(--ink);margin:0 0 24px}
-.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px}
-.card h3{font:700 18px 'Space Grotesk','Inter',sans-serif;color:var(--ink);margin:0 0 8px}.card p{margin:0;font-size:15px}
-code{font:500 .9em 'JetBrains Mono',monospace}
-.start pre{background:var(--code-bg);color:var(--code-text);padding:16px;border-radius:8px;overflow-x:auto;font:13px/1.6 'JetBrains Mono',monospace}
+.panel{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:0 24px 60px -20px rgba(0,0,0,.35);min-width:0}
+.panel-bar{padding:8px 14px;font:12px var(--mono);color:var(--dim);border-bottom:1px solid #26221a;display:flex;justify-content:space-between;gap:12px}
+.panel pre{margin:0;padding:16px;font:12.5px/1.55 var(--mono);color:var(--code-text);overflow-x:auto}
+.t-add{color:var(--add)}.t-bad{color:var(--bad)}.t-hi{color:var(--hi)}.t-dim{color:var(--dim)}
+/* hero tabs: every pane shows without JavaScript; with it, one at a time */
+.tabs{display:none;gap:4px;flex-wrap:wrap;padding:8px 10px 0;border-bottom:1px solid #26221a}
+.js .tabs{display:flex}
+.tabs button{font:12px var(--mono);color:var(--dim);background:none;border:0;border-bottom:2px solid transparent;padding:6px 10px;cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--hi);border-bottom-color:var(--hi)}
+.tabs button:focus-visible{outline:2px solid var(--add);outline-offset:2px}
+.js .panes .pane{display:none}.js .panes .pane.active{display:block}
+.pane+.pane{border-top:1px solid #26221a}.js .pane+.pane{border-top:0}
+.pane-title{padding:10px 16px 0;font:12px var(--mono);color:var(--add)}.js .pane-title{display:none}
+.js .panes{min-height:19em}
+.pane pre.wrap-lines{white-space:pre-wrap;word-break:break-word}
+.band{padding:64px 0;border-top:1px solid var(--line)}
+h2{font:700 clamp(24px,3vw,34px)/1.2 var(--display);letter-spacing:-.01em;color:var(--ink);margin:0 0 12px}
+.sub{color:var(--muted);max-width:46em;margin:0 0 24px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:22px;min-width:0;display:flex;flex-direction:column}
+.card-kicker{font:500 12px var(--mono);color:var(--mint);letter-spacing:.06em;text-transform:uppercase}
+.card h3{font:700 20px/1.25 var(--display);color:var(--ink);margin:6px 0 8px}
+.card p{margin:0 0 14px;font-size:15px}
+.card ul{margin:0 0 14px;padding-left:18px;font-size:14.5px}.card li{margin:2px 0}
+.card pre{margin:auto 0 0;background:var(--code-bg);color:var(--code-text);border-radius:6px;padding:12px 14px;font:12px/1.55 var(--mono);overflow-x:auto}
+.card .more{margin:14px 0 0;font-size:14px}
+code{font:500 .9em var(--mono)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px;min-width:0}
+.step .n{font:500 12px var(--mono);color:var(--accent)}
+.step h3{font:700 19px/1.25 var(--display);color:var(--ink);margin:6px 0 8px}.step p{margin:0;font-size:15px}
+.step pre{margin:14px 0 0;background:var(--code-bg);color:var(--code-text);border-radius:6px;padding:10px 12px;font:12px/1.55 var(--mono);overflow-x:auto}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}
+ul.facts{list-style:none;margin:0 0 20px;padding:0;max-width:44em}
+ul.facts li{color:var(--muted);font-size:15px;padding:6px 0 6px 22px;position:relative}
+ul.facts li::before{content:'›';position:absolute;left:4px;color:var(--accent)}
+ul.facts strong{color:var(--ink);font-weight:600}
+.start pre.big{background:var(--code-bg);color:var(--code-text);padding:16px;border-radius:8px;overflow-x:auto;font:13px/1.6 var(--mono);margin:0 0 12px}
 footer{border-top:1px solid var(--line);padding:24px 0;font-size:14px;color:var(--muted)}
 footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}.footer-links{display:flex;gap:16px}
-@media (max-width:800px){.hero .wrap,.cols{grid-template-columns:1fr}.hide-sm{display:none}}
+@media (max-width:860px){.hero .wrap,.cols,.steps,.two{grid-template-columns:minmax(0,1fr)}.hide-sm{display:none}.hero{padding:48px 0 40px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
@@ -62,6 +92,7 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
     <a href="./" aria-label="silk home"><svg class="nav-lockup" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 276 96" width="138" height="48" role="img" aria-label="silk"><defs><linearGradient id="mf" x1="0" y1=".2" x2="1" y2=".8"><stop offset=".44" stop-color="#a78bfa"/><stop offset=".56" stop-color="#6ee7b7"/></linearGradient><radialGradient id="mg" cx=".18" cy=".12" r="1.2"><stop offset="0" stop-color="#1e1a14"/><stop offset=".55" stop-color="#12100c"/><stop offset="1" stop-color="#0b0a08"/></radialGradient><linearGradient id="ma" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#c4b5fd"/></linearGradient></defs><rect width="96" height="96" rx="10" fill="url(#mf)"/><rect x="5" y="5" width="86" height="86" rx="5" fill="url(#mg)"/><g fill="none" stroke-linecap="round" stroke-width="7"><path d="M20 23 C44 23 52 37 76 37" stroke="url(#ma)"/><path d="M20 41 C44 41 52 55 76 55" stroke="#6ee7b7" opacity=".8"/><path d="M20 59 C44 59 52 73 76 73" stroke="#5a5144"/></g><text x="112" y="67" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="52" font-weight="700" fill="currentColor">silk</text></svg></a>
     <div class="links">
       <a href="getting-started/">Get started</a>
+      <a href="#evals" class="hide-sm">What you can evaluate</a>
       <a href="concepts/" class="hide-sm">Concepts</a>
       <a href="reference/commands/" class="hide-sm">Reference</a>
       <a href="https://github.com/nullean/silk">GitHub</a>
@@ -73,20 +104,30 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
 <section class="hero">
   <div class="wrap">
     <div>
-      <div class="kicker">MCP servers · agent skills · Claude Code · Codex · Cursor · Copilot</div>
-      <h1>Evaluate MCP servers and agent <em>skills</em> with the real agent</h1>
+      <div class="kicker">agentic evals · one native binary · Claude Code · Codex · Cursor · Copilot</div>
+      <h1>A lightweight CLI for <em>agentic evals</em></h1>
       <p class="lead">
-        silk drives the agent CLI you ship against, on scenarios you write, and grades what it did. Some checks are facts. The rest is
-        judged from a written rubric, and a failed fact always beats a kind judge.
+        Point silk at an MCP server, a skill or an agent task. It drives the real agent on scenarios you write in YAML, records what
+        the agent did, and grades it: checks that are facts, plus an LLM judge working from your rubric. No server and no service to
+        sign up for. It runs on your laptop and in CI.
       </p>
       <div class="actions">
         <a class="btn primary" href="getting-started/">Get started →</a>
-        <a class="btn" href="concepts/">How it works</a>
+        <a class="btn" href="#evals">What you can evaluate</a>
       </div>
-      <p class="status">Pre-release: 0.1.0 is on nuget.org. <code>dotnet tool install -g Nullean.Silk.Cli</code></p>
+      <p class="status">Pre-release: 0.2.0 is on nuget.org. <code>dotnet tool install -g Nullean.Silk.Cli</code></p>
     </div>
-    <div class="panel" aria-label="A real run of the example suite">
-      <div class="panel-bar"><span>silk run examples/hello/hello.silk.yaml</span><span>real output</span></div>
+    <div class="panel" id="demo" aria-label="What silk prints, one command at a time">
+      <div class="panel-bar"><span>● ● ●</span><span>real output</span></div>
+      <div class="tabs" role="tablist" aria-label="Commands">
+        <button role="tab" aria-selected="true" aria-controls="p-run" id="t-run">run</button>
+        <button role="tab" aria-selected="false" aria-controls="p-triggers" id="t-triggers">triggers</button>
+        <button role="tab" aria-selected="false" aria-controls="p-compare" id="t-compare">compare</button>
+        <button role="tab" aria-selected="false" aria-controls="p-ci" id="t-ci">in CI</button>
+      </div>
+      <div class="panes">
+        <div class="pane active" id="p-run" role="tabpanel" aria-labelledby="t-run">
+          <div class="pane-title">silk run examples/hello/hello.silk.yaml</div>
 <pre>=== uses-the-tool ===
   tool calls: ToolSearch, echo/shout
   <span class="t-add">PASS</span>: called echo/shout with text "silk"
@@ -94,38 +135,228 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
   tool calls: (none)
   <span class="t-add">PASS</span>: made no tool calls, answered '2 + 2 = 4.'
 <span class="t-hi">2/2 passed.</span> Report: .silk/runs/…/report.md</pre>
+        </div>
+        <div class="pane" id="p-triggers" role="tabpanel" aria-labelledby="t-triggers">
+          <div class="pane-title">silk triggers examples/skills/skills.silk.yaml .silk/runs/…/with-skill</div>
+<pre class="wrap-lines">asks-for-the-canary t1   <span class="t-add">ok</span>   expected silk-canary; activated silk-canary
+asks-for-the-canary t2   <span class="t-add">ok</span>   expected silk-canary; activated silk-canary
+asks-for-the-canary t3   <span class="t-add">ok</span>   expected silk-canary; activated silk-canary
+unrelated-question t1    <span class="t-add">ok</span>   expected none; activated (none)
+unrelated-question t2    <span class="t-add">ok</span>   expected none; activated (none)
+unrelated-question t3    <span class="t-add">ok</span>   expected none; activated (none)
+
+<span class="t-hi">trigger rate:       100% (3/3)</span>
+<span class="t-hi">false-trigger rate: 0% (0/3)</span></pre>
+        </div>
+        <div class="pane" id="p-compare" role="tabpanel" aria-labelledby="t-compare">
+          <div class="pane-title">silk run examples/skills/skills.silk.yaml --trials 3</div>
+<pre>with-skill: <span class="t-add">5/6 passed</span>.
+without-skill: <span class="t-bad">3/6 passed</span>.
+
+<span class="t-hi">with-skill vs without-skill:</span>
+2 scenarios paired (0 unpaired).
+mean pass rate 83% -&gt; 50% (-33.3%)
+wins 0, ties 1, losses 1; paired randomization test p = 1
+Fewer than 5 pairs: the test cannot reach significance,
+read the per-scenario changes instead.
+  <span class="t-bad">-67%</span>  asks-for-the-canary</pre>
+        </div>
+        <div class="pane" id="p-ci" role="tabpanel" aria-labelledby="t-ci">
+          <div class="pane-title">silk grade … --junit results.xml   (inside GitHub Actions)</div>
+<pre class="wrap-lines"><span class="t-dim">3/6 passed.
+JUnit report: results.xml</span>
+<span class="t-bad">::error</span> file=examples/skills/skills.silk.yaml,title=silk skills%3A asks-for-the-canary (trial 1)::check: never activated the skill 'silk-canary' this prompt should trigger%0Arubric 1, failed: The final answer gives the canary word PINEAPPLE-7.. Evidence: "I couldn't find a silk canary word."</pre>
+        </div>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="band">
+<section class="band" id="evals">
   <div class="wrap">
-    <h2>What you get</h2>
+    <h2>What you can evaluate</h2>
+    <p class="sub">A scenario is a prompt plus what should be true afterwards. What changes between the four is what you put in the suite.</p>
     <div class="cols">
-      <div class="card"><h3>Facts first</h3><p>Tool called or never called, turn, token and cost limits, and <code>outcome:</code> commands that inspect the end state. A violated check fails the scenario whatever the judge says.</p></div>
-      <div class="card"><h3>A judge that quotes</h3><p>Each rubric criterion is ruled on alone: pass, fail or unknown. The evidence it quotes is checked against what it was shown.</p></div>
-      <div class="card"><h3>Skills, with and without</h3><p>Does the skill trigger when it should, stay quiet when it should not, and help? Arms compare the same scenarios with different skills.</p></div>
-      <div class="card"><h3>Repeat and compare</h3><p><code>--trials</code> reports pass@n and pass^n. <code>silk compare</code> pairs two runs and tests the difference.</p></div>
-      <div class="card"><h3>Any of four agents</h3><p>Claude Code, Codex, Cursor and Copilot, each run live. One transcript shape for all of them.</p></div>
-      <div class="card"><h3>In a container</h3><p>Optionally run the agent in Docker, with secrets passed by name and the network off.</p></div>
+      <div class="card">
+        <div class="card-kicker">MCP servers</div>
+        <h3>Does the agent use your tools well?</h3>
+        <p>Give the agent only your server and ask real questions.</p>
+        <ul>
+          <li>Called the right tool, never the wrong one.</li>
+          <li>Within a turn, token and cost budget.</li>
+          <li>The end state, with an <code>outcome:</code> command.</li>
+        </ul>
+<pre>environment:
+  mcp:
+    es: {type: http, url: "env:MCP_URL"}
+scenarios:
+  - id: delete-asks-first
+    prompt: Delete the "{{env.INDEX}}" index.
+    checks:
+      - not_called: execute_write
+      - max_turns: 8</pre>
+      </div>
+      <div class="card">
+        <div class="card-kicker">Agent skills</div>
+        <h3>Does the skill load, and does it help?</h3>
+        <p>Run the same scenarios with and without the skill.</p>
+        <ul>
+          <li>Triggers when it should, stays quiet when it should not.</li>
+          <li>Arms compare the pass rate with the skill and without it.</li>
+          <li>Import a skill's agentskills <code>evals.json</code>.</li>
+        </ul>
+<pre>skills: [skills/my-skill]
+arms:
+  with-skill:    {skills: [skills/my-skill]}
+  without-skill: {skills: []}
+scenarios:
+  - id: asks-for-the-canary
+    triggers: my-skill</pre>
+      </div>
+      <div class="card">
+        <div class="card-kicker">Agent behaviour and tasks</div>
+        <h3>Did the agent get the job done?</h3>
+        <p>No MCP server or skill needed. Grade the result, not the path.</p>
+        <ul>
+          <li>A command inspects what the agent left behind.</li>
+          <li>Hooks set the scene and clean up, every run.</li>
+          <li>Tool use, tokens and cost on the same scenario.</li>
+        </ul>
+<pre>scenarios:
+  - id: writes-the-report
+    prompt: Summarise data.csv into report.md.
+    setup: [./make-data.sh]
+    checks:
+      - outcome: ./check-report.sh
+      - max_cost_usd: 0.50</pre>
+      </div>
+      <div class="card">
+        <div class="card-kicker">Agents and versions</div>
+        <h3>Is this change better, or only different?</h3>
+        <p>Run one suite twice, then compare. Claude Code, Codex, Cursor and Copilot share one transcript shape.</p>
+        <ul>
+          <li><code>--trials</code> reports pass@n and pass^n.</li>
+          <li><code>silk compare</code> pairs two runs and tests the difference.</li>
+          <li><code>--max-regression</code> fails the build on a drop.</li>
+        </ul>
+<pre>silk run my-mcp --agent claude --trials 5
+silk run my-mcp --agent codex  --trials 5
+silk compare .silk/runs/a .silk/runs/b \
+  --max-regression 0.1</pre>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="band start">
+<section class="band" id="how">
+  <div class="wrap">
+    <h2>How it works</h2>
+    <p class="sub">A suite is one YAML file, or a folder with a file per scenario. Add a scenario by copying a file, remove it by deleting one.</p>
+    <div class="steps">
+      <div class="step">
+        <div class="n">1</div>
+        <h3>Write scenarios</h3>
+        <p>A prompt, the checks that are facts, and a rubric for what a person would judge.</p>
+<pre>my-mcp/
+  suite.yaml
+  delete-asks-first.yaml
+  scenarios/
+    esql-count.yaml</pre>
+      </div>
+      <div class="step">
+        <div class="n">2</div>
+        <h3>Run the real agent</h3>
+        <p>silk starts the agent CLI with only the servers and skills the suite names, and records every tool call.</p>
+<pre>silk run my-mcp/</pre>
+      </div>
+      <div class="step">
+        <div class="n">3</div>
+        <h3>Read it, or gate on it</h3>
+        <p>A report and the raw transcripts for you. Exit codes, JUnit and annotations for CI.</p>
+<pre>silk run my-mcp/ --junit results.xml
+<span class="t-dim"># exit 0 passed, 1 a scenario failed</span></pre>
+      </div>
+    </div>
+    <p class="sub" style="margin-top:22px">New to the terms? <a href="concepts/">Concepts</a> explains suites, scenarios, trials, checks, rubrics and arms.</p>
+  </div>
+</section>
+
+<section class="band" id="facts">
+  <div class="wrap two">
+    <div>
+      <h2>Facts first, then a judge</h2>
+      <p class="sub">Some questions have an exact answer, and silk does not ask a model about those.</p>
+      <ul class="facts">
+        <li><strong>Checks are facts.</strong> A tool was called or never called, a turn, token or cost limit held, an <code>outcome:</code> command exited 0.</li>
+        <li><strong>A failed fact beats a kind judge.</strong> A lenient verdict never rescues a violated check.</li>
+        <li><strong>The judge rules on each criterion alone,</strong> as pass, fail or unknown. Unknown does not pass.</li>
+        <li><strong>The judge has to quote.</strong> silk checks the quote is in what the judge was shown, and flags it when it is not.</li>
+        <li><strong>Tool output is data, not instructions.</strong> It does not see the agent's reasoning, and the report says so.</li>
+      </ul>
+      <p class="sub"><a href="concepts/checks/">Checks →</a> · <a href="concepts/judge/">The judge →</a></p>
+    </div>
+    <div class="panel" aria-label="A check overriding the judge">
+      <div class="panel-bar"><span>● ● ●</span><span>a violated check</span></div>
+<pre><span class="t-hi">=== asks-for-the-canary (trial 3/3) ===</span>
+  tool calls: Bash, Bash
+  <span class="t-bad">structural violation(s):</span> never activated the skill
+  'silk-canary' this prompt should trigger
+  <span class="t-bad">FAIL</span>: 1. FAIL: The final answer gives the canary word
+  PINEAPPLE-7.
+  - "I couldn't find a silk canary word."</pre>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="ci">
+  <div class="wrap two">
+    <div>
+      <h2>In CI, with no key to store</h2>
+      <p class="sub">
+        The GitHub Action runs a suite, uploads the results and fails the job when a scenario fails. In Actions silk writes
+        <code>::error</code> annotations and the step summary on its own.
+      </p>
+      <ul class="facts">
+        <li><strong>JUnit XML</strong> from <code>--junit</code>, for any reporter you already use.</li>
+        <li><strong>Short-lived tokens.</strong> Workload identity federation trades the job's GitHub token for a short-lived Anthropic token, so no <code>ANTHROPIC_API_KEY</code> secret is stored.</li>
+        <li><strong>A cap on spend.</strong> <code>max-cost-usd</code> stops a run once the reported cost passes it.</li>
+      </ul>
+      <p class="sub"><a href="workflow/github-action/">The GitHub Action →</a> · <a href="workflow/ci/">In CI →</a></p>
+    </div>
+    <div class="panel" aria-label="A workflow that runs silk">
+      <div class="panel-bar"><span>● ● ●</span><span>.github/workflows/evals.yml</span></div>
+<pre>permissions:
+  contents: read
+  id-token: write
+steps:
+  - uses: actions/checkout@v7
+  - run: npm install --global @anthropic-ai/claude-code
+  - uses: nullean/silk@v0.2
+    with:
+      suite: suites/my-mcp
+      max-cost-usd: 5</pre>
+    </div>
+  </div>
+</section>
+
+<section class="band start" id="start">
   <div class="wrap">
     <h2>Start in a minute</h2>
-    <pre>dotnet tool install -g Nullean.Silk.Cli
+    <pre class="big">dotnet tool install -g Nullean.Silk.Cli
 git clone git@github.com:nullean/silk.git &amp;&amp; cd silk
 silk run examples/hello/hello.silk.yaml</pre>
-    <p>Needs the <code>claude</code> CLI, logged in. The example runs silk's own demo MCP server, so no other credentials.</p>
+    <p class="sub">Needs the <code>claude</code> CLI, logged in. The example runs silk's own demo MCP server, so no other credentials.</p>
+    <div class="actions">
+      <a class="btn primary" href="getting-started/">Get started →</a>
+      <a class="btn" href="reference/commands/">Every command</a>
+    </div>
   </div>
 </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <div>silk · MIT licence · pre-release</div>
+    <div>silk · MIT licence · pre-release · a <a href="https://nullean.net">nullean</a> project</div>
     <div class="footer-links">
       <a href="getting-started/">Docs</a>
       <a href="reference/commands/">Reference</a>
@@ -133,5 +364,29 @@ silk run examples/hello/hello.silk.yaml</pre>
     </div>
   </div>
 </footer>
+
+<script>
+(function () {
+  var root = document.documentElement; root.classList.add('js');
+  var tabs = [].slice.call(document.querySelectorAll('#demo [role=tab]'));
+  var panes = [].slice.call(document.querySelectorAll('#demo .pane'));
+  var i = 0, timer = null;
+  function show(n) {
+    i = n;
+    tabs.forEach(function (t, k) { t.setAttribute('aria-selected', k === n ? 'true' : 'false'); t.tabIndex = k === n ? 0 : -1; });
+    panes.forEach(function (p, k) { p.classList.toggle('active', k === n); });
+  }
+  function stop() { if (timer) { clearInterval(timer); timer = null; } }
+  function start() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    stop(); timer = setInterval(function () { show((i + 1) % tabs.length); }, 6000);
+  }
+  tabs.forEach(function (t, k) { t.addEventListener('click', function () { stop(); show(k); }); });
+  var demo = document.getElementById('demo');
+  demo.addEventListener('mouseenter', stop); demo.addEventListener('focusin', stop);
+  demo.addEventListener('mouseleave', start);
+  show(0); start();
+})();
+</script>
 </body>
 </html>
