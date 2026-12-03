@@ -448,3 +448,28 @@ stylesheet and copies the fonts. `scripts/docs-pages.py` and `docs.yml` are judy
   `true`** (and GitHub Pages is enabled with the custom domain). Nothing is published until the owner turns that on.
 - **Not verified:** the site has not been built or looked at in a browser here (docs-builder is not installed locally); the docs
   workflow on this change's pull request is the first build. The landing page's HTML was checked only for balanced tags.
+
+## JUnit output and GitHub Actions annotations
+
+- **One failure collector for both.** `Failures` turns a scenario result into lines (a failed run, each violated check, each failed
+  `outcome:`, each rubric criterion that did not pass); JUnit's `failure` text and the GitHub annotation message are built from the same
+  lines, so the two never disagree about what failed.
+- **`unknown` is a failure** in both (it does not pass in the verdict either). A run that produced no answer is a JUnit `error`, the same
+  condition that exits 3; everything else that fails is a `failure`. The failure `type` names the strongest reason, deterministic
+  first: `silk.check`, `silk.outcome`, `silk.rubric`.
+- **JUnit is opt-in (`--junit <file>`), GitHub is automatic.** `GITHUB_ACTIONS=true` turns on the `::error` annotations and the step
+  summary with no flag, as judy and snapshots detect their CI. Arms are separate test suites in one file; trials are separate test
+  cases named `id (trial n)`. A JUnit file that cannot be written exits 3 (the report could not be written), whatever the verdicts were.
+- **The annotation's `file` is the suite file** relative to `GITHUB_WORKSPACE`, so it shows on the suite in a pull request; there is no
+  line number (a scenario is not a source line). GitHub shows ten annotations per step; the step summary carries them all. The summary is
+  cut under GitHub's 1 MiB limit with a note, and a summary file that cannot be written is reported and never fails the run.
+- **XML 1.0 cannot hold most control characters or a lone surrogate**, and agent output can: they are replaced with U+FFFD, so the file
+  always parses.
+- **Mutation results:** unknown not listed, run errors never `error`, any non-empty `GITHUB_ACTIONS`, `%` not escaped, `:` and `,` not
+  escaped in a property, control characters kept, rubric outranking checks in the type, the summary overwritten instead of appended, never
+  truncated, `grade` ignoring a failed emit, `run` never writing JUnit, errors counted as failures, a workspace path never made relative,
+  and a trial missing from the test case name each failed the suite. **Survived, equivalent:** dropping the `IsActive` guard in
+  `EmitReports`, because `Publish` checks the same condition itself (the guard only avoids rendering the report for nothing).
+- **Not verified live:** the annotations and step summary have not been seen in a real GitHub Actions run, and the JUnit file has not been
+  fed to a JUnit reporter (it is checked by parsing it as XML and by the structure the tests assert). The first CI run that uses it is
+  the check.

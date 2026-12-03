@@ -48,6 +48,7 @@ namespace Nullean.Silk.Cli
 		/// <param name="trials">Run every scenario this many times (default: the suite's trials, or 1). Reports pass@n and pass^n per scenario.</param>
 		/// <param name="maxCostUsd">Stop running trials once their reported cost passes this many US dollars and exit 1. Only agents that report a cost (Claude) count.</param>
 		/// <param name="arm">Run only this arm of the suite's arms (named sets of skills). Without it, every arm runs into its own folder and the first two are compared.</param>
+		/// <param name="junit">Also write the results as a JUnit XML file at this path. A failed check or rubric criterion (unknown included) is a failure, a run with no answer an error. In GitHub Actions silk also emits an error annotation per failed scenario and appends the report to the step summary, with no flag.</param>
 		public static async Task<int> Run(
 			[Argument] string suite,
 			string agent = "claude",
@@ -58,10 +59,22 @@ namespace Nullean.Silk.Cli
 			string? judgeCache = null,
 			int? trials = null,
 			string? arm = null,
-			double? maxCostUsd = null
+			double? maxCostUsd = null,
+			string? junit = null
 		) =>
 			await Cli()
-				.RunAsync(suite, agent, scenario, output, new JudgeChoice(judge, judgeModel, judgeCache), trials, CancellationToken.None, arm, maxCostUsd)
+				.RunAsync(
+					suite,
+					agent,
+					scenario,
+					output,
+					new JudgeChoice(judge, judgeModel, judgeCache),
+					trials,
+					CancellationToken.None,
+					arm,
+					maxCostUsd,
+					junit
+				)
 				.ConfigureAwait(false);
 
 		/// <summary>
@@ -85,6 +98,7 @@ namespace Nullean.Silk.Cli
 		/// <param name="judge">The judge: cli, anthropic or openai. See run.</param>
 		/// <param name="judgeModel">The model for an API judge.</param>
 		/// <param name="judgeCache">Remember verdicts in this folder.</param>
+		/// <param name="junit">Also write the results as a JUnit XML file at this path. In GitHub Actions silk also emits annotations and a step summary, as run does.</param>
 		public static async Task<int> Grade(
 			[Argument] string suite,
 			[Argument] string runDirectory,
@@ -92,10 +106,11 @@ namespace Nullean.Silk.Cli
 			string? output = null,
 			string judge = "cli",
 			string? judgeModel = null,
-			string judgeCache = ".silk/judge-cache"
+			string judgeCache = ".silk/judge-cache",
+			string? junit = null
 		) =>
 			await Cli()
-				.GradeAsync(suite, runDirectory, scenario, output, new JudgeChoice(judge, judgeModel, judgeCache), CancellationToken.None)
+				.GradeAsync(suite, runDirectory, scenario, output, new JudgeChoice(judge, judgeModel, judgeCache), CancellationToken.None, junit)
 				.ConfigureAwait(false);
 
 		/// <summary>
