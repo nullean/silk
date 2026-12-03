@@ -24,6 +24,45 @@ jobs:
 In GitHub Actions silk also prints an `::error` annotation per failed scenario and writes the report to the job's step summary; see
 [In CI](ci.md#reports-for-ci-systems).
 
+## Short-lived credentials instead of an API key
+
+Anthropic workload identity federation lets the job trade its GitHub OIDC token for a short-lived Anthropic token, so no
+`ANTHROPIC_API_KEY` is stored. silk's own `live.yml` runs this way against the real `claude` CLI (2.1.334): the agent and the judge both
+authenticate through it, and the example suite passed.
+
+```yaml
+    permissions:
+      id-token: write
+    env:
+      ANTHROPIC_FEDERATION_RULE_ID: fdrl_...
+      ANTHROPIC_ORGANIZATION_ID: ...
+      ANTHROPIC_SERVICE_ACCOUNT_ID: svac_...
+      ANTHROPIC_WORKSPACE_ID: wrkspc_...
+      ANTHROPIC_IDENTITY_TOKEN_FILE: /tmp/anthropic-identity-token
+    steps:
+      - name: Fetch the GitHub OIDC token
+        run: |
+          set -euo pipefail
+          jwt=$(curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" | jq -r '.value')
+          echo "::add-mask::$jwt"
+          umask 077
+          printf '%s' "$jwt" > "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+```
+
+- **Set up the rule in the Claude Console** (an organization admin; Workload identity, Connect workload, GitHub Actions). The IDs are
+  identifiers, not secrets.
+- **No other credential may be set.** `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, an `apiKeyHelper` or `CLAUDE_CODE_OAUTH_TOKEN` takes
+  precedence over the federation, and `claude --bare` ignores it.
+- **Match the token's real claims.** If your organization uses GitHub's immutable subject format, the `sub` claim is
+  `repo:<owner>@<id>/<repo>@<id>:ref:refs/heads/main`, not `repo:<owner>/<repo>:...`, and a rule written from the plain form is denied
+  with `match_subject_prefix`. Print the claims (never the token) to see them, and read the deny reason under the Console's
+  authentication history. Constrain the rule with `repository`, `repository_owner`, `ref` or `job_workflow_ref` claims, not only a
+  prefix; a rule that does not pin the repository and branch would also accept pull requests from forks.
+- **Not verified:** the rule above was exercised only by a manual run on the default branch. A single run's token is exchanged more than
+  once (the agent and the judge each exchange it); that worked here, but the exchange is documented as single use per token, so a long
+  suite that outlives the token should be tested before you rely on it.
+
 ## Which ref
 
 - **Not yet released.** The action was added after `0.1.0`, so `nullean/silk@0.1.0` has no `action.yml`. Until the next release, pin a
