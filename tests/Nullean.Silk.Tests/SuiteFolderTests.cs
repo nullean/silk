@@ -14,7 +14,7 @@ public class SuiteFolderTests
 
 	private static string Write(TempDir dir, string relative, string content)
 	{
-		var path = System.IO.Path.Combine(dir.Path, relative);
+		var path = System.IO.Path.GetFullPath(System.IO.Path.Combine(dir.Path, relative)); // separators as the loader reports them, on Windows too
 		Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
 		File.WriteAllText(path, content);
 		return path;
