@@ -41,6 +41,8 @@ jobs:
           echo "::add-mask::$jwt"
           umask 077
           printf '%s' "$jwt" > "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+          # The claims the federation rule is matched against (not the token itself), to debug a rule that does not match.
+          printf '%s' "$jwt" | cut -d. -f2 | tr '_-' '/+' | { base64 -d 2>/dev/null || true; } | jq -c '{iss, aud, sub, repository, repository_owner, ref, event_name, job_workflow_ref}' || true
 
       - name: Run the example suite
         uses: ./
