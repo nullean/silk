@@ -446,7 +446,7 @@ stylesheet and copies the fonts. `scripts/docs-pages.py` and `docs.yml` are judy
   fallback monospace face; the PNGs have it baked in.
 - **Pull requests build the site to prove it builds; a push to main publishes it only when the repository variable `DOCS_DEPLOY` is
   `true`** (and GitHub Pages is enabled with the custom domain). Nothing is published until the owner turns that on.
-- **Not verified:** the site has not been built or looked at in a browser here (docs-builder is not installed locally); the docs
+- **Not verified at the time:** the site had not been built or looked at in a browser here (docs-builder is not installed locally); the docs
   workflow on this change's pull request is the first build. The landing page's HTML was checked only for balanced tags.
 
 ## JUnit output and GitHub Actions annotations
@@ -473,3 +473,20 @@ stylesheet and copies the fonts. `scripts/docs-pages.py` and `docs.yml` are judy
 - **Not verified live:** the annotations and step summary have not been seen in a real GitHub Actions run, and the JUnit file has not been
   fed to a JUnit reporter (it is checked by parsing it as XML and by the structure the tests assert). The first CI run that uses it is
   the check.
+
+## First release (0.0.1)
+
+Published with `mise run release publish` on 2026-12-03 from `7ca32c8`; the release run passed (main-green, five AOT packs including
+osx-arm64, the publish job) and nuget.org took all nine packages (`Nullean.Silk`, `Nullean.Silk.Agents`, `Nullean.Silk.Cli` and its
+`any`, `linux-x64`, `linux-arm64`, `win-x64`, `win-arm64`, `osx-arm64` packages), with the trusted publishing login working against an
+empty environment.
+
+- **Verified from nuget.org:** `dotnet tool install Nullean.Silk.Cli --version 0.0.1` into a clean folder picked the osx-arm64 package, a
+  9 MB native binary with no .NET runtime linked; `silk version` printed `0.0.1`; `build/smoke-cli.sh` passed on it; so did
+  `dotnet dnx Nullean.Silk.Cli@0.0.1`. Registration, the nuspec, the package page and search all had the packages.
+- **Not verified:** installing on Linux or Windows from nuget.org (those packages passed the same smoke test in CI as locally packed
+  feeds), and the version-to-RID resolution on those platforms.
+- **0.0.1 predates `--junit` and the GitHub Actions output** (the pull request that adds them merged after the tag); the docs say so.
+- **A watcher that found nothing was the watcher's fault**: the first monitor reported 0 of 9 packages for 28 minutes because it was
+  written for bash and the shell here is zsh, which does not word-split an unquoted variable. The packages were up; an independent query
+  (registration, nuspec, search) is what showed it.

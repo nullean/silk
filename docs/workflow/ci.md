@@ -48,5 +48,6 @@ failure. Neither output holds a secret: the report never does.
 ```
 
 :::{note}
-silk has no published release yet, so there is no install step to show. Build the tool from source with `mise run build`.
+Install the tool in a job with `dotnet tool install -g Nullean.Silk.Cli`. `0.0.1` is on nuget.org but predates `--junit` and the GitHub
+Actions output above; use a build from `main` (`mise run build`) until the next release.
 :::

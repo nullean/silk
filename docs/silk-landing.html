@@ -83,7 +83,7 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
         <a class="btn primary" href="getting-started/">Get started →</a>
         <a class="btn" href="concepts/">How it works</a>
       </div>
-      <p class="status">Pre-release: nothing is published yet. Build it from source for now.</p>
+      <p class="status">Pre-release: 0.0.1 is on nuget.org. <code>dotnet tool install -g Nullean.Silk.Cli</code></p>
     </div>
     <div class="panel" aria-label="A real run of the example suite">
       <div class="panel-bar"><span>silk run examples/hello/hello.silk.yaml</span><span>real output</span></div>
@@ -115,8 +115,9 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
 <section class="band start">
   <div class="wrap">
     <h2>Start in a minute</h2>
-    <pre>git clone git@github.com:nullean/silk.git &amp;&amp; cd silk &amp;&amp; mise install
-dotnet run --project src/Nullean.Silk.Cli -- run examples/hello/hello.silk.yaml</pre>
+    <pre>dotnet tool install -g Nullean.Silk.Cli
+git clone git@github.com:nullean/silk.git &amp;&amp; cd silk
+silk run examples/hello/hello.silk.yaml</pre>
     <p>Needs the <code>claude</code> CLI, logged in. The example runs silk's own demo MCP server, so no other credentials.</p>
   </div>
 </section>
