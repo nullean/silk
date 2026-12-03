@@ -59,7 +59,8 @@ internal sealed class SilkCli(
 		int? trials,
 		CancellationToken cancellationToken,
 		string? arm = null,
-		double? maxCostUsd = null
+		double? maxCostUsd = null,
+		string? junitPath = null
 	)
 	{
 		if (!TryLoad(suitePath, out var suite, out var suiteDirectory))
@@ -209,6 +210,16 @@ internal sealed class SilkCli(
 			}
 		}
 
+		if (
+			EmitReports(
+				suitePath,
+				suite,
+				agent.Name,
+				[.. done.Select(d => (d.Name, (IReadOnlyList<ScenarioResult>)d.Results))],
+				junitPath
+			) is var emitted && emitted != ExitCode.Ok
+		)
+			return emitted;
 		var all = done.SelectMany(d => d.Results).ToList();
 		if (capped)
 			return ExitCode.Failed;
@@ -301,7 +312,8 @@ internal sealed class SilkCli(
 		string? scenarioId,
 		string? outputPath,
 		JudgeChoice judge,
-		CancellationToken cancellationToken
+		CancellationToken cancellationToken,
+		string? junitPath = null
 	)
 	{
 		if (!TryLoad(suitePath, out var suite, out _))
@@ -398,7 +410,56 @@ internal sealed class SilkCli(
 			output.WriteLine($"  {cached.Hits} verdict(s) came from the judge cache.");
 		output.WriteLine();
 		output.WriteLine($"{results.Count(r => r.Pass)}/{results.Count} passed. Report: {target}");
+		if (EmitReports(suitePath, suite, agentName ?? "unknown", [(null, results)], junitPath) is var emitted && emitted != ExitCode.Ok)
+			return emitted;
 		return results.All(r => r.Pass) ? ExitCode.Ok : ExitCode.Failed;
+	}
+
+	/// <summary>
+	/// The outputs a CI system reads, written after a run or a regrade: a JUnit file when asked for with <c>--junit</c>, and, when running in
+	/// GitHub Actions (detected, never configured), an <c>::error</c> annotation per failed scenario and the report in the job's step summary.
+	/// </summary>
+	private int EmitReports(
+		string suitePath,
+		Model.Suite suite,
+		string agentName,
+		IReadOnlyList<(string? Arm, IReadOnlyList<ScenarioResult> Results)> arms,
+		string? junitPath
+	)
+	{
+		if (junitPath is not null)
+		{
+			var target = Path.GetFullPath(junitPath, currentDirectory);
+			try
+			{
+				if (Path.GetDirectoryName(target) is { Length: > 0 } folder)
+					Directory.CreateDirectory(folder);
+				File.WriteAllText(target, JUnitReport.Render([.. arms.Select(a => new JUnitSuite(suite.Name, agentName, a.Arm, a.Results))]));
+			}
+			catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+			{
+				error.WriteLine($"could not write the JUnit report to {target}: {e.Message}");
+				return ExitCode.Io;
+			}
+
+			output.WriteLine($"JUnit report: {target}");
+		}
+
+		if (GitHubActions.IsActive(environment))
+		{
+			var file = GitHubActions.RelativeToWorkspace(environment, Path.GetFullPath(suitePath, currentDirectory));
+			List<string> annotations = [];
+			var markdown = new System.Text.StringBuilder();
+			foreach (var (arm, results) in arms)
+			{
+				annotations.AddRange(GitHubActions.Annotations(suite.Name, arm, file, results));
+				markdown.AppendLine(Report.Render(suite.Name + (arm is null ? "" : $" [{arm}]"), agentName, results, suite.SkillNames));
+			}
+
+			GitHubActions.Publish(environment, output, error, annotations, markdown.ToString());
+		}
+
+		return ExitCode.Ok;
 	}
 
 	/// <summary>

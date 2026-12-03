@@ -23,6 +23,30 @@ silk compare baseline-run run --max-regression 0.1
 - **Runs spend real calls and need a logged-in agent CLI or an API key.** That is why silk's own CI never runs them: its tests use a
   fake agent. Run live checks on a schedule or on demand rather than on every push.
 
+## Reports for CI systems
+
+**JUnit.** `--junit results.xml` on `run` or `grade` writes the results as JUnit XML, which GitHub, GitLab, Jenkins and most test
+reporters read. Each scenario is a test case (with several trials, one per trial, named `id (trial n)`; each arm is its own test
+suite). A failed check, a failed `outcome:` command or a rubric criterion that failed is a `failure` whose text lists every problem
+with the judge's quoted evidence. **A criterion the judge ruled `unknown` is a failure too**, as it does not pass. A run that produced no
+answer (could not start, timed out) is an `error`. The agent's tool calls, usage and final answer go in `system-out`.
+
+**GitHub Actions.** When `GITHUB_ACTIONS=true`, silk needs no flag: it prints an `::error` annotation for each failed scenario (with the
+suite file as the annotation's file, when it is inside `GITHUB_WORKSPACE`) and appends the markdown report to the job's step summary
+(`GITHUB_STEP_SUMMARY`), cut at GitHub's size limit with a note. GitHub shows at most ten annotations per step; the step summary has every
+failure. Neither output holds a secret: the report never does.
+
+```yaml
+- run: silk run suites/my-mcp.silk.yaml --trials 3 --junit results.xml
+- uses: actions/upload-artifact@v4   # or a JUnit reporter action of your choice
+  if: always()
+  with:
+    name: silk-results
+    path: |
+      results.xml
+      .silk/runs
+```
+
 :::{note}
 silk has no published release yet, so there is no install step to show. Build the tool from source with `mise run build`.
 :::

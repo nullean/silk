@@ -22,12 +22,13 @@ Run a suite against a real agent CLI, grade each scenario with an LLM judge and 
 | `--trials <n>` | run each scenario n times; reports pass@n and pass^n |
 | `--arm <name>` | run only this arm; without it every arm runs and the first two are compared |
 | `--max-cost-usd <n>` | stop once the reported cost passes n; exit 1 |
+| `--junit <file>` | also write the results as JUnit XML; see [In CI](../workflow/ci.md#reports-for-ci-systems) |
 
 ## grade
 
 `silk grade <suite> <run-directory>`: grade a saved run again with the suite's current criteria, checks and judge, without running
 an agent. Writes `report.regrade.md` and leaves the original report alone. Takes `--scenario`, `--output`, `--judge`,
-`--judge-model` and `--judge-cache` (default `.silk/judge-cache`).
+`--judge-model`, `--judge-cache` (default `.silk/judge-cache`) and `--junit <file>`.
 
 ## compare
 
