@@ -69,7 +69,7 @@ jobs:
       - name: Install the agent and silk
         run: |
           npm install --global @anthropic-ai/claude-code@2.1.334
-          dotnet tool install --global Nullean.Silk.Cli --version 0.1.0
+          dotnet tool install --global Nullean.Silk.Cli --version 0.2.0
           echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
 
       # In GitHub Actions silk needs no flag for annotations and the step summary: it detects GITHUB_ACTIONS.

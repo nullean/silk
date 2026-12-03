@@ -1,11 +1,18 @@
 # silk
 
-**Evaluate MCP servers and agent skills with the real agent.**
+**A lightweight CLI for agentic evals.**
 
-silk drives a real agent CLI (Claude Code, Codex, Cursor, Copilot) against scenarios you write, records what the agent did,
-and grades it. Some checks are facts: it called this tool, it never called that one, it finished within eight turns. The rest
-is judged by an LLM against a rubric you wrote. A failed fact always beats a kind judge. It runs on your laptop and in CI, as
-one native binary.
+silk drives a real agent CLI (Claude Code, Codex, Cursor, Copilot) against scenarios you write in YAML, records what the agent
+did, and grades it. Some checks are facts: it called this tool, it never called that one, it finished within eight turns. The
+rest is judged by an LLM against a rubric you wrote. A failed fact always beats a kind judge. It runs on your laptop and in CI,
+as one native binary, with no server and no service to sign up for.
+
+You can evaluate:
+
+- **MCP servers:** does the agent pick the right tool, never the wrong one, within a budget?
+- **Agent skills:** does the skill load when it should, stay quiet when it should not, and help?
+- **Agent behaviour and tasks:** did the agent get the job done? A command inspects the end state it left behind.
+- **Agents and versions:** run one suite twice, with different agents, prompts, servers or skills, and compare the runs.
 
 ```text
 === uses-the-tool ===
@@ -48,5 +55,5 @@ That is a real run of the example suite, against silk's own demo MCP server. New
 | look up a command or an option | [Reference](reference/index.md) |
 
 :::{note}
-silk is pre-release: `0.1.0` is on nuget.org (`dotnet tool install -g Nullean.Silk.Cli`). See [Getting started](getting-started/index.md).
+silk is pre-release: `0.2.0` is on nuget.org (`dotnet tool install -g Nullean.Silk.Cli`). See [Getting started](getting-started/index.md).
 :::

@@ -49,7 +49,7 @@ done
 mark="$(sed 's/width="96" height="96"/width="168" height="168"/' "$brand/mark.svg")"
 card="<div style=\"width:1200px;height:630px;box-sizing:border-box;padding:84px 96px;background:#0b0a08;color:#f7f3ea;display:flex;flex-direction:column;justify-content:center;gap:28px;font-family:'Space Grotesk',sans-serif\">
 <div style=\"display:flex;align-items:center;gap:40px\">$mark<span style=\"font:700 132px/1 'JetBrains Mono',monospace\">silk</span></div>
-<div style=\"font-weight:700;font-size:56px;line-height:1.15;max-width:960px\">Evaluate MCP servers and agent skills with the <span style=\"color:#a78bfa\">real agent</span></div>
-<div style=\"font:400 28px/1.3 'JetBrains Mono',monospace;color:#a39b8d\">checks that are facts · a judge that quotes its evidence</div>
+<div style=\"font-weight:700;font-size:56px;line-height:1.15;max-width:960px\">A lightweight CLI for <span style=\"color:#a78bfa\">agentic evals</span></div>
+<div style=\"font:400 28px/1.3 'JetBrains Mono',monospace;color:#a39b8d\">MCP servers · agent skills · agent tasks</div>
 </div>"
 shot "$card" 1200 630 "social-card.png" "#0b0a08"

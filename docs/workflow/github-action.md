@@ -12,7 +12,7 @@ jobs:
         with:
           persist-credentials: false
       - run: npm install --global @anthropic-ai/claude-code@2.1.334
-      - uses: nullean/silk@<ref>        # see "Which ref" below
+      - uses: nullean/silk@v0.2        # see "Which ref" below
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         with:
@@ -65,10 +65,9 @@ authenticate through it, and the example suite passed.
 
 ## Which ref
 
-- **Not yet released.** The action was added after `0.1.0`, so `nullean/silk@0.1.0` has no `action.yml`. Until the next release, pin a
-  commit SHA of `main`.
-- **From the next release:** an exact tag (`nullean/silk@0.2.0`) installs exactly that silk, so an eval run is reproducible. A floating
-  tag (`nullean/silk@v0.2`) follows the 0.2.x patches and installs the latest silk. While silk is 0.x a breaking change bumps the minor
+- **From 0.2.0.** The action was added after `0.1.0`, so `nullean/silk@0.1.0` has no `action.yml`; use `0.2.0` or later.
+- **An exact tag** (`nullean/silk@0.2.0`) installs exactly that silk, so an eval run is reproducible. A floating tag
+  (`nullean/silk@v0.2`) follows the 0.2.x patches and installs the latest silk. While silk is 0.x a breaking change bumps the minor
   version, so the floating tag is `v0.<minor>`, never `v0`; from 1.0 it is `v<major>`.
 - A branch or a SHA installs the latest released silk, since neither names a version. Set `version` to pin it.
 
