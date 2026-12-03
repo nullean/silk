@@ -502,3 +502,32 @@ and nuget.org took all nine packages; indexing took about 10 minutes for the fir
 - **Not verified:** Linux and Windows installs from nuget.org; `--junit` and the annotations in a real GitHub Actions run or a JUnit
   reporter (the tests are offline).
 - **The watcher this time ran under `bash -c`** with one quoted loop per package id, after the 0.0.1 watcher's zsh word-splitting mistake.
+
+## The GitHub Action
+
+A composite `action.yml` at the repository root, as assembly-differ does it (it installs the dotnet tool at a pinned version); curb
+instead runs a container image. A tool install keeps the native binary and works with the agent CLIs already on the runner, which a
+container would not see.
+
+- **It installs silk, not the agent.** Agent installs and logins differ for each CLI (an npm package and an API key for Claude, a login
+  for Copilot), and the sandbox/credential choices belong to the workflow. The docs show the Claude step.
+- **The tool version follows the ref.** `build/action-version.sh`: an explicit `version` input wins; an exact release ref installs that
+  same version, so `@0.2.0` runs silk 0.2.0; anything else (a floating tag, a branch, a SHA) installs the latest. The ref is only
+  accepted when it is exactly `N.N.N` or a prerelease of it, so a ref cannot carry a command.
+- **Failing last.** `build/action-run.sh` never fails the step: it writes silk's exit code as a step output, the results are uploaded,
+  and the last step fails the job with that code. Otherwise a failing run would skip the upload that explains it.
+- **Inputs reach scripts as environment variables, never interpolated into a command** (zizmor's template-injection rule), and the logic
+  lives in `build/` so it can be tested: `build/test-action.sh` drives both scripts with a fake silk (19 checks) in CI on Linux and
+  Windows. Mutants (priority of the version input, an unanchored ref pattern, a floating ref installing itself, the script exiting with
+  silk's code, a dropped `--arm`, `--max-cost-usd`, `--junit`, a hard-coded exit code, a suite no longer required, an unquoted suite) all
+  failed the tests; one survived at first, extra arguments left unsplit, because the assertion joined arguments with spaces and could not
+  see the boundary, so it now compares with a visible separator.
+- **No `GITHUB_PATH` write.** zizmor flags it; the action passes the tool's full path between steps as an output instead, so `silk` is
+  not on the PATH of the user's later steps.
+- **Floating tags are `v0.<minor>` in 0.x, `v<major>` from 1.0** (`create-major-tag.yml`, from curb's). In 0.x `breaking` bumps the
+  minor version, so curb's `v0` would carry breaking changes into every pinned workflow.
+- **`live.yml` runs the action against the real `claude` CLI** with `examples/hello`, on demand only (it spends calls, and needs the
+  repository secret `ANTHROPIC_API_KEY`). It uses `uses: ./` (zizmor's low-severity self-repository notice suggests `$/`, which was not
+  adopted) and so installs the latest *published* silk, not the one in the branch.
+- **Not verified:** the action itself in a real workflow run (until `live.yml` runs), a Windows or macOS runner, an agent other than
+  Claude, and the floating-tag workflow (it runs on the next release).

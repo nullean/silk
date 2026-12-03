@@ -1,0 +1,141 @@
+name: 'silk'
+description: 'Evaluate MCP servers and agent skills: run a silk suite against a real agent CLI, write JUnit and the report, and fail the job when a scenario fails'
+branding:
+  icon: 'check-circle'
+  color: 'purple'
+
+inputs:
+  suite:
+    description: 'The suite file (*.silk.yaml), relative to working-directory'
+    required: true
+  agent:
+    description: 'The agent to run: claude, codex, cursor, copilot, gemini or opencode. It must already be installed and logged in (or have its API key in the environment); this action does not install it.'
+    required: false
+    default: 'claude'
+  trials:
+    description: 'Run each scenario this many times (the suite default when empty)'
+    required: false
+    default: ''
+  arm:
+    description: 'Run only this arm of the suite'
+    required: false
+    default: ''
+  scenario:
+    description: 'Run only this scenario id'
+    required: false
+    default: ''
+  judge:
+    description: 'The judge backend: cli, anthropic or openai (the silk default, cli, when empty)'
+    required: false
+    default: ''
+  max-cost-usd:
+    description: 'Stop once the reported cost passes this many US dollars; the job then fails'
+    required: false
+    default: ''
+  args:
+    description: 'Extra arguments for silk run, split on spaces'
+    required: false
+    default: ''
+  version:
+    description: 'The silk version to install. Empty: the version this action was pinned to (uses: nullean/silk@0.1.0 installs 0.1.0), or the latest release for a floating ref.'
+    required: false
+    default: ''
+  working-directory:
+    description: 'Where the suite is, and where relative paths start'
+    required: false
+    default: '.'
+  junit:
+    description: 'Where to write the JUnit XML, relative to working-directory'
+    required: false
+    default: '.silk-ci/results.xml'
+  output:
+    description: 'Where to write the run folder (report.md, transcripts), relative to working-directory'
+    required: false
+    default: '.silk-ci/run'
+  upload:
+    description: 'Upload the JUnit file and the run folder as an artifact, whether or not the run passed'
+    required: false
+    default: 'true'
+  artifact-name:
+    description: 'The artifact name'
+    required: false
+    default: 'silk-results'
+  retention-days:
+    description: 'How long to keep the artifact'
+    required: false
+    default: '14'
+
+outputs:
+  exit-code:
+    description: 'silk''s exit code: 0 all passed, 1 a scenario failed, 2 usage, 3 an agent run or a report write failed'
+    value: ${{ steps.run.outputs.exit-code }}
+  junit:
+    description: 'The JUnit file, relative to working-directory'
+    value: ${{ steps.run.outputs.junit }}
+  run-directory:
+    description: 'The run folder, relative to working-directory'
+    value: ${{ steps.run.outputs.run-directory }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Install silk
+      id: install
+      shell: bash
+      env:
+        VERSION_INPUT: ${{ inputs.version }}
+        ACTION_REF: ${{ github.action_ref }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        version="$("$ACTION_PATH/build/action-version.sh" "$VERSION_INPUT" "$ACTION_REF")"
+        tools="$RUNNER_TEMP/silk-tool"
+        if [ -n "$version" ]; then
+          echo "Installing silk $version"
+          dotnet tool install Nullean.Silk.Cli --tool-path "$tools" --version "$version"
+        else
+          echo "Installing the latest silk"
+          dotnet tool install Nullean.Silk.Cli --tool-path "$tools"
+        fi
+        # on Windows a tool installs as a .cmd shim
+        if [ "$RUNNER_OS" = "Windows" ]; then echo "silk=$tools/silk.cmd" >> "$GITHUB_OUTPUT"; else echo "silk=$tools/silk" >> "$GITHUB_OUTPUT"; fi
+
+    # Never fails the step itself: the results are uploaded first, and the last step fails the job with silk's own exit code.
+    - name: Run silk
+      id: run
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        SILK: ${{ steps.install.outputs.silk }}
+        SUITE: ${{ inputs.suite }}
+        AGENT: ${{ inputs.agent }}
+        TRIALS: ${{ inputs.trials }}
+        ARM: ${{ inputs.arm }}
+        SCENARIO: ${{ inputs.scenario }}
+        JUDGE: ${{ inputs.judge }}
+        MAX_COST_USD: ${{ inputs.max-cost-usd }}
+        EXTRA_ARGS: ${{ inputs.args }}
+        JUNIT: ${{ inputs.junit }}
+        OUTPUT: ${{ inputs.output }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: '"$ACTION_PATH/build/action-run.sh"'
+
+    - name: Upload the results
+      if: ${{ always() && inputs.upload == 'true' }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: |
+          ${{ inputs.working-directory }}/${{ inputs.junit }}
+          ${{ inputs.working-directory }}/${{ inputs.output }}
+        retention-days: ${{ inputs.retention-days }}
+        if-no-files-found: warn
+
+    - name: Fail when silk failed
+      shell: bash
+      env:
+        EXIT_CODE: ${{ steps.run.outputs.exit-code }}
+      run: |
+        if [ -z "$EXIT_CODE" ]; then echo "::error title=silk::silk did not run to completion"; exit 3; fi
+        if [ "$EXIT_CODE" != "0" ]; then echo "::error title=silk::silk exited with $EXIT_CODE (0 passed, 1 a scenario failed, 2 usage, 3 a run or report failure)"; fi
+        exit "$EXIT_CODE"

@@ -1,0 +1,30 @@
+name: live
+
+# Runs silk's own credential-free example suite (examples/hello, with the demo MCP server) against the real claude CLI, through the
+# action in this repository. It spends real agent and judge calls, so it runs on demand only, never on a push or a pull request. It
+# needs the repository secret ANTHROPIC_API_KEY.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hello:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the agent
+        run: npm install --global @anthropic-ai/claude-code@2.1.334
+
+      - name: Run the example suite
+        uses: ./
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        with:
+          suite: examples/hello/hello.silk.yaml
+          max-cost-usd: '2'

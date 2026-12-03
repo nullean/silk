@@ -89,6 +89,12 @@ jobs:
           done
           exit $failed
 
+      # The GitHub Action's scripts, against a fake silk: no agent, no network.
+      - name: Test the action scripts
+        if: github.event_name != 'release'
+        shell: bash
+        run: build/test-action.sh
+
       # A native AOT publish catches trim and AOT errors the JIT build never shows (one slipped through three merged changes
       # before this step existed), and running the result proves the binary starts. Pull requests get this here; main and
       # releases get the full pack and install smoke test below.

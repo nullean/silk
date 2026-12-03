@@ -116,6 +116,7 @@ Not built yet, in rough order (`DECISIONS.md` has the reasoning):
 
 ## Documentation, releases and contributing
 
+- GitHub Action: `uses: nullean/silk@<ref>` runs a suite with JUnit output and fails the job on a failed scenario; it does not install the agent. Not in a release yet (pin a commit SHA of `main`); see [the docs](https://silk.nullean.net/workflow/github-action/).
 - Documentation: https://silk.nullean.net, built from `docs/` (`mise run docs` builds and serves it; needs `docs-builder`). Pull
   requests build the site; publishing it needs the repository variable `DOCS_DEPLOY=true`.
 - Releases: `0.1.0` is the latest (`0.0.1` was the first); each release is nine packages: `Nullean.Silk`, `Nullean.Silk.Agents`, `Nullean.Silk.Cli` and its six platform packages). Merging
