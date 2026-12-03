@@ -36,16 +36,64 @@ suite file as the annotation's file, when it is inside `GITHUB_WORKSPACE`) and a
 (`GITHUB_STEP_SUMMARY`), cut at GitHub's size limit with a note. GitHub shows at most ten annotations per step; the step summary has every
 failure. Neither output holds a secret: the report never does.
 
+## A complete workflow
+
+This runs a suite on demand and weekly, writes JUnit and the run folder, and uploads both. It was linted with zizmor, whose only finding is its low-severity
+notice about installing a package outside a lockfile (the `npm install`, which is pinned to a version), and it has **not** been run: the
+first run in your repository is the check.
+
 ```yaml
-- run: silk run suites/my-mcp.silk.yaml --trials 3 --junit results.xml
-- uses: actions/upload-artifact@v4   # or a JUnit reporter action of your choice
-  if: always()
-  with:
-    name: silk-results
-    path: |
-      results.xml
-      .silk/runs
+name: silk
+
+# Real agent runs spend real calls, so this runs on demand and on a schedule, not on every push.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The agent under test and the judge's default backend are both the claude CLI.
+      - name: Install the agent and silk
+        run: |
+          npm install --global @anthropic-ai/claude-code@2.1.334
+          dotnet tool install --global Nullean.Silk.Cli --version 0.1.0
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+
+      # In GitHub Actions silk needs no flag for annotations and the step summary: it detects GITHUB_ACTIONS.
+      - name: Run the suite
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MCP_TOKEN: ${{ secrets.MCP_TOKEN }} # a suite names secrets as env:MCP_TOKEN; silk never prints them
+        run: silk run suites/my-mcp.silk.yaml --trials 3 --max-cost-usd 5 --junit results.xml --output run
+
+      # JUnit goes to a reporter of your choice; the folder holds report.md and every transcript.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: silk-results
+          path: |
+            results.xml
+            run
+          retention-days: 14
 ```
+
+- **Secrets:** `ANTHROPIC_API_KEY` is what the `claude` CLI and silk's default judge (`claude -p`) log in with in CI. Give the job only the
+  secrets the suite names with `env:`.
+- **Annotations and the summary** need no step: silk emits them because `GITHUB_ACTIONS=true`.
+- **A JUnit reporter** turns `results.xml` into a check run or a pull request comment; pick the action you already trust and pin it by
+  commit SHA. silk only writes the file.
+- **Pin the versions** of the agent CLI and of silk: an eval result is only comparable to another run of the same versions.
 
 :::{note}
 Install the tool in a job with `dotnet tool install -g Nullean.Silk.Cli` (`--junit` and the GitHub Actions output need 0.1.0 or later).
