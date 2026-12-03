@@ -10,3 +10,4 @@ A typical loop:
 
 - [Sandbox](sandbox.md): run the agent in a container.
 - [In CI](ci.md): exit codes and gates.
+- [GitHub Action](github-action.md): `uses: nullean/silk`.

@@ -1,0 +1,51 @@
+name: create-major-tag
+
+# Lets a workflow pin the action as `uses: nullean/silk@v0.1` instead of an exact release tag. While silk is 0.x, `breaking` bumps
+# the minor version, so the floating tag is v<major>.<minor> (v0.1 follows 0.1.x, never 0.2.0); from 1.0 it is v<major>.
+# An exact tag (`uses: nullean/silk@0.1.0`) installs exactly that silk, see build/action-version.sh.
+
+on:
+  release:
+    types:
+      - published
+
+permissions: {}
+
+concurrency:
+  group: create-major-tag
+  cancel-in-progress: false
+
+jobs:
+  create-major-tag:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Work out the floating tag
+        id: tag
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [[ ! "$TAG" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+$ ]]; then
+            echo "::notice::Tag '${TAG}' is not N.N.N (a prerelease?), so no floating tag is moved"
+            echo "floating=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          major="${BASH_REMATCH[1]}"
+          minor="${BASH_REMATCH[2]}"
+          if [ "$major" = "0" ]; then floating="v0.${minor}"; else floating="v${major}"; fi
+          echo "floating=${floating}" >> "$GITHUB_OUTPUT"
+
+      - name: Move the floating tag
+        if: steps.tag.outputs.floating != ''
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FLOATING: ${{ steps.tag.outputs.floating }}
+        run: |
+          git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git tag -f "$FLOATING"
+          git push -f origin "refs/tags/${FLOATING}"

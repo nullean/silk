@@ -38,6 +38,8 @@ failure. Neither output holds a secret: the report never does.
 
 ## A complete workflow
 
+On GitHub, [the action](github-action.md) does the install, the run and the upload in one step. The same thing by hand:
+
 This runs a suite on demand and weekly, writes JUnit and the run folder, and uploads both. It was linted with zizmor, whose only finding is its low-severity
 notice about installing a package outside a lockfile (the `npm install`, which is pinned to a version), and it has **not** been run: the
 first run in your repository is the check.
