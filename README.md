@@ -79,6 +79,16 @@ scenarios:
     setup: [./make-index.sh]               # this scenario's own hooks
 ```
 
+A suite can also be a folder, so a scenario is a file to copy or delete: `suite.yaml` for the settings and one file per scenario (the
+file name is the scenario's id), directly in the folder or in `scenarios/`. `silk run my-mcp/` decides from the path.
+
+```text
+my-mcp/
+  suite.yaml                 # name, environment, skills, arms ...
+  delete-asks-first.yaml     # prompt, rubric, checks (no id, no list item)
+  scenarios/esql-count.yaml
+```
+
 - **Secrets** are `env:NAME` references only, resolved when a trial starts. A missing variable fails the trial naming the
   variable; values never appear in the report.
 - **Hooks** are shell commands run in the suite's folder, around every scenario. They get `SILK_RUN_ID`, `SILK_SCENARIO`

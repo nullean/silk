@@ -2,14 +2,18 @@ using Nullean.Silk.Yaml;
 
 namespace Nullean.Silk.Model;
 
-/// <summary>Reads a <c>*.silk.yaml</c> suite file.</summary>
+/// <summary>Reads a suite: a <c>*.silk.yaml</c> file, or a folder holding <c>suite.yaml</c> and one file per scenario.</summary>
 public static class SuiteLoader
 {
-	/// <summary>Reads a suite from a file.</summary>
-	/// <param name="path">The suite file.</param>
-	/// <exception cref="FormatException">The file is not a valid suite; the message names the line.</exception>
+	private static readonly string[] SettingsNames = ["suite.yaml", "suite.yml"];
+
+	/// <summary>Reads a suite from a file, or from a folder when <paramref name="path"/> is one.</summary>
+	/// <param name="path">The suite file, or the suite folder.</param>
+	/// <exception cref="FormatException">The suite is not valid; the message names the file and line.</exception>
 	public static Suite Load(string path)
 	{
+		if (Directory.Exists(path))
+			return LoadFolder(Path.GetFullPath(path));
 		try
 		{
 			return Parse(File.ReadAllText(path));
@@ -23,10 +27,77 @@ public static class SuiteLoader
 	/// <summary>Reads a suite from YAML text.</summary>
 	/// <param name="yaml">The suite's YAML.</param>
 	/// <exception cref="FormatException">The text is not a valid suite.</exception>
-	public static Suite Parse(string yaml)
+	public static Suite Parse(string yaml) =>
+		Build(YamlText.Parse(yaml).AsMap("the suite") ?? throw new FormatException("the suite is empty."), null, [], null);
+
+	/// <summary>
+	/// A suite folder: <c>suite.yaml</c> (optional) holds the settings, and every <c>*.yaml</c> directly in the folder and in its
+	/// <c>scenarios</c> folder is one scenario whose id is the file's name.
+	/// </summary>
+	private static Suite LoadFolder(string folder)
 	{
-		var root = YamlText.Parse(yaml).AsMap("the suite") ?? throw new FormatException("the suite is empty.");
-		var name = root["name"].AsString("name") ?? throw new FormatException("the suite needs a name.");
+		var settingsFiles = SettingsNames.Select(n => Path.Combine(folder, n)).Where(File.Exists).ToList();
+		if (settingsFiles.Count > 1)
+			throw new FormatException($"{folder}: both suite.yaml and suite.yml exist; keep one.");
+
+		var root = new YamlMap();
+		var settingsPath = settingsFiles.FirstOrDefault();
+		if (settingsPath is not null)
+			root = Prefixed(settingsPath, () => YamlText.Parse(File.ReadAllText(settingsPath)).AsMap("the suite") ?? new YamlMap());
+
+		List<string> files = [.. YamlFiles(folder).Where(f => !SettingsNames.Contains(Path.GetFileName(f), StringComparer.Ordinal))];
+		var scenariosFolder = Path.Combine(folder, "scenarios");
+		if (Directory.Exists(scenariosFolder))
+			files.AddRange(YamlFiles(scenariosFolder));
+
+		List<Scenario> fromFiles = [];
+		foreach (var file in files)
+		{
+			var name = Path.GetFileName(file);
+			if (name.EndsWith(".silk.yaml", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".silk.yml", StringComparison.OrdinalIgnoreCase))
+				throw new FormatException($"{file}: that is a suite file; a suite folder holds suite.yaml and one file per scenario.");
+			fromFiles.Add(Prefixed(file, () => ReadScenarioFile(file)));
+		}
+
+		return Prefixed(settingsPath ?? folder, () => Build(root, Path.GetFileName(folder.TrimEnd('/', '\\')), fromFiles, settingsPath));
+	}
+
+	/// <summary>The <c>*.yaml</c> and <c>*.yml</c> files directly in a folder, in file-name order (never the file system's).</summary>
+	private static IEnumerable<string> YamlFiles(string folder) =>
+		Directory
+			.EnumerateFiles(folder)
+			.Where(f => f.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".yml", StringComparison.OrdinalIgnoreCase))
+			.OrderBy(f => Path.GetFileName(f), StringComparer.Ordinal);
+
+	private static Scenario ReadScenarioFile(string file)
+	{
+		var map = YamlText.Parse(File.ReadAllText(file)).AsMap("the scenario") ?? throw new FormatException("the scenario file is empty.");
+		if (map["id"] is not null)
+			throw new FormatException("a scenario file takes its id from the file name; remove 'id:' (rename the file to change the id).");
+		return ReadScenario(map, Path.GetFileNameWithoutExtension(file), file);
+	}
+
+	/// <summary>Runs <paramref name="read"/>, putting the file in front of any <see cref="FormatException"/>.</summary>
+	private static T Prefixed<T>(string file, Func<T> read)
+	{
+		try
+		{
+			return read();
+		}
+		catch (FormatException e) when (!e.Message.StartsWith(file, StringComparison.Ordinal))
+		{
+			throw new FormatException($"{file}: {e.Message}", e);
+		}
+	}
+
+	/// <summary>Builds a suite from its settings map. <paramref name="defaultName"/> stands in for a missing <c>name</c>.</summary>
+	/// <param name="root">The settings, and any scenarios written inline.</param>
+	/// <param name="defaultName">The name when <c>name</c> is missing, or null when it is required.</param>
+	/// <param name="more">Scenarios read from their own files, after the inline ones.</param>
+	/// <param name="inlineFile">The file the inline scenarios came from, or null when it is not a file.</param>
+	private static Suite Build(YamlMap root, string? defaultName, List<Scenario> more, string? inlineFile)
+	{
+		var name = root["name"].AsString("name") ?? defaultName ?? throw new FormatException("the suite needs a name.");
 		var environment = root["environment"].AsMap("environment");
 
 		List<McpServerSpec> mcp = [];
@@ -39,15 +110,21 @@ public static class SuiteLoader
 		}
 
 		var hooks = environment?["hooks"].AsMap("environment.hooks");
-		var scenarioNodes = root["scenarios"].AsSeq("scenarios") ?? throw new FormatException("the suite needs scenarios.");
+		var scenarioNodes = root["scenarios"].AsSeq("scenarios");
+		if (scenarioNodes is null && more.Count == 0)
+			throw new FormatException("the suite needs scenarios.");
 		List<Scenario> scenarios = [];
-		foreach (var node in scenarioNodes.Items)
-			scenarios.Add(ReadScenario(node.AsMap("a scenario") ?? throw new FormatException("a scenario is empty.")));
+		foreach (var node in scenarioNodes?.Items ?? [])
+			scenarios.Add(ReadScenario(node.AsMap("a scenario") ?? throw new FormatException("a scenario is empty."), null, inlineFile));
+		scenarios.AddRange(more);
 		if (scenarios.Count == 0)
 			throw new FormatException("the suite has no scenarios.");
 		var duplicate = scenarios.GroupBy(s => s.Id, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1);
 		if (duplicate is not null)
-			throw new FormatException($"duplicate scenario id '{duplicate.Key}'.");
+		{
+			var where = string.Join(" and ", duplicate.Select(s => s.File).Where(f => f is not null));
+			throw new FormatException($"duplicate scenario id '{duplicate.Key}'{(where.Length == 0 ? "" : $" ({where})")}.");
+		}
 
 		var trials = root["trials"].AsInt("trials") ?? 1;
 		if (trials < 1)
@@ -137,9 +214,9 @@ public static class SuiteLoader
 		return result;
 	}
 
-	private static Scenario ReadScenario(YamlMap map)
+	private static Scenario ReadScenario(YamlMap map, string? idFromFile, string? file)
 	{
-		var id = map["id"].AsString("a scenario's id") ?? throw new FormatException($"a scenario (line {map.Line}) needs an id.");
+		var id = idFromFile ?? map["id"].AsString("a scenario's id") ?? throw new FormatException($"a scenario (line {map.Line}) needs an id.");
 		var prompt = map["prompt"].AsString($"{id}.prompt");
 		if (string.IsNullOrWhiteSpace(prompt))
 			throw new FormatException($"scenario '{id}' needs a prompt.");
@@ -188,7 +265,8 @@ public static class SuiteLoader
 			map["setup"].AsStringList($"{id}.setup"),
 			map["teardown"].AsStringList($"{id}.teardown"),
 			rubric,
-			triggers
+			triggers,
+			file
 		);
 	}
 }

@@ -65,6 +65,7 @@ public sealed record NotActivatedCheck(string Skill) : Check;
 /// <param name="Teardown">Shell commands run after the agent, always.</param>
 /// <param name="Rubric">Criteria the judge rules on one by one: pass, fail or unknown, each with a quote as evidence.</param>
 /// <param name="Triggers">The skill this prompt should activate, or <c>none</c> when it should activate none of the suite's skills. Null states no expectation.</param>
+/// <param name="File">The file the scenario was read from (its own file in a suite folder, else the suite file), or null when the suite was parsed from text.</param>
 public sealed record Scenario(
 	string Id,
 	string Prompt,
@@ -73,7 +74,8 @@ public sealed record Scenario(
 	IReadOnlyList<string> Setup,
 	IReadOnlyList<string> Teardown,
 	IReadOnlyList<string>? Rubric = null,
-	string? Triggers = null
+	string? Triggers = null,
+	string? File = null
 )
 {
 	/// <summary>What the judge grades: the rubric, then the success criteria when both are given. Never empty for a loaded suite.</summary>

@@ -16,18 +16,19 @@ public static class GitHubActions
 	/// <param name="environment">Reads an environment variable.</param>
 	public static bool IsActive(Func<string, string?> environment) => string.Equals(environment("GITHUB_ACTIONS"), "true", StringComparison.Ordinal);
 
-	/// <summary>The <c>::error</c> workflow commands for the failed scenarios of a run, one per failed trial.</summary>
+	/// <summary>The <c>::error</c> workflow commands for the failed scenarios of a run, one per failed trial, each pointing at the file <paramref name="fileOf"/> gives for it.</summary>
 	/// <param name="suiteName">The suite's name.</param>
-	/// <param name="arm">The arm, when the suite has arms.</param>
-	/// <param name="file">The suite file, relative to the repository root, so GitHub can show the annotation on it; null to leave it off.</param>
-	/// <param name="results">The results.</param>
-	public static IReadOnlyList<string> Annotations(string suiteName, string? arm, string? file, IReadOnlyList<ScenarioResult> results)
+	/// <param name="arm">The arm, or null.</param>
+	/// <param name="fileOf">The file to annotate for a result (null for none), relative to the workspace: a scenario's own file in a suite folder.</param>
+	/// <param name="results">Every result of the run.</param>
+	public static IReadOnlyList<string> Annotations(string suiteName, string? arm, Func<ScenarioResult, string?> fileOf, IReadOnlyList<ScenarioResult> results)
 	{
 		var repeated = results.Any(r => r.Trial > 1);
 		List<string> commands = [];
 		foreach (var result in results.Where(r => !r.Pass))
 		{
 			var label = $"{suiteName}{(arm is null ? "" : $" [{arm}]")}: {result.ScenarioId}{(repeated ? $" (trial {result.Trial})" : "")}";
+			var file = fileOf(result);
 			var properties = (file is null ? "" : $"file={EscapeProperty(file)},") + $"title={EscapeProperty("silk " + label)}";
 			var message = string.Join("\n", Failures.Lines(result));
 			commands.Add($"::error {properties}::{EscapeData(message)}");
