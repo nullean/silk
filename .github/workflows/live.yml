@@ -41,6 +41,8 @@ jobs:
           echo "::add-mask::$jwt"
           umask 077
           printf '%s' "$jwt" > "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+          # The claims the federation rule is matched against (not the token itself), to debug a rule that does not match.
+          JWT="$jwt" python3 -c 'import base64,json,os; p=os.environ["JWT"].split(".")[1]; c=json.loads(base64.urlsafe_b64decode(p+"="*(-len(p)%4))); print({k:c.get(k) for k in ("iss","aud","sub","repository","repository_owner","ref","event_name","job_workflow_ref")})' || true
 
       - name: Run the example suite
         uses: ./
