@@ -30,11 +30,15 @@ public sealed record CriterionResult(int Number, string Criterion, CriterionOutc
 /// <param name="Pass">Whether every criterion passed.</param>
 /// <param name="Reasons">Why, as one line per criterion.</param>
 /// <param name="Criteria">The per-criterion rulings, or null when the judge did not run or its answer was unusable.</param>
-public sealed record Verdict(bool Pass, string Reasons, IReadOnlyList<CriterionResult>? Criteria = null);
+public sealed record Verdict(bool Pass, string Reasons, IReadOnlyList<CriterionResult>? Criteria = null)
+{
+	/// <summary>The verdict for a scenario with no criteria: nothing for a judge to rule on, so its checks decide alone.</summary>
+	public static Verdict NotJudged { get; } = new(true, "no criteria: graded by the scenario's checks only");
+}
 
 /// <summary>What a judge grades a run against.</summary>
 /// <param name="Prompt">The task the agent was given.</param>
-/// <param name="Criteria">The criteria, each graded on its own. Never empty.</param>
+/// <param name="Criteria">The criteria, each graded on its own. Never empty: a scenario with none is not sent to a judge.</param>
 public sealed record JudgeRequest(string Prompt, IReadOnlyList<string> Criteria);
 
 /// <summary>Grades a transcript against written criteria.</summary>

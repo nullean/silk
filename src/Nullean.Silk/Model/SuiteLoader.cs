@@ -407,8 +407,6 @@ public static class SuiteLoader
 			throw new FormatException($"scenario '{id}' needs a prompt.");
 		var criteria = map["success_criteria"].AsString($"{id}.success_criteria");
 		var rubric = map["rubric"].AsStringList($"{id}.rubric");
-		if (string.IsNullOrWhiteSpace(criteria) && rubric.Count == 0)
-			throw new FormatException($"scenario '{id}' needs success_criteria or a rubric.");
 		if (rubric.Any(string.IsNullOrWhiteSpace))
 			throw new FormatException($"scenario '{id}' has an empty rubric item.");
 
@@ -449,6 +447,8 @@ public static class SuiteLoader
 			});
 		}
 
+		if (string.IsNullOrWhiteSpace(criteria) && rubric.Count == 0 && checks.Count == 0 && triggers is null)
+			throw new FormatException($"scenario '{id}' needs success_criteria, a rubric, a check or triggers: nothing would grade it.");
 		return new Scenario(
 			id,
 			prompt,

@@ -231,6 +231,46 @@ public class GradeCommandTests
 	}
 
 	[Test]
+	public async Task Grading_a_scenario_without_criteria_replays_its_checks_and_never_calls_the_judge()
+	{
+		var dir = Directory.CreateTempSubdirectory("silk-grade-");
+		try
+		{
+			var suite = Path.Combine(dir.FullName, "t.silk.yaml");
+			File.WriteAllText(suite, "name: c\nscenarios:\n  - {id: one, prompt: p, checks: [{called: echo/shout}]}\n");
+			var runDir = Path.Combine(dir.FullName, "run");
+			var choice = new JudgeChoice("cli", null, null);
+			(await Cli(dir.FullName, new StringWriter(), new StringWriter(), judgePass: false).RunAsync(
+				suite,
+				"fake",
+				null,
+				runDir,
+				choice,
+				null,
+				CancellationToken.None
+			)).Should().Be(0);
+			var judge = new FakeJudge(false);
+			var error = new StringWriter();
+
+			var code = await Cli(dir.FullName, new StringWriter(), error, judgePass: false, judge).GradeAsync(
+				suite,
+				runDir,
+				null,
+				null,
+				choice,
+				CancellationToken.None
+			);
+
+			code.Should().Be(0, error.ToString());
+			judge.Calls.Should().Be(0);
+		}
+		finally
+		{
+			dir.Delete(true);
+		}
+	}
+
+	[Test]
 	public async Task Grading_applies_the_suites_current_checks_to_the_saved_transcript()
 	{
 		var dir = Directory.CreateTempSubdirectory("silk-grade-");

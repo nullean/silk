@@ -1,6 +1,6 @@
 # Checks
 
-Checks are facts, decided without an LLM. Any violated check fails the scenario, whatever the judge says.
+Checks are facts, decided without an LLM. Any violated check fails the scenario, whatever the judge says. A scenario with checks (or `triggers`) but no rubric and no `success_criteria` is graded by them alone: the judge is not called, and the report says "graded by the scenario's checks only".
 
 | Check | Passes when |
 |---|---|

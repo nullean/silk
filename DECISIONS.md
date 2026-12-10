@@ -676,3 +676,15 @@ page, and keeps silk's violet accent.
 - Mutated on purpose: the evidence filter (docs server only, no errors), the minimum quote, the quote search itself, case folding, the
   verdict mapping, the finding cap, last-fence-wins, the exit code, the tests/ exclusion, the docs-server-failure guard, workspace cleanup.
 
+## Scenarios graded by checks alone
+
+- **A scenario may have no rubric and no `success_criteria`** when it has at least one check or `triggers`. The judge is then not
+  called, the verdict is "graded by the scenario's checks only" and the checks decide. Found porting a real suite set: 19 of 19 converted
+  skill suites had tests that were purely deterministic (`contains`, `called`) and could not be loaded.
+- **Why not make the porter invent a criterion?** An invented criterion adds a judge call, cost and a verdict nobody wrote. The
+  trigger suites (`triggers:` only) are the same case and should cost nothing to run.
+- **A scenario with nothing at all still fails to load**: "nothing would grade it" replaces "needs success_criteria or a rubric"; a typo
+  that drops the rubric still shows up as long as the scenario has no check either.
+- **`silk grade` follows the same rule**, so a stored run is regraded without the judge.
+- Mutated on purpose: the load rule's each term, both judge-skip sites and the verdict's pass flag each failed the suite.
+
