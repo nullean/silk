@@ -693,6 +693,118 @@ internal sealed class SilkCli(
 		return ExitCode.Ok;
 	}
 
+	/// <summary>The name the documentation server is given to the agent, which the evidence check keys on.</summary>
+	public const string DocsServerName = "elastic-docs";
+
+	/// <summary>
+	/// Checks a skill's claims against the current documentation: an agent with the docs MCP server reads a copy of the skill and
+	/// reports findings, and silk verifies every quote against what the docs tools returned. Exit 1 when any claim is stale.
+	/// </summary>
+	public async Task<int> FreshnessAsync(
+		string skillDirectory,
+		string agentName,
+		string docsUrl,
+		string? outputDirectory,
+		int maxTurns,
+		int timeoutSeconds,
+		string? agentModel,
+		CancellationToken cancellationToken
+	)
+	{
+		var skill = Path.GetFullPath(skillDirectory, currentDirectory).TrimEnd(Path.DirectorySeparatorChar);
+		if (!File.Exists(Path.Combine(skill, "SKILL.md")))
+		{
+			error.WriteLine($"no SKILL.md in {skill}.");
+			return ExitCode.Usage;
+		}
+
+		if (!Uri.TryCreate(docsUrl, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+		{
+			error.WriteLine($"--docs-url '{docsUrl}' is not an http or https URL.");
+			return ExitCode.Usage;
+		}
+
+		var agent = createAgent(agentName);
+		if (agent is null)
+		{
+			error.WriteLine($"unknown agent '{agentName}'.");
+			return ExitCode.Usage;
+		}
+
+		var name = Suite.SkillName(skill);
+		var workspace = Path.Combine(Path.GetTempPath(), "silk-fresh-" + Guid.NewGuid().ToString("N")[..8]);
+		var copy = Path.Combine(workspace, "skill", name);
+		var target = Path.GetFullPath(outputDirectory ?? Path.Combine(".silk", "freshness", name), currentDirectory);
+		try
+		{
+			CopySkill(skill, copy);
+			var server = new ResolvedMcpServer(DocsServerName, "http", docsUrl, null, [], new Dictionary<string, string>(), new Dictionary<string, string>());
+			output.WriteLine($"checking {name} against {docsUrl} with {agent.Name}...");
+			var transcript = await agent.RunAsync(
+				new TrialSpec(
+					Freshness.FreshnessCheck.BuildPrompt(name, "skill/" + name),
+					workspace,
+					[server],
+					maxTurns,
+					TimeSpan.FromSeconds(timeoutSeconds),
+					new Dictionary<string, string>(),
+					Model: agentModel
+				),
+				cancellationToken
+			).ConfigureAwait(false);
+
+			Directory.CreateDirectory(target);
+			File.WriteAllText(Path.Combine(target, "transcript.json"), TranscriptJson.ToJson(transcript).ToJsonString());
+			if (transcript.RunFailed || transcript.FinalAnswer is null)
+			{
+				error.WriteLine($"the agent run failed: {transcript.FailureReason ?? "no final answer"}");
+				return ExitCode.Io;
+			}
+
+			if (transcript.McpErrors is { Count: > 0 } broken)
+			{
+				error.WriteLine($"the documentation server could not be used ({string.Join(", ", broken)}): nothing can be verified.");
+				return ExitCode.Io;
+			}
+
+			var findings = Freshness.FreshnessCheck.Evaluate(transcript.FinalAnswer, transcript.ToolCalls, DocsServerName);
+			File.WriteAllText(
+				Path.Combine(target, "freshness.json"),
+				Freshness.FreshnessCheck.ToJson(name, findings).ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true })
+			);
+			var report = Freshness.FreshnessCheck.Render(name, findings);
+			File.WriteAllText(Path.Combine(target, "freshness.md"), report);
+			output.WriteLine(report);
+			output.WriteLine($"wrote {target}");
+			return findings.Any(f => f.Verdict == Freshness.FreshnessVerdict.Stale) ? ExitCode.Failed : ExitCode.Ok;
+		}
+		catch (FormatException e)
+		{
+			error.WriteLine($"could not read the agent's findings: {e.Message}");
+			return ExitCode.Failed;
+		}
+		catch (IOException e)
+		{
+			error.WriteLine(e.Message);
+			return ExitCode.Io;
+		}
+		finally
+		{
+			if (Directory.Exists(workspace))
+				Directory.Delete(workspace, true);
+		}
+	}
+
+	private static void CopySkill(string source, string destination)
+	{
+		Directory.CreateDirectory(destination);
+		foreach (var file in Directory.GetFiles(source))
+			File.Copy(file, Path.Combine(destination, Path.GetFileName(file)), overwrite: true);
+		foreach (var directory in Directory.GetDirectories(source))
+			if (Path.GetFileName(directory) != "tests") // a skill's own evals are not content an agent is given
+				CopySkill(directory, Path.Combine(destination, Path.GetFileName(directory)));
+	}
+
 	/// <summary>Lists the agents silk can drive: whether each is installed, its version, its transport and its skills directory.</summary>
 	public async Task<int> AgentsAsync(
 		IReadOnlyList<Agents.AgentInfo> catalog,
