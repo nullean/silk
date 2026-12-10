@@ -34,6 +34,12 @@ public sealed record ToolCall(string Id, string? Server, string Name, JsonNode? 
 /// <param name="Duration">The wall-clock time the agent reports.</param>
 public sealed record Usage(long? InputTokens, long? OutputTokens, long? CachedTokens, double? CostUsd, int? Turns, TimeSpan? Duration);
 
+/// <summary>One exchange of a conversation: what the simulated user said, and what the agent did and answered.</summary>
+/// <param name="User">The user's message.</param>
+/// <param name="Assistant">The agent's final answer for this turn, or null when it gave none.</param>
+/// <param name="ToolCalls">The tool calls the agent made in this turn.</param>
+public sealed record Turn(string User, string? Assistant, IReadOnlyList<ToolCall> ToolCalls);
+
 /// <summary>What an agent did in one run, normalized so checks, judging and reports do not depend on which agent ran.</summary>
 /// <param name="RawOutput">The agent's output exactly as received.</param>
 /// <param name="ToolCalls">The tool calls, in order.</param>
@@ -43,6 +49,9 @@ public sealed record Usage(long? InputTokens, long? OutputTokens, long? CachedTo
 /// <param name="Usage">Token, cost and turn counts, when reported.</param>
 /// <param name="McpErrors">MCP servers the agent reported as not connected. A non-empty list fails the trial.</param>
 /// <param name="Warnings">Non-fatal problems the agent reported, such as a policy that forced a safer setting. Shown in the report.</param>
+/// <param name="Turns">The exchanges of a conversation, in order, or null for a single-prompt run. <paramref name="ToolCalls"/> then holds every turn's calls and <paramref name="FinalAnswer"/> the last turn's answer.</param>
+/// <param name="SessionId">The agent's id for the session, when it reports one, so a later turn can continue it.</param>
+/// <param name="Termination">Why a conversation ended (done, stuck, max_turns, max_tokens, max_duration or agent_error), or null for a single-prompt run.</param>
 public sealed record Transcript(
 	string RawOutput,
 	IReadOnlyList<ToolCall> ToolCalls,
@@ -51,7 +60,10 @@ public sealed record Transcript(
 	string? FailureReason,
 	Usage? Usage = null,
 	IReadOnlyList<string>? McpErrors = null,
-	IReadOnlyList<string>? Warnings = null
+	IReadOnlyList<string>? Warnings = null,
+	IReadOnlyList<Turn>? Turns = null,
+	string? SessionId = null,
+	string? Termination = null
 )
 {
 	/// <summary>Whether any call matches the tool <paramref name="spec"/>.</summary>

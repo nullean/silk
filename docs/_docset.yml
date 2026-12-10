@@ -18,6 +18,7 @@ toc:
       - file: index.md
       - file: suites.md
       - file: checks.md
+      - file: conversations.md
       - file: judge.md
       - file: skills.md
       - file: trials.md

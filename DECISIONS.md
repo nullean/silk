@@ -587,8 +587,7 @@ page, and keeps silk's violet accent.
   expectation vacuously, the same reason `max_turns` fails when an agent reports no turns.
 - **Regular expressions have a two second budget** and a timeout counts as no match, so a pathological pattern cannot hang a run. The
   pattern is compiled once at load time to turn a typo into a format error naming the scenario rather than a failed trial.
-- **Not here:** a `turn:` selector. It belongs to multi-turn conversations, where "which message" has a meaning; until then an answer
-  check always reads the one final answer.
+- **`turn:` selector:** added with conversations (see Multi-turn conversations); outside a conversation an answer check reads the one final answer.
 - Mutated on purpose: case comparison, any/all, both length boundaries, missing-answer handling, regex case option and timeout handling
   each failed the suite.
 
@@ -617,3 +616,24 @@ page, and keeps silk's violet accent.
   and ACP model selection, which is not built.
 - Mutated on purpose: each runner's flag, the cursor flag landing after the prompt, the suite's model ignored, the override order,
   the ACP refusal, the loader dropping the key and a blank option each failed the suite.
+
+## Multi-turn conversations
+
+- **A scenario may have `conversation:` instead of `prompt:`**: persona, goal, opening, script, budgets. A simulated user (a chat model,
+  the same backends the judge uses) writes the user's side; the agent continues one session. Only Claude does so today
+  (`claude -p --resume <session_id>`, verified live: the second turn answered with a word given in the first).
+- **Script lines first, then the simulator**: fixed messages make a conversation reproducible and free; the simulator only runs for
+  the part that cannot be scripted.
+- **The termination reason is information, not a verdict.** `done|stuck|max_turns|max_tokens|max_duration` end a conversation
+  normally; a failed agent run or an unusable simulator fails the trial. Whether the goal was met is the judge's and the checks' call.
+- **Answer checks must name a turn** inside a conversation (`final` is the last turn, `any` is any turn), and `turn:` is an error
+  outside one: "the answer" is ambiguous with several, and a silent default would grade the wrong message.
+- **`simulator.temperature` is rejected**, not ignored: the Anthropic API refuses it on current models, so accepting it would be a lie.
+- **Simulator tokens are not accounted**: `IChatClient` returns text only. Documented as a limit rather than guessed.
+- **Not here:** other agents (no verified resume), the Docker sandbox (the session would not outlive the container), `{{env.X}}` in
+  conversation messages.
+- **`silk grade` replays conversations**, so `TranscriptJson` stores turns, session id and termination.
+- Real captures: `Fixtures/claude/conversation-turn{1,2}.stream.jsonl` (two real turns of one session).
+- Mutated on purpose: resume dropped, turn limit off by one, token budget, script/simulator hand-over, the capability and Docker
+  refusals, stuck vs done, merged tool calls, the marker parse, `--resume` missing, session id not read and the `any` selector each failed
+  the suite.

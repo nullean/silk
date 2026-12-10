@@ -97,7 +97,20 @@ public static class Report
 				sb.AppendLine(CultureInfo.InvariantCulture, $"**Judge verdict:** {(r.Verdict.Pass ? "pass" : "fail")} - {r.Verdict.Reasons}");
 			}
 
-			if (r.Transcript.FinalAnswer is { } answer)
+			if (r.Transcript.Turns is { Count: > 0 } turns)
+			{
+				sb.AppendLine();
+				sb.AppendLine(CultureInfo.InvariantCulture, $"**Conversation ({turns.Count} turn(s), ended: {r.Transcript.Termination ?? "unknown"}):**");
+				for (var i = 0; i < turns.Count; i++)
+				{
+					sb.AppendLine();
+					sb.AppendLine(CultureInfo.InvariantCulture, $"{i + 1}. **User:** {turns[i].User.ReplaceLineEndings(" ")}");
+					if (turns[i].ToolCalls.Count > 0)
+						sb.AppendLine(CultureInfo.InvariantCulture, $"   - tool calls: {string.Join(", ", turns[i].ToolCalls.Select(c => c.Qualified))}");
+					sb.AppendLine("   - **Agent:** " + (turns[i].Assistant ?? "(no answer)").Replace("\n", "\n     > ", StringComparison.Ordinal));
+				}
+			}
+			else if (r.Transcript.FinalAnswer is { } answer)
 			{
 				sb.AppendLine();
 				sb.AppendLine("**Agent's final answer:**");

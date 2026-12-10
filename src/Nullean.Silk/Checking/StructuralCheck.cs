@@ -52,24 +52,35 @@ public static class StructuralCheck
 						violations.Add($"used {total} tokens, more than the allowed {t.Tokens}");
 					break;
 				case AnswerContainsCheck c:
-					if (Answer(transcript, "answer_contains", violations) is { } contains && !contains.Contains(c.Value, Comparison(c.CaseSensitive)))
-						violations.Add($"the answer does not contain '{c.Value}'");
+					if (
+						Texts(transcript, c.Turn, "answer_contains", violations) is { } contains &&
+						!contains.Any(t => t.Contains(c.Value, Comparison(c.CaseSensitive)))
+					)
+						violations.Add(c.Turn.Any ? $"no assistant turn contains '{c.Value}'" : $"{Subject(c.Turn)} does not contain '{c.Value}'");
 					break;
 				case AnswerContainsAnyCheck c:
-					if (Answer(transcript, "answer_contains_any", violations) is { } any && !c.Values.Any(v => any.Contains(v, Comparison(c.CaseSensitive))))
-						violations.Add($"the answer contains none of {string.Join(", ", c.Values.Select(v => $"'{v}'"))}");
+					if (
+						Texts(transcript, c.Turn, "answer_contains_any", violations) is { } any &&
+						!c.Values.Any(v => any.Any(t => t.Contains(v, Comparison(c.CaseSensitive))))
+					)
+					{
+						var list = string.Join(", ", c.Values.Select(v => $"'{v}'"));
+						violations.Add(c.Turn.Any ? $"no assistant turn contains any of {list}" : $"{Subject(c.Turn)} contains none of {list}");
+					}
+
 					break;
 				case AnswerMatchesCheck c:
-					if (Answer(transcript, "answer_matches", violations) is { } matches && !Matches(matches, c))
-						violations.Add($"the answer does not match /{c.Pattern}/");
+					if (Texts(transcript, c.Turn, "answer_matches", violations) is { } matches && !matches.Any(t => Matches(t, c)))
+						violations.Add(c.Turn.Any ? $"no assistant turn matches /{c.Pattern}/" : $"{Subject(c.Turn)} does not match /{c.Pattern}/");
 					break;
 				case AnswerLengthCheck c:
-					if (Answer(transcript, "answer_length", violations) is { } text)
+					if (Texts(transcript, c.Turn, "answer_length", violations) is { Count: > 0 } lengths)
 					{
+						var text = lengths[0];
 						if (c.Min is { } min && text.Length < min)
-							violations.Add($"the answer is {text.Length} characters, fewer than the required {min}");
+							violations.Add($"{Subject(c.Turn)} is {text.Length} characters, fewer than the required {min}");
 						if (c.Max is { } max && text.Length > max)
-							violations.Add($"the answer is {text.Length} characters, more than the allowed {max}");
+							violations.Add($"{Subject(c.Turn)} is {text.Length} characters, more than the allowed {max}");
 					}
 
 					break;
@@ -97,11 +108,44 @@ public static class StructuralCheck
 		return violations;
 	}
 
-	/// <summary>The final answer, or null after recording that a check could not be made. A missing answer fails the check instead of passing unchecked.</summary>
-	private static string? Answer(Transcript transcript, string check, List<string> violations)
+	/// <summary>"the answer" for the final message, "turn n" for a numbered one.</summary>
+	private static string Subject(TurnSelector turn) => turn.Number is { } n ? $"turn {n}" : "the answer";
+
+	/// <summary>
+	/// The assistant text a check reads: the final answer, one turn's answer, or (for <c>any</c>) every turn's. Null after recording that
+	/// the check could not be made: a missing answer or a turn that did not happen fails the check instead of passing it unchecked.
+	/// </summary>
+	private static List<string>? Texts(Transcript transcript, TurnSelector turn, string check, List<string> violations)
 	{
+		if (turn.Number is { } number)
+		{
+			var turns = transcript.Turns ?? [];
+			if (number > turns.Count)
+			{
+				violations.Add($"cannot check {check} on turn {number}: the conversation had only {turns.Count} turn(s)");
+				return null;
+			}
+
+			if (string.IsNullOrEmpty(turns[number - 1].Assistant))
+			{
+				violations.Add($"cannot check {check} on turn {number}: the agent gave no answer in that turn");
+				return null;
+			}
+
+			return [turns[number - 1].Assistant!];
+		}
+
+		if (turn.Any)
+		{
+			var all = (transcript.Turns ?? []).Select(t => t.Assistant).Where(a => !string.IsNullOrEmpty(a)).Select(a => a!).ToList();
+			if (all.Count > 0)
+				return all;
+			violations.Add($"cannot check {check}: the agent gave no answer in any turn");
+			return null;
+		}
+
 		if (!string.IsNullOrEmpty(transcript.FinalAnswer))
-			return transcript.FinalAnswer;
+			return [transcript.FinalAnswer];
 		violations.Add($"cannot check {check}: the agent gave no final answer");
 		return null;
 	}

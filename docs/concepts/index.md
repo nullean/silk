@@ -15,6 +15,7 @@ check.
 
 - [Suites](suites.md)
 - [Checks](checks.md)
+- [Conversations](conversations.md)
 - [The judge](judge.md)
 - [Skills](skills.md)
 - [Trials and comparing](trials.md)

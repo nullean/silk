@@ -27,6 +27,7 @@ public static class ClaudeStreamParser
 		var sawResult = false;
 		var resultIsError = false;
 		Usage? usage = null;
+		string? sessionId = null;
 
 		foreach (var line in stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries))
 		{
@@ -41,6 +42,7 @@ public static class ClaudeStreamParser
 			}
 
 			var type = Str(node?["type"]);
+			sessionId = Str(node?["session_id"]) ?? sessionId;
 			if (type == "system" && Str(node?["subtype"]) == "init" && node?["mcp_servers"] is JsonArray servers)
 			{
 				foreach (var server in servers)
@@ -91,7 +93,8 @@ public static class ClaudeStreamParser
 				RunFailed: true,
 				$"no 'result' message found in stream-json output (exit {exitCode}); the envelope may not match what this parser expects - see stderr and the raw output.\nstderr: {Trim(stderr)}",
 				null,
-				mcpErrors
+				mcpErrors,
+				SessionId: sessionId
 			);
 		}
 
@@ -102,7 +105,8 @@ public static class ClaudeStreamParser
 			RunFailed: resultIsError,
 			resultIsError ? $"result reported is_error (exit {exitCode})" : null,
 			usage,
-			mcpErrors
+			mcpErrors,
+			SessionId: sessionId
 		);
 	}
 

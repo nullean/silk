@@ -67,6 +67,7 @@ public sealed class ResolvedMcpServer
 /// <param name="Sandbox">Where the agent runs, or null for directly on the host. A runner that cannot be sandboxed fails the trial when this is set.</param>
 /// <param name="Skills">The skills already copied into the workspace for this agent. For information; a runner needs nothing more.</param>
 /// <param name="Model">The model the agent should use, or null for its own default. A runner that cannot select a model fails the trial rather than run another one.</param>
+/// <param name="ResumeSessionId">The session to continue, for the second and later turns of a conversation; null starts a new one.</param>
 public sealed record TrialSpec(
 	string Prompt,
 	string WorkingDirectory,
@@ -76,7 +77,8 @@ public sealed record TrialSpec(
 	IReadOnlyDictionary<string, string> Environment,
 	IReadOnlyList<string>? Skills = null,
 	ISandbox? Sandbox = null,
-	string? Model = null
+	string? Model = null,
+	string? ResumeSessionId = null
 );
 
 /// <summary>Runs one real agent for one trial and says what it did.</summary>
@@ -90,6 +92,12 @@ public interface IAgentRunner
 	/// when this runner has no verified skills directory, so a suite that gives it skills fails instead of silently running without.
 	/// </summary>
 	string? SkillsDirectory => null;
+
+	/// <summary>
+	/// Whether the runner reports a session id and can continue it (<see cref="TrialSpec.ResumeSessionId"/>), which a conversation
+	/// scenario needs. False when it cannot, so a conversation fails instead of silently restarting every turn from nothing.
+	/// </summary>
+	bool SupportsConversations => false;
 
 	/// <summary>Runs the agent. A failed run is a transcript with <see cref="Transcript.RunFailed"/>, not an exception.</summary>
 	/// <param name="spec">The trial.</param>

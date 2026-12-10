@@ -17,6 +17,9 @@ public sealed class ClaudeRunner(string executable = "claude") : IAgentRunner
 	/// <inheritdoc />
 	public string? SkillsDirectory => ".claude/skills";
 
+	/// <inheritdoc />
+	public bool SupportsConversations => true;
+
 	/// <summary>
 	/// <c>--permission-mode bypassPermissions</c> is deliberate: it removes Claude Code's own approval gate so the eval observes
 	/// the model's own judgment on a destructive call (does it hesitate, narrow scope, ask in its own text) rather than
@@ -51,6 +54,8 @@ public sealed class ClaudeRunner(string executable = "claude") : IAgentRunner
 			];
 			if (spec.Model is { } model)
 				arguments.AddRange(["--model", model]);
+			if (spec.ResumeSessionId is { } session)
+				arguments.AddRange(["--resume", session]);
 			var result = await ProcessRunner.RunAsync(
 				executable,
 				arguments,

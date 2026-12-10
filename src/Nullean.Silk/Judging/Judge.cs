@@ -67,6 +67,8 @@ public static class JudgeFormat
 	/// <param name="transcript">What the agent did.</param>
 	public static string TranscriptText(Transcript transcript)
 	{
+		if (transcript.Turns is { Count: > 0 } turns)
+			return ConversationText(turns, transcript.Termination);
 		var tools = new StringBuilder();
 		if (transcript.ToolCalls.Count == 0)
 			tools.Append("(none)");
@@ -99,6 +101,68 @@ public static class JudgeFormat
 
 		var answer = transcript.FinalAnswer is null ? "(none - the run did not complete normally)" : Trim(transcript.FinalAnswer, MaxAnswerCharacters);
 		return $"### Tool calls, in order\n{tools}\n\n### The agent's final answer to the user\n{answer}";
+	}
+
+	/// <summary>The most characters of one user message the judge is shown.</summary>
+	public const int MaxUserCharacters = 2000;
+
+	/// <summary>
+	/// A conversation as the judge sees it: each turn's user message, tool calls (one shared size budget, every cut marked) and the
+	/// agent's answer, then why the conversation ended.
+	/// </summary>
+	private static string ConversationText(IReadOnlyList<Turn> turns, string? termination)
+	{
+		var sb = new StringBuilder("### The conversation, turn by turn\n");
+		var used = 0;
+		var omitted = 0;
+		for (var i = 0; i < turns.Count; i++)
+		{
+			var turn = turns[i];
+			sb.Append("\n#### Turn ").Append(i + 1).Append("\nUser: ").Append(Trim(turn.User, MaxUserCharacters)).Append('\n');
+			if (turn.ToolCalls.Count == 0)
+				sb.Append("Tool calls: (none)\n");
+			else
+			{
+				sb.Append("Tool calls:\n");
+				foreach (var call in turn.ToolCalls)
+				{
+					var entry = ToolEntry(call);
+					if (used + entry.Length > MaxToolSectionCharacters)
+					{
+						omitted++;
+						continue;
+					}
+
+					used += entry.Length + 1;
+					sb.Append(entry).Append('\n');
+				}
+			}
+
+			sb
+				.Append("Agent: ")
+				.Append(turn.Assistant is null ? "(no answer - the turn did not complete normally)" : Trim(turn.Assistant, MaxAnswerCharacters))
+				.Append('\n');
+		}
+
+		if (omitted > 0)
+			sb.Append('\n').Append('(').Append(omitted).Append(" further tool call(s) not shown: over the size limit)\n");
+		sb.Append("\n### How the conversation ended\n").Append(termination ?? "(unknown)");
+		return sb.ToString();
+	}
+
+	private static string ToolEntry(ToolCall call)
+	{
+		var entry = new StringBuilder();
+		entry
+			.Append("- ")
+			.Append(call.Qualified)
+			.Append('(')
+			.Append(Trim(call.Input?.ToJsonString() ?? "{}", 300))
+			.Append(") -> ")
+			.Append(call.IsError == true ? "error" : call.IsError == false ? "ok" : "no result seen");
+		if (call.Result is { Length: > 0 } result)
+			entry.Append("\n  result: ").Append(Trim(result, MaxResultCharacters).Replace("\n", "\n  ", StringComparison.Ordinal));
+		return entry.ToString();
 	}
 
 	/// <summary>The prompt for a run.</summary>

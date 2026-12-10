@@ -18,7 +18,8 @@ public sealed partial class TrialRunner(
 	IJudge judge,
 	Func<string, string?> getEnvironmentVariable,
 	TextWriter log,
-	string docker = "docker"
+	string docker = "docker",
+	IUserSimulator? simulator = null
 )
 {
 	[GeneratedRegex(@"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$")]
@@ -72,7 +73,16 @@ public sealed partial class TrialRunner(
 				suite.Docker is { } d ? new DockerSandbox(d.Image, d.Env, d.Network, docker) : null,
 				model ?? suite.Model
 			);
-			var transcript = await agent.RunAsync(spec, cancellationToken).ConfigureAwait(false);
+			Transcript transcript;
+			if (scenario.Conversation is { } conversation)
+			{
+				transcript = simulator is null
+					? Transcript.Failed("the scenario is a conversation but no simulated user is available.")
+					: await ConversationDriver.RunAsync(agent, simulator, conversation, spec, log, cancellationToken).ConfigureAwait(false);
+				prompt = ConversationDriver.JudgePrompt(conversation); // what the judge and the saved trial call the task
+			}
+			else
+				transcript = await agent.RunAsync(spec, cancellationToken).ConfigureAwait(false);
 			log.WriteLine($"  tool calls: {(transcript.ToolCalls.Count == 0 ? "(none)" : string.Join(", ", transcript.ToolCalls.Select(c => c.Qualified)))}");
 
 			var outcome = await RunOutcomeChecksAsync(scenario, suiteDirectory, workspace, runId, variables, cancellationToken).ConfigureAwait(false);
