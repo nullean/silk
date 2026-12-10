@@ -99,6 +99,16 @@ public class SuiteLoaderTests
 	}
 
 	[Test]
+	public void A_scenario_may_set_its_own_trials_and_otherwise_has_none()
+	{
+		var suite = SuiteLoader.Parse(
+			"name: s\ntrials: 3\nscenarios:\n  - {id: a, prompt: p, success_criteria: c, trials: 5}\n  - {id: b, prompt: p, success_criteria: c}"
+		);
+		suite.Scenarios.Select(x => x.Trials).Should().Equal(5, null);
+		suite.Trials.Should().Be(3);
+	}
+
+	[Test]
 	[Arguments("scenarios: []", "needs a name")]
 	[Arguments("name: s", "needs scenarios")]
 	[Arguments("name: s\nscenarios: []", "no scenarios")]
@@ -108,6 +118,8 @@ public class SuiteLoaderTests
 	[Arguments("name: s\nscenarios:\n  - {id: a, prompt: p, success_criteria: c}\n  - {id: a, prompt: p, success_criteria: c}", "duplicate scenario id 'a'")]
 	[Arguments("name: s\nscenarios:\n  - {id: a, prompt: p, success_criteria: c, checks: [{called_not: x}]}", "unknown check 'called_not'")]
 	[Arguments("name: s\nscenarios:\n  - {id: a, prompt: p, success_criteria: c, checks: [{max_turns: lots}]}", "must be an integer")]
+	[Arguments("name: s\nscenarios:\n  - {id: a, prompt: p, success_criteria: c, trials: 0}", "scenario 'a': trials must be at least 1")]
+	[Arguments("name: s\nscenarios:\n  - {id: a, prompt: p, success_criteria: c, trials: many}", "must be an integer")]
 	[Arguments("name: s\nenvironment:\n  mcp:\n    x: {type: stdio}\nscenarios:\n  - {id: a, prompt: p, success_criteria: c}", "needs a command")]
 	[Arguments("name: s\nenvironment:\n  mcp:\n    x: {type: http}\nscenarios:\n  - {id: a, prompt: p, success_criteria: c}", "needs a url")]
 	[Arguments("name: s\nenvironment:\n  mcp:\n    x: {type: carrier-pigeon, url: u}\nscenarios:\n  - {id: a, prompt: p, success_criteria: c}", "must be http, sse or stdio")]

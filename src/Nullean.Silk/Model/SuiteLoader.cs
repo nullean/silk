@@ -313,6 +313,9 @@ public static class SuiteLoader
 		var triggers = map["triggers"].AsString($"{id}.triggers");
 		if (triggers is not null && string.IsNullOrWhiteSpace(triggers))
 			throw new FormatException($"scenario '{id}' has an empty triggers.");
+		var trials = map["trials"].AsInt($"{id}.trials");
+		if (trials < 1)
+			throw new FormatException($"scenario '{id}': trials must be at least 1.");
 		List<Check> checks = [];
 		foreach (var node in map["checks"].AsSeq($"{id}.checks")?.Items ?? [])
 		{
@@ -353,7 +356,8 @@ public static class SuiteLoader
 			map["teardown"].AsStringList($"{id}.teardown"),
 			rubric,
 			triggers,
-			file
+			file,
+			trials
 		);
 	}
 }
