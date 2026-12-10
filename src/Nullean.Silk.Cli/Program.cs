@@ -130,6 +130,25 @@ namespace Nullean.Silk.Cli
 		/// <param name="output">Where to write the suite. Defaults to evals/{skill}.silk.yaml inside the skill folder. An existing file is never overwritten.</param>
 		public static int ImportEvals([Argument] string skill, string? output = null) => Cli().ImportEvals(skill, output);
 
+		/// <summary>
+		/// Draft a suite for a skill: a model reads SKILL.md and proposes task scenarios (with rubrics, that must activate the skill)
+		/// and negative scenarios (that must not). The file is a starting point for a person to review, never a finished suite. Spends one judge call.
+		/// </summary>
+		/// <param name="skill">The skill folder, holding SKILL.md.</param>
+		/// <param name="output">Where to write the suite. Defaults to tests/silk/{skill}.silk.yaml inside the skill folder. An existing file is never overwritten.</param>
+		/// <param name="tasks">How many task scenarios to ask for.</param>
+		/// <param name="negatives">How many negative scenarios to ask for.</param>
+		/// <param name="judge">The model backend: cli (a claude -p call, the default), anthropic or openai. See run.</param>
+		/// <param name="judgeModel">The model for an API backend.</param>
+		public static async Task<int> Draft(
+			[Argument] string skill,
+			string? output = null,
+			int tasks = 4,
+			int negatives = 2,
+			string judge = "cli",
+			string? judgeModel = null
+		) => await Cli().DraftAsync(skill, output, tasks, negatives, new JudgeChoice(judge, judgeModel, null), CancellationToken.None).ConfigureAwait(false);
+
 		/// <summary>List the agents silk can drive, whether each is installed (its --version is asked), its transport and its skills directory.</summary>
 		public static async Task<int> Agents() =>
 			await Cli().AgentsAsync(AgentRegistry.Catalog, AgentRegistry.ProbeVersionAsync, CancellationToken.None).ConfigureAwait(false);
@@ -154,7 +173,8 @@ namespace Nullean.Silk.Cli
 				choice => JudgeFactory.Create(choice, Environment.GetEnvironmentVariable),
 				(choice, simulator) => new ChatUserSimulator(
 					JudgeFactory.CreateChat(choice, simulator?.Model, simulator?.MaxTokens ?? 1000, Environment.GetEnvironmentVariable)
-				)
+				),
+				(choice, maxTokens) => JudgeFactory.CreateChat(choice, null, maxTokens, Environment.GetEnvironmentVariable)
 			);
 	}
 }

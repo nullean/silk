@@ -37,7 +37,8 @@ internal sealed class SilkCli(
 	Func<string, string?> environment,
 	Func<string, IAgentRunner?> createAgent,
 	Func<JudgeChoice, IJudge> createJudge,
-	Func<JudgeChoice, SimulatorSpec?, IUserSimulator>? createSimulator = null
+	Func<JudgeChoice, SimulatorSpec?, IUserSimulator>? createSimulator = null,
+	Func<JudgeChoice, int, IChatClient>? createChat = null
 )
 {
 	/// <summary>Lists a suite's scenarios.</summary>
@@ -609,6 +610,86 @@ internal sealed class SilkCli(
 		}
 
 		output.WriteLine($"wrote {target}: run it with 'silk run {target}'; the with-skill and without-skill arms are compared.");
+		return ExitCode.Ok;
+	}
+
+	/// <summary>
+	/// Writes a draft suite for a skill: a model reads SKILL.md and proposes task and negative scenarios, silk writes the file and
+	/// checks that it loads. Refuses to overwrite a file that is there.
+	/// </summary>
+	public async Task<int> DraftAsync(
+		string skillDirectory,
+		string? outputPath,
+		int tasks,
+		int negatives,
+		JudgeChoice choice,
+		CancellationToken cancellationToken
+	)
+	{
+		var skill = Path.GetFullPath(skillDirectory, currentDirectory);
+		var skillFile = Path.Combine(skill, "SKILL.md");
+		if (!File.Exists(skillFile))
+		{
+			error.WriteLine($"no SKILL.md in {skill}.");
+			return ExitCode.Usage;
+		}
+
+		if (tasks < 1 || negatives < 0)
+		{
+			error.WriteLine("--tasks must be at least 1 and --negatives at least 0.");
+			return ExitCode.Usage;
+		}
+
+		var name = Suite.SkillName(skill);
+		var target = Path.GetFullPath(outputPath ?? Path.Combine(skill, "tests", "silk", name + ".silk.yaml"), currentDirectory);
+		if (File.Exists(target))
+		{
+			error.WriteLine($"{target} exists; not overwriting it.");
+			return ExitCode.Usage;
+		}
+
+		IChatClient chat;
+		try
+		{
+			chat = (createChat ?? throw new InvalidOperationException("this build has no chat model.")).Invoke(choice, 8000);
+		}
+		catch (InvalidOperationException e)
+		{
+			error.WriteLine(e.Message);
+			return ExitCode.Usage;
+		}
+
+		var files = Directory
+			.EnumerateFiles(skill, "*", SearchOption.AllDirectories)
+			.Select(f => Path.GetRelativePath(skill, f).Replace('\\', '/'))
+			.Where(f => f != "SKILL.md" && !f.StartsWith("tests/", StringComparison.Ordinal))
+			.Order(StringComparer.Ordinal)
+			.ToList();
+		string yaml;
+		try
+		{
+			var reply = await chat.CompleteAsync(
+				Drafting.SkillDraft.System,
+				Drafting.SkillDraft.BuildPrompt(name, File.ReadAllText(skillFile), files, tasks, negatives),
+				cancellationToken
+			).ConfigureAwait(false);
+			// Always through the skill's parent: a path that ends in ".." (the skill is an ancestor of the file) would name the skill "..".
+			var relative = Path.GetRelativePath(
+				Path.GetDirectoryName(target) ?? currentDirectory,
+				Path.GetDirectoryName(skill.TrimEnd(Path.DirectorySeparatorChar)) ?? skill
+			) + "/" + name;
+			yaml = Drafting.SkillDraft.ToSuiteYaml(name, relative, Drafting.SkillDraft.Parse(reply));
+			Model.SuiteLoader.Parse(yaml); // what is written must load
+			Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+			File.WriteAllText(target, yaml);
+		}
+		catch (Exception e) when (e is FormatException or HttpRequestException or JudgeFormatException or JudgeRefusalException or JudgeTruncatedException or IOException)
+		{
+			error.WriteLine($"could not draft a suite for {name}: {e.Message}");
+			return e is FormatException ? ExitCode.Failed : ExitCode.Io;
+		}
+
+		output.WriteLine($"wrote {target}: a DRAFT, review it, then run it with 'silk run {target}'.");
 		return ExitCode.Ok;
 	}
 

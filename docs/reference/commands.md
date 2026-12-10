@@ -42,6 +42,16 @@ rate fell by more than that.
 `silk triggers <suite> <run-directory>`: from a saved run, show which skill each scenario activated against the skill it should
 trigger, with the trigger rate and the false-trigger rate. Exits 1 on a miss or a false trigger. Runs no agent.
 
+## draft
+
+`silk draft <skill> [--output <file>] [--tasks 4] [--negatives 2] [--judge cli|anthropic|openai] [--judge-model <name>]`: a model reads
+the skill's `SKILL.md` (and the names of its other files) and proposes **task** scenarios, each with a rubric and `triggers: <skill>`,
+and **negative** scenarios with `triggers: none`: near-miss requests the skill must not load for. silk writes the suite file itself
+(default `tests/silk/<skill>.silk.yaml` in the skill folder), checks that it loads, and never overwrites a file. One model call.
+
+The result is a **draft**: the rubric comes from `SKILL.md`, not from the real product, so a person reviews every prompt and
+criterion before the suite is trusted. Exit 1 when the model's reply cannot be made into a suite, 3 when the model cannot be reached.
+
 ## import-evals
 
 `silk import-evals <skill> [--output <file>]`: import a skill's `evals/evals.json` (agentskills.io format) as a suite with with-skill

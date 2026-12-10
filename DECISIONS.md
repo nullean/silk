@@ -637,3 +637,22 @@ page, and keeps silk's violet accent.
 - Mutated on purpose: resume dropped, turn limit off by one, token budget, script/simulator hand-over, the capability and Docker
   refusals, stuck vs done, merged tool calls, the marker parse, `--resume` missing, session id not read and the `any` selector each failed
   the suite.
+
+## Drafting suites (`silk draft`)
+
+- **The model proposes, silk writes.** The reply is JSON (tasks with rubrics, negatives with a reason); silk emits the YAML itself and
+  loads it before writing, so a draft always loads. A model writing YAML directly would fail on quoting, indentation and keys it
+  invents.
+- **One call, SKILL.md plus the names of the other files.** Not an agent loop that reads the folder: cheaper, deterministic in shape,
+  and it is the description and body that decide when a skill loads. Reference files are listed, not shown.
+- **Tasks carry `triggers: <skill>` and a rubric; negatives carry `triggers: none`** and a generic success criterion built from the
+  model's reason. That gives `silk triggers` both rates from the first run.
+- **The skill is named through its parent folder** (`../../../kibana-cases`), never `../..`: a skill's name is its folder's last
+  segment, and a path that ends in `..` (the suite lives inside the skill) would name it `..`. Found by a test that checked the name.
+- **The file is marked a DRAFT in a header comment** and the command says so: the rubric is derived from `SKILL.md`, so it can only
+  be as true as the skill is. Nothing here can tell.
+- **Never overwrites.** Same rule as `import-evals`.
+- Mutated on purpose: the empty-tasks, duplicate-id and empty-rubric guards, both trigger values, fence stripping, the size cut,
+  the overwrite refusal, the tests/ exclusion and the skill path each failed the suite. **Survived:** removing the load check
+  before writing; it is defence in depth (the writer and `Parse` already guarantee a loadable file), so no test can reach it.
+
