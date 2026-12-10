@@ -33,6 +33,22 @@ public class SuiteLoaderTests
 	}
 
 	[Test]
+	public void A_scenario_may_be_graded_by_checks_or_triggers_alone()
+	{
+		var suite = SuiteLoader.Parse(
+			"""
+			name: s
+			scenarios:
+			  - {id: a, prompt: p, checks: [{called: x}]}
+			  - {id: b, prompt: p, triggers: some-skill}
+			  - {id: c, prompt: p, triggers: none}
+			"""
+		);
+
+		suite.Scenarios.Select(x => x.Criteria.Count).Should().Equal(0, 0, 0);
+	}
+
+	[Test]
 	public void Defaults_apply_when_a_suite_is_minimal()
 	{
 		var suite = SuiteLoader.Parse(Minimal);
@@ -113,7 +129,7 @@ public class SuiteLoaderTests
 	[Arguments("name: s", "needs scenarios")]
 	[Arguments("name: s\nscenarios: []", "no scenarios")]
 	[Arguments("name: s\nscenarios:\n  - id: a\n    success_criteria: c", "needs a prompt")]
-	[Arguments("name: s\nscenarios:\n  - id: a\n    prompt: p", "needs success_criteria or a rubric")]
+	[Arguments("name: s\nscenarios:\n  - id: a\n    prompt: p", "nothing would grade it")]
 	[Arguments("name: s\nscenarios:\n  - prompt: p\n    success_criteria: c", "needs an id")]
 	[Arguments("name: s\nscenarios:\n  - {id: a, prompt: p, success_criteria: c}\n  - {id: a, prompt: p, success_criteria: c}", "duplicate scenario id 'a'")]
 	[Arguments("name: s\nscenarios:\n  - {id: a, prompt: p, success_criteria: c, checks: [{called_not: x}]}", "unknown check 'called_not'")]

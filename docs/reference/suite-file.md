@@ -49,7 +49,7 @@ scenarios:
 | `skills`, `arms` | see [Skills](../concepts/skills.md) |
 | `scenarios[].prompt` | what the agent is asked; `{{env.KEY}}` and `{{run_id}}` are substituted |
 | `scenarios[].rubric` | criteria for the judge |
-| `scenarios[].success_criteria` | one more free-text criterion |
+| `scenarios[].success_criteria` | one more free-text criterion. A scenario needs a rubric, `success_criteria`, a check or `triggers`; with **none of the first two** the judge is not called and the checks decide alone (cheap trigger and deterministic suites) |
 | `scenarios[].checks` | see [Checks](../concepts/checks.md) |
 | `scenarios[].trials` | how many times this scenario runs, instead of the suite's `trials`; `silk run --trials` overrides both |
 | `scenarios[].conversation` | a multi-turn scenario instead of `prompt`: `persona`, `goal`, `opening`, `script`, `max_turns`, `max_tokens`, `max_duration_seconds`; see [Conversations](../concepts/conversations.md) |

@@ -26,6 +26,25 @@ public class TrialRunnerTests
 	}
 
 	[Test]
+	public async Task A_scenario_with_checks_and_no_criteria_is_never_sent_to_the_judge_and_its_checks_decide()
+	{
+		var judge = new FakeJudge(false);
+
+		Scenario Checks(string tool) => new("s1", "do it", null, [new CalledCheck(tool)], [], []);
+
+		var held = Checks("echo/shout");
+		var passing = await Runner(Agent(), judge).RunAsync(Suite(held), Directory_, held, CancellationToken.None);
+		var broken = Checks("never/called");
+		var failing = await Runner(Agent(), judge).RunAsync(Suite(broken), Directory_, broken, CancellationToken.None);
+
+		judge.Calls.Should().Be(0);
+		passing.Pass.Should().BeTrue();
+		passing.Verdict.Reasons.Should().Contain("checks only");
+		failing.Pass.Should().BeFalse();
+		failing.StructuralViolations.Should().ContainSingle();
+	}
+
+	[Test]
 	public async Task A_violated_check_fails_the_scenario_even_when_the_judge_says_pass()
 	{
 		var scenario = Scenario([new CalledCheck("never/called")]);

@@ -146,7 +146,10 @@ public sealed record Scenario(
 	ConversationSpec? Conversation = null
 )
 {
-	/// <summary>What the judge grades: the rubric, then the success criteria when both are given. Never empty for a loaded suite.</summary>
+	/// <summary>
+	/// What the judge grades: the rubric, then the success criteria when both are given. Empty for a scenario graded by its checks and
+	/// <c>triggers</c> alone: the judge is not called for it.
+	/// </summary>
 	public IReadOnlyList<string> Criteria => [.. Rubric ?? [], .. string.IsNullOrWhiteSpace(SuccessCriteria) ? [] : new[] { SuccessCriteria.Trim() }];
 }
 

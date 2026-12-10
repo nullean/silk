@@ -392,9 +392,9 @@ internal sealed class SilkCli(
 				// a conversation's task text comes from the suite as it is now, so an edited goal applies when grading again
 				if (scenario.Conversation is { } conversation)
 					prompt = ConversationDriver.JudgePrompt(conversation);
-				var verdict = await judgeImplementation.GradeAsync(new JudgeRequest(prompt, scenario.Criteria), transcript, cancellationToken).ConfigureAwait(
-					false
-				);
+				var verdict = scenario.Criteria.Count == 0
+					? Verdict.NotJudged
+					: await judgeImplementation.GradeAsync(new JudgeRequest(prompt, scenario.Criteria), transcript, cancellationToken).ConfigureAwait(false);
 				var result = new ScenarioResult(
 					scenario.Id,
 					prompt,

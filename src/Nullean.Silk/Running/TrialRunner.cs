@@ -87,7 +87,9 @@ public sealed partial class TrialRunner(
 
 			var outcome = await RunOutcomeChecksAsync(scenario, suiteDirectory, workspace, runId, variables, cancellationToken).ConfigureAwait(false);
 			log.WriteLine("  grading...");
-			var verdict = await judge.GradeAsync(new JudgeRequest(prompt, scenario.Criteria), transcript, cancellationToken).ConfigureAwait(false);
+			var verdict = scenario.Criteria.Count == 0
+				? Verdict.NotJudged
+				: await judge.GradeAsync(new JudgeRequest(prompt, scenario.Criteria), transcript, cancellationToken).ConfigureAwait(false);
 			return new ScenarioResult(scenario.Id, prompt, transcript, verdict, StructuralCheck.Violations(scenario, transcript, suite.SkillNames), 1, outcome);
 		}
 		catch (Exception e) when (e is InvalidOperationException or IOException)
