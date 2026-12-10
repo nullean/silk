@@ -56,25 +56,69 @@ public sealed record ActivatedCheck(string Skill) : Check;
 /// <param name="Skill">The skill's name, which is its folder's name.</param>
 public sealed record NotActivatedCheck(string Skill) : Check;
 
+/// <summary>Which assistant message an answer check reads: the final one (the default), any turn, or one turn by its 1-based number.</summary>
+/// <param name="Number">The turn number, or null.</param>
+/// <param name="Any">True for "any assistant turn".</param>
+public readonly record struct TurnSelector(int? Number = null, bool Any = false)
+{
+	/// <summary>The last assistant message, which is the answer of a single-prompt run.</summary>
+	public static TurnSelector Final => default;
+
+	/// <summary>Whether this is <see cref="Final"/>.</summary>
+	public bool IsFinal => Number is null && !Any;
+
+	/// <summary>How it is written in a suite file.</summary>
+	public override string ToString() => Any ? "any" : Number is { } n ? n.ToString(System.Globalization.CultureInfo.InvariantCulture) : "final";
+}
+
 /// <summary>The agent's final answer must contain this text.</summary>
 /// <param name="Value">The text.</param>
 /// <param name="CaseSensitive">Whether case matters. True unless the suite says otherwise.</param>
-public sealed record AnswerContainsCheck(string Value, bool CaseSensitive = true) : Check;
+/// <param name="Turn">Which assistant message to read; the final one by default.</param>
+public sealed record AnswerContainsCheck(string Value, bool CaseSensitive = true, TurnSelector Turn = default) : Check;
 
 /// <summary>The agent's final answer must contain at least one of these texts.</summary>
 /// <param name="Values">The texts.</param>
 /// <param name="CaseSensitive">Whether case matters. True unless the suite says otherwise.</param>
-public sealed record AnswerContainsAnyCheck(IReadOnlyList<string> Values, bool CaseSensitive = true) : Check;
+/// <param name="Turn">Which assistant message to read; the final one by default.</param>
+public sealed record AnswerContainsAnyCheck(IReadOnlyList<string> Values, bool CaseSensitive = true, TurnSelector Turn = default) : Check;
 
 /// <summary>The agent's final answer must match this regular expression somewhere.</summary>
 /// <param name="Pattern">The .NET regular expression.</param>
 /// <param name="CaseSensitive">Whether case matters. True unless the suite says otherwise.</param>
-public sealed record AnswerMatchesCheck(string Pattern, bool CaseSensitive = true) : Check;
+/// <param name="Turn">Which assistant message to read; the final one by default.</param>
+public sealed record AnswerMatchesCheck(string Pattern, bool CaseSensitive = true, TurnSelector Turn = default) : Check;
 
 /// <summary>The agent's final answer must be at least <paramref name="Min"/> and at most <paramref name="Max"/> characters long.</summary>
 /// <param name="Min">The fewest characters, or null for no lower bound.</param>
 /// <param name="Max">The most characters, or null for no upper bound.</param>
-public sealed record AnswerLengthCheck(int? Min, int? Max) : Check;
+/// <param name="Turn">Which assistant message to read: the final one or one turn by number (never "any": any turn being long enough proves nothing).</param>
+public sealed record AnswerLengthCheck(int? Min, int? Max, TurnSelector Turn = default) : Check;
+
+/// <summary>
+/// A conversation: a simulated user talks to the agent over several turns in one session, instead of one prompt and one answer.
+/// </summary>
+/// <param name="Persona">Who the simulated user is and how they behave.</param>
+/// <param name="Goal">What the conversation should achieve; also what the simulated user steers towards.</param>
+/// <param name="Opening">The first user message when <paramref name="Script"/> is empty; null lets the simulator write it.</param>
+/// <param name="Script">Fixed user messages: <c>Script[i]</c> is the message of turn i + 1. Once it runs out the simulator writes the rest.</param>
+/// <param name="MaxTurns">The most user messages.</param>
+/// <param name="MaxTokens">The most input plus output tokens the agent may use across the conversation, or null for no cap.</param>
+/// <param name="MaxDurationSeconds">The longest the whole conversation may take, or null for no cap.</param>
+public sealed record ConversationSpec(
+	string Persona,
+	string Goal,
+	string? Opening,
+	IReadOnlyList<string> Script,
+	int MaxTurns,
+	long? MaxTokens,
+	int? MaxDurationSeconds
+);
+
+/// <summary>The model that plays the user in conversation scenarios.</summary>
+/// <param name="Model">The model, or null for the judge's.</param>
+/// <param name="MaxTokens">The most tokens in one simulated message, or null for the default.</param>
+public sealed record SimulatorSpec(string? Model, int? MaxTokens);
 
 /// <summary>One scenario: a prompt, what success looks like, and the checks that are facts rather than opinion.</summary>
 /// <param name="Id">A stable id, unique within the suite.</param>
@@ -87,6 +131,7 @@ public sealed record AnswerLengthCheck(int? Min, int? Max) : Check;
 /// <param name="Triggers">The skill this prompt should activate, or <c>none</c> when it should activate none of the suite's skills. Null states no expectation.</param>
 /// <param name="File">The file the scenario was read from (its own file in a suite folder, else the suite file), or null when the suite was parsed from text.</param>
 /// <param name="Trials">How many times this scenario runs, overriding the suite's <c>trials</c>; null uses the suite's. <c>silk run --trials</c> overrides both.</param>
+/// <param name="Conversation">Set when the scenario is a multi-turn conversation; then <paramref name="Prompt"/> is the first message when one is written down, else empty.</param>
 public sealed record Scenario(
 	string Id,
 	string Prompt,
@@ -97,7 +142,8 @@ public sealed record Scenario(
 	IReadOnlyList<string>? Rubric = null,
 	string? Triggers = null,
 	string? File = null,
-	int? Trials = null
+	int? Trials = null,
+	ConversationSpec? Conversation = null
 )
 {
 	/// <summary>What the judge grades: the rubric, then the success criteria when both are given. Never empty for a loaded suite.</summary>
@@ -123,6 +169,7 @@ public sealed record DockerSpec(string Image, IReadOnlyList<string> Env, string?
 /// <param name="Docker">Where the agent runs when it is a container; null runs it on the host.</param>
 /// <param name="Arms">Named variants of the skills given, to compare the same scenarios with and without a skill. Each arm replaces <paramref name="Skills"/>.</param>
 /// <param name="Model">The model the agent under test uses, or null for the agent's own default. <c>silk run --agent-model</c> overrides it.</param>
+/// <param name="Simulator">The model that plays the user in conversation scenarios, or null for the judge's.</param>
 public sealed record Suite(
 	string Name,
 	IReadOnlyList<McpServerSpec> Mcp,
@@ -135,7 +182,8 @@ public sealed record Suite(
 	IReadOnlyList<string>? Skills = null,
 	IReadOnlyDictionary<string, IReadOnlyList<string>>? Arms = null,
 	DockerSpec? Docker = null,
-	string? Model = null
+	string? Model = null,
+	SimulatorSpec? Simulator = null
 )
 {
 	/// <summary>Every skill name the suite can give an agent, across all arms.</summary>

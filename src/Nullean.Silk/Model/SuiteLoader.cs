@@ -160,7 +160,8 @@ public static class SuiteLoader
 			skills,
 			arms,
 			docker,
-			model?.Trim()
+			model?.Trim(),
+			ReadSimulator(root["simulator"])
 		);
 	}
 
@@ -219,49 +220,66 @@ public static class SuiteLoader
 		return result;
 	}
 
-	/// <summary><c>answer_contains: text</c> or <c>answer_contains: {value: text, case_sensitive: false}</c>.</summary>
-	private static AnswerContainsCheck ReadAnswerContains(string id, YamlNode value)
+	/// <summary><c>answer_contains: text</c> or <c>answer_contains: {value: text, case_sensitive: false, turn: any}</c>.</summary>
+	private static AnswerContainsCheck ReadAnswerContains(string id, YamlNode value, bool conversation)
 	{
 		if (value is not YamlMap map)
+		{
+			NeedsLongForm(id, "answer_contains", conversation);
 			return new AnswerContainsCheck(NonEmpty(value.AsString($"{id}.answer_contains"), id, "answer_contains"));
-		RejectUnknownKeys(id, "answer_contains", map, "value", "case_sensitive");
+		}
+
+		RejectUnknownKeys(id, "answer_contains", map, "value", "case_sensitive", "turn");
 		return new AnswerContainsCheck(
 			NonEmpty(map["value"].AsString($"{id}.answer_contains.value"), id, "answer_contains"),
-			CaseSensitive(id, "answer_contains", map)
+			CaseSensitive(id, "answer_contains", map),
+			ReadTurn(id, "answer_contains", map, conversation, allowAny: true)
 		);
 	}
 
-	/// <summary><c>answer_contains_any: [a, b]</c> or <c>answer_contains_any: {values: [a, b], case_sensitive: false}</c>.</summary>
-	private static AnswerContainsAnyCheck ReadAnswerContainsAny(string id, YamlNode value)
+	/// <summary><c>answer_contains_any: [a, b]</c> or <c>answer_contains_any: {values: [a, b], case_sensitive: false, turn: any}</c>.</summary>
+	private static AnswerContainsAnyCheck ReadAnswerContainsAny(string id, YamlNode value, bool conversation)
 	{
 		var caseSensitive = true;
+		var turn = TurnSelector.Final;
 		List<string> values;
 		if (value is YamlMap map)
 		{
-			RejectUnknownKeys(id, "answer_contains_any", map, "values", "case_sensitive");
+			RejectUnknownKeys(id, "answer_contains_any", map, "values", "case_sensitive", "turn");
 			values = map["values"].AsStringList($"{id}.answer_contains_any.values");
 			caseSensitive = CaseSensitive(id, "answer_contains_any", map);
+			turn = ReadTurn(id, "answer_contains_any", map, conversation, allowAny: true);
 		}
 		else
+		{
+			NeedsLongForm(id, "answer_contains_any", conversation);
 			values = value.AsStringList($"{id}.answer_contains_any");
+		}
+
 		if (values.Count == 0 || values.Any(string.IsNullOrEmpty))
 			throw new FormatException($"{id}: answer_contains_any needs a list of non-empty texts.");
-		return new AnswerContainsAnyCheck(values, caseSensitive);
+		return new AnswerContainsAnyCheck(values, caseSensitive, turn);
 	}
 
-	/// <summary><c>answer_matches: regex</c> or <c>answer_matches: {pattern: regex, case_sensitive: false}</c>. The pattern must compile.</summary>
-	private static AnswerMatchesCheck ReadAnswerMatches(string id, YamlNode value)
+	/// <summary><c>answer_matches: regex</c> or <c>answer_matches: {pattern: regex, case_sensitive: false, turn: any}</c>. The pattern must compile.</summary>
+	private static AnswerMatchesCheck ReadAnswerMatches(string id, YamlNode value, bool conversation)
 	{
 		var caseSensitive = true;
+		var turn = TurnSelector.Final;
 		string pattern;
 		if (value is YamlMap map)
 		{
-			RejectUnknownKeys(id, "answer_matches", map, "pattern", "case_sensitive");
+			RejectUnknownKeys(id, "answer_matches", map, "pattern", "case_sensitive", "turn");
 			pattern = NonEmpty(map["pattern"].AsString($"{id}.answer_matches.pattern"), id, "answer_matches");
 			caseSensitive = CaseSensitive(id, "answer_matches", map);
+			turn = ReadTurn(id, "answer_matches", map, conversation, allowAny: true);
 		}
 		else
+		{
+			NeedsLongForm(id, "answer_matches", conversation);
 			pattern = NonEmpty(value.AsString($"{id}.answer_matches"), id, "answer_matches");
+		}
+
 		try
 		{
 			_ = new System.Text.RegularExpressions.Regex(pattern);
@@ -271,14 +289,14 @@ public static class SuiteLoader
 			throw new FormatException($"{id}: answer_matches is not a valid regular expression: {e.Message}");
 		}
 
-		return new AnswerMatchesCheck(pattern, caseSensitive);
+		return new AnswerMatchesCheck(pattern, caseSensitive, turn);
 	}
 
-	/// <summary><c>answer_length: {min: 50, max: 4000}</c>; at least one bound, and min not above max.</summary>
-	private static AnswerLengthCheck ReadAnswerLength(string id, YamlNode value)
+	/// <summary><c>answer_length: {min: 50, max: 4000, turn: final}</c>; at least one bound, and min not above max.</summary>
+	private static AnswerLengthCheck ReadAnswerLength(string id, YamlNode value, bool conversation)
 	{
 		var map = value.AsMap($"{id}.answer_length") ?? throw new FormatException($"{id}: answer_length needs min and/or max.");
-		RejectUnknownKeys(id, "answer_length", map, "min", "max");
+		RejectUnknownKeys(id, "answer_length", map, "min", "max", "turn");
 		var min = map["min"].AsInt($"{id}.answer_length.min");
 		var max = map["max"].AsInt($"{id}.answer_length.max");
 		if (min is null && max is null)
@@ -287,7 +305,79 @@ public static class SuiteLoader
 			throw new FormatException($"{id}: answer_length bounds cannot be negative.");
 		if (min > max)
 			throw new FormatException($"{id}: answer_length min ({min}) is above max ({max}).");
-		return new AnswerLengthCheck(min, max);
+		return new AnswerLengthCheck(min, max, ReadTurn(id, "answer_length", map, conversation, allowAny: false));
+	}
+
+	/// <summary>
+	/// <c>turn:</c> is required in a conversation (either default would fail silently: "the final message" and "any message" answer
+	/// different questions) and an error anywhere else, where there is only one answer.
+	/// </summary>
+	private static TurnSelector ReadTurn(string id, string check, YamlMap map, bool conversation, bool allowAny)
+	{
+		var node = map["turn"];
+		if (!conversation)
+			return node is null ? TurnSelector.Final : throw new FormatException($"{id}: {check} has a turn, which only applies to a conversation scenario.");
+		if (node is null)
+			throw new FormatException($"{id}: {check} in a conversation needs a turn: final, any or a turn number.");
+		var text = node.AsString($"{id}.{check}.turn")?.Trim();
+		if (text is "final")
+			return TurnSelector.Final;
+		if (text is "any")
+			return allowAny ? new TurnSelector(Any: true) : throw new FormatException($"{id}: {check} cannot use turn: any; use final or a turn number.");
+		if (int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) && number >= 1)
+			return new TurnSelector(number);
+		throw new FormatException($"{id}: {check} has turn '{text}'; use final, {(allowAny ? "any, " : "")}or a turn number from 1.");
+	}
+
+	private static void NeedsLongForm(string id, string check, bool conversation)
+	{
+		if (conversation)
+			throw new FormatException($"{id}: {check} in a conversation needs a turn; write the long form with a turn: final, any or a turn number.");
+	}
+
+	/// <summary>The scenario's <c>conversation:</c> map.</summary>
+	private static ConversationSpec ReadConversation(string id, YamlNode node)
+	{
+		var map = node.AsMap($"{id}.conversation") ?? throw new FormatException($"{id}: conversation needs a persona and a goal.");
+		RejectUnknownKeys(id, "conversation", map, "persona", "goal", "opening", "script", "max_turns", "max_tokens", "max_duration_seconds");
+		var persona = map["persona"].AsString($"{id}.conversation.persona");
+		var goal = map["goal"].AsString($"{id}.conversation.goal");
+		if (string.IsNullOrWhiteSpace(persona) || string.IsNullOrWhiteSpace(goal))
+			throw new FormatException($"{id}: conversation needs a persona and a goal.");
+		var opening = map["opening"].AsString($"{id}.conversation.opening");
+		if (opening is not null && string.IsNullOrWhiteSpace(opening))
+			throw new FormatException($"{id}: conversation.opening is empty.");
+		var script = map["script"].AsStringList($"{id}.conversation.script");
+		if (script.Any(string.IsNullOrWhiteSpace))
+			throw new FormatException($"{id}: conversation.script has an empty message.");
+		var maxTurns = map["max_turns"].AsInt($"{id}.conversation.max_turns") ?? 10;
+		if (maxTurns < 1)
+			throw new FormatException($"{id}: conversation.max_turns must be at least 1.");
+		var maxTokens = map["max_tokens"].AsInt($"{id}.conversation.max_tokens");
+		var maxDuration = map["max_duration_seconds"].AsInt($"{id}.conversation.max_duration_seconds");
+		if (maxTokens < 1 || maxDuration < 1)
+			throw new FormatException($"{id}: conversation.max_tokens and max_duration_seconds must be at least 1.");
+		return new ConversationSpec(persona, goal, opening, script, maxTurns, maxTokens, maxDuration);
+	}
+
+	/// <summary>The suite's <c>simulator:</c> map. Only what silk's chat backends can honour is accepted.</summary>
+	private static SimulatorSpec? ReadSimulator(YamlNode? node)
+	{
+		if (node is null)
+			return null;
+		var map = node.AsMap("simulator") ?? throw new FormatException("simulator is empty.");
+		if (map["temperature"] is not null)
+			throw new FormatException(
+				"simulator.temperature is not supported: silk's chat backends do not set sampling parameters (current Claude models reject them). Remove it."
+			);
+		RejectUnknownKeys("simulator", "simulator", map, "model", "max_tokens");
+		var model = map["model"].AsString("simulator.model");
+		if (model is not null && string.IsNullOrWhiteSpace(model))
+			throw new FormatException("simulator.model is empty; name a model or remove the key.");
+		var maxTokens = map["max_tokens"].AsInt("simulator.max_tokens");
+		if (maxTokens < 1)
+			throw new FormatException("simulator.max_tokens must be at least 1.");
+		return new SimulatorSpec(model?.Trim(), maxTokens);
 	}
 
 	private static string NonEmpty(string? text, string id, string check) =>
@@ -306,7 +396,14 @@ public static class SuiteLoader
 	{
 		var id = idFromFile ?? map["id"].AsString("a scenario's id") ?? throw new FormatException($"a scenario (line {map.Line}) needs an id.");
 		var prompt = map["prompt"].AsString($"{id}.prompt");
-		if (string.IsNullOrWhiteSpace(prompt))
+		var conversation = map["conversation"] is { } conversationNode ? ReadConversation(id, conversationNode) : null;
+		if (conversation is not null)
+		{
+			if (prompt is not null)
+				throw new FormatException($"scenario '{id}' has both a prompt and a conversation; a conversation's first message is its opening or script.");
+			prompt = conversation.Script.Count > 0 ? conversation.Script[0] : conversation.Opening ?? "";
+		}
+		else if (string.IsNullOrWhiteSpace(prompt))
 			throw new FormatException($"scenario '{id}' needs a prompt.");
 		var criteria = map["success_criteria"].AsString($"{id}.success_criteria");
 		var rubric = map["rubric"].AsStringList($"{id}.rubric");
@@ -341,10 +438,10 @@ public static class SuiteLoader
 				"max_cost_usd" => new MaxCostCheck(value.AsDouble($"{id}.max_cost_usd") ?? throw new FormatException($"{id}: max_cost_usd needs a number.")),
 				"max_tokens" => new MaxTokensCheck(value.AsInt($"{id}.max_tokens") ?? throw new FormatException($"{id}: max_tokens needs a number.")),
 				"max_turns" => new MaxTurnsCheck(value.AsInt($"{id}.max_turns") ?? throw new FormatException($"{id}: max_turns needs a number.")),
-				"answer_contains" => ReadAnswerContains(id, value),
-				"answer_contains_any" => ReadAnswerContainsAny(id, value),
-				"answer_matches" => ReadAnswerMatches(id, value),
-				"answer_length" => ReadAnswerLength(id, value),
+				"answer_contains" => ReadAnswerContains(id, value, conversation is not null),
+				"answer_contains_any" => ReadAnswerContainsAny(id, value, conversation is not null),
+				"answer_matches" => ReadAnswerMatches(id, value, conversation is not null),
+				"answer_length" => ReadAnswerLength(id, value, conversation is not null),
 				_ =>
 					throw new FormatException(
 						$"{id} (line {check.Line}): unknown check '{kind}'; use called, not_called, activated, not_activated, outcome, max_turns, max_tokens, max_cost_usd, answer_contains, answer_contains_any, answer_matches or answer_length."
@@ -362,7 +459,8 @@ public static class SuiteLoader
 			rubric,
 			triggers,
 			file,
-			trials
+			trials,
+			conversation
 		);
 	}
 }

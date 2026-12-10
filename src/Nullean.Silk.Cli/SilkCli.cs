@@ -36,7 +36,8 @@ internal sealed class SilkCli(
 	string currentDirectory,
 	Func<string, string?> environment,
 	Func<string, IAgentRunner?> createAgent,
-	Func<JudgeChoice, IJudge> createJudge
+	Func<JudgeChoice, IJudge> createJudge,
+	Func<JudgeChoice, SimulatorSpec?, IUserSimulator>? createSimulator = null
 )
 {
 	/// <summary>Lists a suite's scenarios.</summary>
@@ -115,8 +116,22 @@ internal sealed class SilkCli(
 		else
 			arms.Add((null, suite.Skills ?? []));
 
+		IUserSimulator? simulator = null;
+		if (scenarios.Any(s => s.Conversation is not null))
+		{
+			try
+			{
+				simulator = (createSimulator ?? throw new InvalidOperationException("this build has no simulated user.")).Invoke(judge, suite.Simulator);
+			}
+			catch (InvalidOperationException e)
+			{
+				error.WriteLine(e.Message);
+				return ExitCode.Usage;
+			}
+		}
+
 		var baseDirectory = outputDirectory ?? Path.Combine(currentDirectory, ".silk", "runs", $"{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}");
-		var runner = new TrialRunner(agent, judgeImplementation, environment, output);
+		var runner = new TrialRunner(agent, judgeImplementation, environment, output, simulator: simulator);
 		List<(string? Name, List<ScenarioResult> Results, string Directory)> done = [];
 		double spent = 0;
 		var warnedNoCost = false;
@@ -373,6 +388,9 @@ internal sealed class SilkCli(
 				}
 
 				output.WriteLine(files.Count == 1 ? $"=== {scenario.Id} ===" : $"=== {scenario.Id} (trial {trial}) ===");
+				// a conversation's task text comes from the suite as it is now, so an edited goal applies when grading again
+				if (scenario.Conversation is { } conversation)
+					prompt = ConversationDriver.JudgePrompt(conversation);
 				var verdict = await judgeImplementation.GradeAsync(new JudgeRequest(prompt, scenario.Criteria), transcript, cancellationToken).ConfigureAwait(
 					false
 				);

@@ -19,7 +19,7 @@ Checks are facts, decided without an LLM. Any violated check fails the scenario,
 The three text checks are case sensitive. To ignore case, write the long form: `answer_contains: {value: Security, case_sensitive:
 false}`, `answer_contains_any: {values: [a, b], case_sensitive: false}` or `answer_matches: {pattern: '^from', case_sensitive: false}`.
 
-Answer checks read the agent's **final answer** only, not its tool calls or earlier messages, so use them for what the agent said and
+Answer checks read the agent's **final answer** only (in a [conversation](conversations.md), the turn their `turn:` names), not its tool calls or earlier messages, so use them for what the agent said and
 `called`/`outcome` for what it did. An agent that gave no final answer **fails** every answer check rather than passing unchecked. A
 regular expression that takes more than two seconds to evaluate fails the check.
 

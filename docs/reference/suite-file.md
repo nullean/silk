@@ -52,6 +52,8 @@ scenarios:
 | `scenarios[].success_criteria` | one more free-text criterion |
 | `scenarios[].checks` | see [Checks](../concepts/checks.md) |
 | `scenarios[].trials` | how many times this scenario runs, instead of the suite's `trials`; `silk run --trials` overrides both |
+| `scenarios[].conversation` | a multi-turn scenario instead of `prompt`: `persona`, `goal`, `opening`, `script`, `max_turns`, `max_tokens`, `max_duration_seconds`; see [Conversations](../concepts/conversations.md) |
+| `simulator` | the model (`model`, `max_tokens`) that plays the user in conversations |
 | `scenarios[].triggers` | the skill that should load, or `none` |
 | `scenarios[].setup`, `scenarios[].teardown` | this scenario's own hooks |
 

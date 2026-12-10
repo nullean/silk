@@ -1,6 +1,7 @@
 using Nullean.Argh;
 using Nullean.Silk.Agents;
 using Nullean.Silk.Cli;
+using Nullean.Silk.Running;
 
 var app = new ArghApp();
 app.Map<SilkCommands>();
@@ -150,7 +151,10 @@ namespace Nullean.Silk.Cli
 				Directory.GetCurrentDirectory(),
 				Environment.GetEnvironmentVariable,
 				AgentRegistry.Create,
-				choice => JudgeFactory.Create(choice, Environment.GetEnvironmentVariable)
+				choice => JudgeFactory.Create(choice, Environment.GetEnvironmentVariable),
+				(choice, simulator) => new ChatUserSimulator(
+					JudgeFactory.CreateChat(choice, simulator?.Model, simulator?.MaxTokens ?? 1000, Environment.GetEnvironmentVariable)
+				)
 			);
 	}
 }

@@ -10,6 +10,7 @@ The content of the messages and of the fields the parsers read is untouched.
 |---|---|---|
 | `claude/shout.stream.jsonl` | Claude Code 2.1.334 | `silk run examples/hello/hello.silk.yaml --scenario uses-the-tool`: one stdio MCP server, one tool call |
 | `claude/mcp-failed.stream.jsonl` | Claude Code 2.1.334 | `claude -p "Reply with the single word ok." --output-format stream-json --verbose --strict-mcp-config --mcp-config <a stdio server whose command does not exist>`. The run still exits 0 with `is_error: false`; only the init event says the server failed |
+| `claude/conversation-turn1.stream.jsonl`, `conversation-turn2.stream.jsonl` | Claude Code, `--model claude-haiku-4-5` | `claude -p "Remember the secret word PINEAPPLE. Reply only: ok"`, then `claude -p "What was the secret word? Reply with just the word." --resume <session id>`; both with `--output-format stream-json --verbose`. Init trimmed to type, session id, model and servers; `thinking_tokens` and `rate_limit_event` lines removed |
 | `codex/shout.stream.jsonl` | Codex CLI (`codex exec --json`) | `silk run examples/hello/hello.silk.yaml --agent codex`, scenario `uses-the-tool`: one MCP call |
 | `codex/mcp-cancelled.stream.jsonl` | Codex CLI | the same, without `default_tools_approval_mode="approve"`: Codex cancels the MCP call ("user cancelled MCP tool call") |
 | `codex/mcp-broken.stream.jsonl` and `.stderr.txt` | Codex CLI | a stdio server whose command does not exist, with `RUST_LOG=codex_mcp=warn`. The run succeeds; only stderr says the server failed |

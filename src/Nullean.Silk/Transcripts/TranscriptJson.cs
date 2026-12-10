@@ -15,20 +15,7 @@ public static class TranscriptJson
 		new()
 		{
 			["rawOutput"] = transcript.RawOutput,
-			["toolCalls"] = new JsonArray([
-				.. transcript.ToolCalls.Select(
-					c =>
-						(JsonNode)new JsonObject
-						{
-							["id"] = c.Id,
-							["server"] = c.Server,
-							["name"] = c.Name,
-							["input"] = c.Input?.DeepClone(),
-							["result"] = c.Result,
-							["isError"] = c.IsError,
-						}
-				)
-			]),
+			["toolCalls"] = CallsToJson(transcript.ToolCalls),
 			["finalAnswer"] = transcript.FinalAnswer,
 			["runFailed"] = transcript.RunFailed,
 			["failureReason"] = transcript.FailureReason,
@@ -45,7 +32,46 @@ public static class TranscriptJson
 				: null,
 			["mcpErrors"] = Strings(transcript.McpErrors),
 			["warnings"] = Strings(transcript.Warnings),
+			["turns"] = transcript.Turns is null
+				? null
+				: new JsonArray([
+					.. transcript.Turns.Select(
+						t => (JsonNode)new JsonObject { ["user"] = t.User, ["assistant"] = t.Assistant, ["toolCalls"] = CallsToJson(t.ToolCalls) }
+					)
+				]),
+			["sessionId"] = transcript.SessionId,
+			["termination"] = transcript.Termination,
 		};
+
+	private static JsonArray CallsToJson(IReadOnlyList<ToolCall> calls) =>
+		[
+			.. calls.Select(
+				c =>
+					(JsonNode)new JsonObject
+					{
+						["id"] = c.Id,
+						["server"] = c.Server,
+						["name"] = c.Name,
+						["input"] = c.Input?.DeepClone(),
+						["result"] = c.Result,
+						["isError"] = c.IsError,
+					}
+			)
+		];
+
+	private static List<ToolCall> CallsFromJson(JsonNode? node) =>
+		[
+			.. (node as JsonArray ?? []).Select(n => n as JsonObject ?? throw new FormatException("a tool call must be an object.")).Select(
+				o => new ToolCall(
+					o["id"]!.GetValue<string>(),
+					o["server"]?.GetValue<string>(),
+					o["name"]!.GetValue<string>(),
+					o["input"]?.DeepClone(),
+					o["result"]?.GetValue<string>(),
+					o["isError"]?.GetValue<bool>()
+				)
+			)
+		];
 
 	/// <summary>Reads a transcript written by <see cref="ToJson"/>.</summary>
 	/// <param name="json">The JSON.</param>
@@ -56,19 +82,14 @@ public static class TranscriptJson
 			throw new FormatException("a transcript must be a JSON object.");
 		try
 		{
-			var calls = (root["toolCalls"] as JsonArray ?? [])
-				.Select(n => n as JsonObject ?? throw new FormatException("a tool call must be an object."))
-				.Select(
-					o => new ToolCall(
-						o["id"]!.GetValue<string>(),
-						o["server"]?.GetValue<string>(),
-						o["name"]!.GetValue<string>(),
-						o["input"]?.DeepClone(),
-						o["result"]?.GetValue<string>(),
-						o["isError"]?.GetValue<bool>()
+			var calls = CallsFromJson(root["toolCalls"]);
+			List<Turn>? turns = root["turns"] is JsonArray turnArray
+				? [
+					.. turnArray.Select(n => n as JsonObject ?? throw new FormatException("a turn must be an object.")).Select(
+						o => new Turn(o["user"]!.GetValue<string>(), o["assistant"]?.GetValue<string>(), CallsFromJson(o["toolCalls"]))
 					)
-				)
-				.ToList();
+				]
+				: null;
 			Usage? usage = root["usage"] is JsonObject u
 				? new Usage(
 					u["inputTokens"]?.GetValue<long>(),
@@ -87,7 +108,10 @@ public static class TranscriptJson
 				root["failureReason"]?.GetValue<string>(),
 				usage,
 				ReadStrings(root["mcpErrors"]),
-				ReadStrings(root["warnings"])
+				ReadStrings(root["warnings"]),
+				turns,
+				root["sessionId"]?.GetValue<string>(),
+				root["termination"]?.GetValue<string>()
 			);
 		}
 		catch (Exception e) when (e is InvalidOperationException or NullReferenceException or JsonException)
