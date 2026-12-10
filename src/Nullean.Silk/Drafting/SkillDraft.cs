@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -175,7 +176,13 @@ public static class SkillDraft
 
 	private static string? Str(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s) ? s.Trim() : null;
 
-	private static string Q(string s) => JsonSerializer.Serialize(s, SkillDraftJson.Default.String);
+	/// <summary>
+	/// A JSON string (also a valid double-quoted YAML scalar), with <c>&amp;</c>, <c>'</c>, <c>&lt;</c> and non-ASCII text left as
+	/// written: the default encoder would turn them into <c>\u0026</c> and the like, which a reviewer of the draft then has to decode.
+	/// </summary>
+	private static string Q(string s) => JsonSerializer.Serialize(s, ReadableJson.String);
+
+	private static readonly SkillDraftJson ReadableJson = new(new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
 }
 
 [System.Text.Json.Serialization.JsonSerializable(typeof(string))]

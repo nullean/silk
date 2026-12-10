@@ -57,6 +57,19 @@ public class DraftTests
 	}
 
 	[Test]
+	public void Text_a_reviewer_reads_is_not_turned_into_unicode_escapes_and_still_loads()
+	{
+		const string reply = """{"tasks":[{"id":"a","prompt":"Why is \"R&D\" <slow>? It's 5 \u2192 1 + 2","rubric":["Says `x` \u2264 3 & stops"]}]}""";
+
+		var yaml = SkillDraft.ToSuiteYaml("s", "../../../s", SkillDraft.Parse(reply));
+
+		yaml.Should().Contain("""Why is \"R&D\" <slow>? It's 5 → 1 + 2""").And.Contain("Says `x` ≤ 3 & stops").And.NotContain("\\u0");
+		var scenario = SuiteLoader.Parse(yaml).Scenarios.Single();
+		scenario.Prompt.Should().Be("Why is \"R&D\" <slow>? It's 5 → 1 + 2");
+		scenario.Rubric.Should().Equal("Says `x` ≤ 3 & stops");
+	}
+
+	[Test]
 	public void The_prompt_has_the_skill_the_counts_and_the_file_list_and_cuts_a_long_skill_visibly()
 	{
 		var prompt = SkillDraft.BuildPrompt("s", new string('x', SkillDraft.MaxSkillCharacters + 5), ["references/a.md"], 3, 1);
