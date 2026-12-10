@@ -56,6 +56,26 @@ public sealed record ActivatedCheck(string Skill) : Check;
 /// <param name="Skill">The skill's name, which is its folder's name.</param>
 public sealed record NotActivatedCheck(string Skill) : Check;
 
+/// <summary>The agent's final answer must contain this text.</summary>
+/// <param name="Value">The text.</param>
+/// <param name="CaseSensitive">Whether case matters. True unless the suite says otherwise.</param>
+public sealed record AnswerContainsCheck(string Value, bool CaseSensitive = true) : Check;
+
+/// <summary>The agent's final answer must contain at least one of these texts.</summary>
+/// <param name="Values">The texts.</param>
+/// <param name="CaseSensitive">Whether case matters. True unless the suite says otherwise.</param>
+public sealed record AnswerContainsAnyCheck(IReadOnlyList<string> Values, bool CaseSensitive = true) : Check;
+
+/// <summary>The agent's final answer must match this regular expression somewhere.</summary>
+/// <param name="Pattern">The .NET regular expression.</param>
+/// <param name="CaseSensitive">Whether case matters. True unless the suite says otherwise.</param>
+public sealed record AnswerMatchesCheck(string Pattern, bool CaseSensitive = true) : Check;
+
+/// <summary>The agent's final answer must be at least <paramref name="Min"/> and at most <paramref name="Max"/> characters long.</summary>
+/// <param name="Min">The fewest characters, or null for no lower bound.</param>
+/// <param name="Max">The most characters, or null for no upper bound.</param>
+public sealed record AnswerLengthCheck(int? Min, int? Max) : Check;
+
 /// <summary>One scenario: a prompt, what success looks like, and the checks that are facts rather than opinion.</summary>
 /// <param name="Id">A stable id, unique within the suite.</param>
 /// <param name="Prompt">What the agent is asked. <c>{{run_id}}</c> and <c>{{env.NAME}}</c> are filled in per trial.</param>
