@@ -52,18 +52,10 @@ public sealed class CursorRunner(string executable = "cursor-agent") : IAgentRun
 					File.SetUnixFileMode(configPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
 			}
 
-			string[] arguments =
-			[
-				"-p",
-				"--output-format",
-				"stream-json",
-				"--force",
-				"--approve-mcps",
-				"--trust",
-				"--workspace",
-				spec.WorkingDirectory,
-				spec.Prompt
-			];
+			List<string> arguments = ["-p", "--output-format", "stream-json", "--force", "--approve-mcps", "--trust", "--workspace", spec.WorkingDirectory,];
+			if (spec.Model is { } model)
+				arguments.AddRange(["--model", model]);
+			arguments.Add(spec.Prompt);
 			var result = await ProcessRunner.RunAsync(
 				executable,
 				arguments,

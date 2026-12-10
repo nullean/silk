@@ -49,6 +49,8 @@ public sealed class ClaudeRunner(string executable = "claude") : IAgentRunner
 				"--max-turns",
 				spec.MaxTurns.ToString(System.Globalization.CultureInfo.InvariantCulture),
 			];
+			if (spec.Model is { } model)
+				arguments.AddRange(["--model", model]);
 			var result = await ProcessRunner.RunAsync(
 				executable,
 				arguments,

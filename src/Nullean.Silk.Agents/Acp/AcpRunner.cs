@@ -40,6 +40,10 @@ public sealed class AcpRunner(
 	/// <inheritdoc />
 	public async Task<Transcript> RunAsync(TrialSpec spec, CancellationToken cancellationToken)
 	{
+		if (spec.Model is not null)
+			return Transcript.Failed(
+				$"silk cannot select a model for the ACP agent '{name}' yet: it would run its default instead of '{spec.Model}'. Remove the model, or use claude, codex or cursor."
+			);
 		if (spec.Sandbox is not null)
 			return Transcript.Failed(
 				$"the Docker sandbox is not supported for the ACP agent '{name}' yet: it needs a long-lived container, and silk only wraps one-shot runs."

@@ -60,11 +60,18 @@ internal sealed class SilkCli(
 		CancellationToken cancellationToken,
 		string? arm = null,
 		double? maxCostUsd = null,
-		string? junitPath = null
+		string? junitPath = null,
+		string? agentModel = null
 	)
 	{
 		if (!TryLoad(suitePath, out var suite, out var suiteDirectory))
 			return ExitCode.Usage;
+		if (agentModel is not null && string.IsNullOrWhiteSpace(agentModel))
+		{
+			error.WriteLine("--agent-model is empty; name a model or leave the option out.");
+			return ExitCode.Usage;
+		}
+
 		var agent = createAgent(agentName);
 		if (agent is null)
 		{
@@ -127,10 +134,10 @@ internal sealed class SilkCli(
 				for (var trial = 1; trial <= trialCount; trial++)
 				{
 					output.WriteLine(trialCount == 1 ? $"=== {scenario.Id} ===" : $"=== {scenario.Id} (trial {trial}/{trialCount}) ===");
-					var result = (await runner.RunAsync(suite, suiteDirectory, scenario, cancellationToken, armSkills).ConfigureAwait(false)) with
-					{
-						Trial = trial
-					};
+					var result = (await runner.RunAsync(suite, suiteDirectory, scenario, cancellationToken, armSkills, agentModel?.Trim()).ConfigureAwait(
+						false
+					)) with
+					{ Trial = trial };
 					results.Add(result);
 					if (result.StructuralViolations.Count > 0)
 						output.WriteLine($"  structural violation(s): {string.Join("; ", result.StructuralViolations)}");

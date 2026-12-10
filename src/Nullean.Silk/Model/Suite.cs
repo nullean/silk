@@ -122,6 +122,7 @@ public sealed record DockerSpec(string Image, IReadOnlyList<string> Env, string?
 /// <param name="Skills">Folders of skills (each holds a SKILL.md) given to the agent, relative to the suite file. A skill's name is its folder's name.</param>
 /// <param name="Docker">Where the agent runs when it is a container; null runs it on the host.</param>
 /// <param name="Arms">Named variants of the skills given, to compare the same scenarios with and without a skill. Each arm replaces <paramref name="Skills"/>.</param>
+/// <param name="Model">The model the agent under test uses, or null for the agent's own default. <c>silk run --agent-model</c> overrides it.</param>
 public sealed record Suite(
 	string Name,
 	IReadOnlyList<McpServerSpec> Mcp,
@@ -133,7 +134,8 @@ public sealed record Suite(
 	int Trials = 1,
 	IReadOnlyList<string>? Skills = null,
 	IReadOnlyDictionary<string, IReadOnlyList<string>>? Arms = null,
-	DockerSpec? Docker = null
+	DockerSpec? Docker = null,
+	string? Model = null
 )
 {
 	/// <summary>Every skill name the suite can give an agent, across all arms.</summary>

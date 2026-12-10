@@ -66,6 +66,7 @@ public sealed class ResolvedMcpServer
 /// <param name="Environment">Extra environment variables for the agent process.</param>
 /// <param name="Sandbox">Where the agent runs, or null for directly on the host. A runner that cannot be sandboxed fails the trial when this is set.</param>
 /// <param name="Skills">The skills already copied into the workspace for this agent. For information; a runner needs nothing more.</param>
+/// <param name="Model">The model the agent should use, or null for its own default. A runner that cannot select a model fails the trial rather than run another one.</param>
 public sealed record TrialSpec(
 	string Prompt,
 	string WorkingDirectory,
@@ -74,7 +75,8 @@ public sealed record TrialSpec(
 	TimeSpan Timeout,
 	IReadOnlyDictionary<string, string> Environment,
 	IReadOnlyList<string>? Skills = null,
-	ISandbox? Sandbox = null
+	ISandbox? Sandbox = null,
+	string? Model = null
 );
 
 /// <summary>Runs one real agent for one trial and says what it did.</summary>

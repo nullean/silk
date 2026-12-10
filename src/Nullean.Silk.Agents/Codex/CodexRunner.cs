@@ -51,6 +51,8 @@ public sealed class CodexRunner(string executable = "codex") : IAgentRunner
 			"-C",
 			spec.WorkingDirectory,
 		];
+		if (spec.Model is { } model)
+			arguments.AddRange(["--model", model]);
 		foreach (var over in config.Overrides)
 		{
 			arguments.Add("-c");
