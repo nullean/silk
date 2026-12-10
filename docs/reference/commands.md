@@ -52,6 +52,19 @@ and **negative** scenarios with `triggers: none`: near-miss requests the skill m
 The result is a **draft**: the rubric comes from `SKILL.md`, not from the real product, so a person reviews every prompt and
 criterion before the suite is trusted. Exit 1 when the model's reply cannot be made into a suite, 3 when the model cannot be reached.
 
+## freshness
+
+`silk freshness <skill> [--agent claude] [--docs-url https://www.elastic.co/docs/_mcp/] [--output <folder>] [--max-turns 40] [--timeout-seconds 900] [--agent-model <model>]`:
+check whether what a skill tells an agent is still true according to the current Elastic documentation. An agent with the
+documentation MCP server (public, no credentials) reads a **copy** of the skill, as plain files rather than an activated skill and
+without its `tests/` folder, and reports one finding per claim it checked: endpoints, parameters, commands, names, limits.
+
+silk does not take the agent's word. Every `current` or `stale` verdict needs a verbatim **quote**, and silk looks for it in the
+results the documentation server actually returned (not the skill's own files, not other tools, not errors; whitespace and case do not
+matter, and a quote under 12 characters is too short to count). A verdict whose quote is not found becomes `unverifiable`, with a note
+saying why. Writes `freshness.json`, `freshness.md` and `transcript.json` to `.silk/freshness/{skill}`. Exit 1 when a claim is `stale`
+(or the findings cannot be read), 3 when the agent run or the documentation server failed. One agent run; a long skill uses many tool calls.
+
 ## import-evals
 
 `silk import-evals <skill> [--output <file>]`: import a skill's `evals/evals.json` (agentskills.io format) as a suite with with-skill

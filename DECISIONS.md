@@ -656,3 +656,23 @@ page, and keeps silk's violet accent.
   the overwrite refusal, the tests/ exclusion and the skill path each failed the suite. **Survived:** removing the load check
   before writing; it is defence in depth (the writer and `Parse` already guarantee a loadable file), so no test can reach it.
 
+## Docs freshness (`silk freshness`)
+
+- **The documentation is read through the docs MCP server, by an agent**, not scraped by silk: the server already searches, reads pages
+  and looks up REST operations by endpoint, which is what checking a skill's claims needs. The default URL is Elastic's public
+  `https://www.elastic.co/docs/_mcp/` (streamable HTTP, no credentials; initialize verified live); `--docs-url` points elsewhere.
+- **A verdict is evidence or it is `unverifiable`.** The judge's rule applied again: a quote must appear in a result of the docs server
+  that did not error. Results of other tools do not count, or the agent could "verify" a claim by quoting the skill it just read with
+  `Read`. A quote under 12 characters is too short to prove anything. The downgrade carries a note, so a reader sees what the agent
+  claimed and what silk could confirm. Real run on `kibana-cases`: 20 claims, 1 genuinely stale (multiple alerts per call), 3 downgraded.
+- **The skill is copied into a scratch folder as plain files** (without `tests/`, which are evals, not content) and is not given as a
+  skill: the agent must read it, not be steered by it, and the prompt calls its text data.
+- **Exit 1 only for a verified `stale`.** Unverifiable claims are reported, not failed: a docs search that found nothing says as much
+  about the search as about the skill. The command's exit codes otherwise follow the rest (3 = the agent run or docs server failed).
+- **One run per skill, not per pull request** (the intended use is a schedule): cost grows with the skill's size, and docs change
+  slower than skills.
+- **Not here:** claims that need a running product to check; comparing against a specific docs version (the server serves the
+  current docs, v9 and later).
+- Mutated on purpose: the evidence filter (docs server only, no errors), the minimum quote, the quote search itself, case folding, the
+  verdict mapping, the finding cap, last-fence-wins, the exit code, the tests/ exclusion, the docs-server-failure guard, workspace cleanup.
+

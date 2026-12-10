@@ -149,6 +149,28 @@ namespace Nullean.Silk.Cli
 			string? judgeModel = null
 		) => await Cli().DraftAsync(skill, output, tasks, negatives, new JudgeChoice(judge, judgeModel, null), CancellationToken.None).ConfigureAwait(false);
 
+		/// <summary>
+		/// Check a skill's claims (endpoints, parameters, commands, names) against the current Elastic documentation. An agent with the
+		/// documentation MCP server reads a copy of the skill and reports findings; silk verifies each quote against what the docs tools
+		/// returned and downgrades any it cannot find. Writes freshness.json and freshness.md. Exits 1 when a claim is stale. Spends one agent run.
+		/// </summary>
+		/// <param name="skill">The skill folder, holding SKILL.md.</param>
+		/// <param name="agent">The agent to run: claude, codex, cursor, copilot, gemini or opencode.</param>
+		/// <param name="docsUrl">The documentation MCP server (streamable HTTP).</param>
+		/// <param name="output">The folder for the results. Defaults to .silk/freshness/{skill}.</param>
+		/// <param name="maxTurns">The agent's turn limit.</param>
+		/// <param name="timeoutSeconds">The agent run's time limit.</param>
+		/// <param name="agentModel">The model the agent uses. See run.</param>
+		public static async Task<int> Freshness(
+			[Argument] string skill,
+			string agent = "claude",
+			string docsUrl = "https://www.elastic.co/docs/_mcp/",
+			string? output = null,
+			int maxTurns = 40,
+			int timeoutSeconds = 900,
+			string? agentModel = null
+		) => await Cli().FreshnessAsync(skill, agent, docsUrl, output, maxTurns, timeoutSeconds, agentModel, CancellationToken.None).ConfigureAwait(false);
+
 		/// <summary>List the agents silk can drive, whether each is installed (its --version is asked), its transport and its skills directory.</summary>
 		public static async Task<int> Agents() =>
 			await Cli().AgentsAsync(AgentRegistry.Catalog, AgentRegistry.ProbeVersionAsync, CancellationToken.None).ConfigureAwait(false);
