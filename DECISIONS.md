@@ -591,3 +591,14 @@ page, and keeps silk's violet accent.
   check always reads the one final answer.
 - Mutated on purpose: case comparison, any/all, both length boundaries, missing-answer handling, regex case option and timeout handling
   each failed the suite.
+
+## Scenario-level trials
+
+- **A scenario may set `trials:`**, overriding the suite's. Precedence is `silk run --trials`, then the scenario, then the suite: an
+  explicit flag on the command line is the most specific statement of intent, and it keeps `--trials 1` useful as a smoke run.
+- **Files are named by each scenario's own count**: `id.trial.json` for one trial, `id.t1.trial.json`... for several, per scenario rather
+  than per run. `silk grade` and `silk compare` already matched either form for every scenario (`TrialFiles`), so a run may mix them.
+- **Why:** suites ported from harnesses that count repetitions per test (a cheap guardrail once, a flaky judged scenario five times)
+  would otherwise have to be split into several suites or run at the highest count everywhere.
+- Mutated on purpose: the precedence, ignoring the scenario's count, naming files by a global count, the load-time `>= 1` check and
+  dropping the key in the loader each failed the suite.

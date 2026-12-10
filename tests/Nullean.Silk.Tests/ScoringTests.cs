@@ -243,6 +243,87 @@ public class TrialsCommandTests
 		code.Should().Be(2);
 	}
 
+	private const string Mixed =
+		"name: t\ntrials: 3\nscenarios:\n  - {id: two, prompt: p, success_criteria: c, trials: 2}\n  - {id: solo, prompt: p, success_criteria: c, trials: 1}\n  - {id: suite, prompt: p, success_criteria: c}\n";
+
+	[Test]
+	public async Task A_scenarios_own_trials_override_the_suites_and_each_scenario_is_named_by_its_own_count()
+	{
+		var (code, dir, output) = await RunSuite(Mixed, null, _ => true);
+		try
+		{
+			code.Should().Be(0);
+			Directory
+				.GetFiles(Path.Combine(dir, "run"), "*.trial.json")
+				.Select(Path.GetFileName)
+				.Order()
+				.Should()
+				.Equal("solo.trial.json", "suite.t1.trial.json", "suite.t2.trial.json", "suite.t3.trial.json", "two.t1.trial.json", "two.t2.trial.json");
+			RunSummary
+				.FromJson(File.ReadAllText(Path.Combine(dir, "run", "results.json")))
+				.Scenarios
+				.Select(x => (x.Id, x.Trials))
+				.Should()
+				.Equal(("two", 2), ("solo", 1), ("suite", 3));
+			output.ToString().Should().Contain("=== solo ===").And.Contain("=== two (trial 2/2) ===").And.Contain("=== suite (trial 3/3) ===");
+		}
+		finally
+		{
+			Directory.Delete(dir, true);
+		}
+	}
+
+	[Test]
+	public async Task The_trials_option_overrides_a_scenarios_own_trials()
+	{
+		var (code, dir, _) = await RunSuite(Mixed, 1, _ => true);
+		try
+		{
+			code.Should().Be(0);
+			Directory
+				.GetFiles(Path.Combine(dir, "run"), "*.trial.json")
+				.Select(Path.GetFileName)
+				.Order()
+				.Should()
+				.Equal("solo.trial.json", "suite.trial.json", "two.trial.json");
+		}
+		finally
+		{
+			Directory.Delete(dir, true);
+		}
+	}
+
+	[Test]
+	public async Task Grading_a_run_with_mixed_trial_counts_grades_every_trial_again()
+	{
+		var (_, dir, _) = await RunSuite(Mixed, null, _ => false);
+		try
+		{
+			var (cli, _, error) = Make(dir, _ => true);
+
+			var code = await cli.GradeAsync(
+				Path.Combine(dir, "t.silk.yaml"),
+				Path.Combine(dir, "run"),
+				null,
+				null,
+				new JudgeChoice("cli", null, null),
+				CancellationToken.None
+			);
+
+			code.Should().Be(0, error.ToString());
+			RunSummary
+				.FromJson(File.ReadAllText(Path.Combine(dir, "run", "results.regrade.json")))
+				.Scenarios
+				.Select(x => (x.Id, x.Trials, Passes: x.Passes))
+				.Should()
+				.Equal(("two", 2, 2), ("solo", 1, 1), ("suite", 3, 3));
+		}
+		finally
+		{
+			Directory.Delete(dir, true);
+		}
+	}
+
 	[Test]
 	public async Task Grading_a_multi_trial_run_grades_every_trial_again()
 	{

@@ -81,12 +81,14 @@ internal sealed class SilkCli(
 
 		if (!TryCreateJudge(judge, out var judgeImplementation))
 			return ExitCode.Usage;
-		var trialCount = trials ?? suite.Trials;
-		if (trialCount < 1)
+		if (trials < 1)
 		{
 			error.WriteLine("--trials must be at least 1.");
 			return ExitCode.Usage;
 		}
+
+		// --trials beats a scenario's own count, which beats the suite's.
+		var trialCounts = scenarios.ToDictionary(s => s.Id, s => trials ?? s.Trials ?? suite.Trials, StringComparer.Ordinal);
 
 		// no arms: one run with the suite's skills. Arms: --arm picks one, otherwise every arm runs into its own folder.
 		List<(string? Name, IReadOnlyList<string> Skills)> arms = [];
@@ -121,6 +123,7 @@ internal sealed class SilkCli(
 			List<ScenarioResult> results = [];
 			foreach (var scenario in scenarios)
 			{
+				var trialCount = trialCounts[scenario.Id];
 				for (var trial = 1; trial <= trialCount; trial++)
 				{
 					output.WriteLine(trialCount == 1 ? $"=== {scenario.Id} ===" : $"=== {scenario.Id} (trial {trial}/{trialCount}) ===");
@@ -160,7 +163,7 @@ internal sealed class SilkCli(
 				Directory.CreateDirectory(directory);
 				foreach (var result in results)
 				{
-					var stem = trialCount == 1 ? result.ScenarioId : $"{result.ScenarioId}.t{result.Trial}";
+					var stem = trialCounts[result.ScenarioId] == 1 ? result.ScenarioId : $"{result.ScenarioId}.t{result.Trial}";
 					File.WriteAllText(Path.Combine(directory, stem + ".transcript.jsonl"), result.Transcript.RawOutput);
 					File.WriteAllText(Path.Combine(directory, stem + TrialSuffix), TrialFile(agent.Name, result));
 				}
@@ -188,7 +191,7 @@ internal sealed class SilkCli(
 			output.WriteLine(
 				$"{(armName is null ? "" : armName + ": ")}{results.Count(r => r.Pass)}/{results.Count} passed. Report: {Path.Combine(directory, "report.md")}"
 			);
-			if (trialCount > 1)
+			if (trialCounts.Values.Any(count => count > 1))
 				output.WriteLine(Report.Summarize(suite.Name, agent.Name, results).RenderTable());
 		}
 
