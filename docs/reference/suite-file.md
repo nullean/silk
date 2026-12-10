@@ -5,6 +5,7 @@ A suite is one file, or a [folder](#suite-folder). silk decides from the path: `
 
 ```yaml
 name: my-mcp
+model: claude-sonnet-4-6 # the agent's model (default: the agent's own); silk run --agent-model overrides it
 max_turns: 12            # the agent's turn limit (default 12)
 timeout_seconds: 300     # per agent run (default 300)
 trials: 1                # default for --trials
@@ -40,6 +41,7 @@ scenarios:
 | Key | Meaning |
 |---|---|
 | `name` | the suite's name |
+| `model` | the model the agent under test uses (`claude --model`, `codex --model`, `cursor-agent --model`); the agent's own default when left out |
 | `max_turns`, `timeout_seconds` | per-run limits |
 | `environment.mcp` | MCP servers by name: `{type: http, url, headers}` or `{type: stdio, command, args}` |
 | `environment.hooks` | `setup` and `teardown` shell commands; teardown always runs |

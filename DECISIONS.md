@@ -602,3 +602,18 @@ page, and keeps silk's violet accent.
   would otherwise have to be split into several suites or run at the highest count everywhere.
 - Mutated on purpose: the precedence, ignoring the scenario's count, naming files by a global count, the load-time `>= 1` check and
   dropping the key in the loader each failed the suite.
+
+## Agent model
+
+- **`model:` in the suite, `--agent-model` on `silk run`**, the flag winning. It is passed as `--model` to `claude`, `codex` and
+  `cursor-agent`; all three flags were read from each CLI's own `--help`. Real Claude confirmed it: with `--model claude-haiku-4-5` the
+  stream's init message reports `claude-haiku-4-5` (one call, about $0.02).
+- **A runner that cannot select a model fails the trial.** The ACP agents (gemini, copilot, opencode) have a model choice only as
+  session configuration that silk does not drive, so they return a failed transcript naming the agent and the model, never a run on a
+  different model that a report would then attribute to the one asked for. The same rule as `max_turns` on an agent that reports no turns.
+- **The model is not part of the skill, the arms or the judge.** `--judge-model` still picks the judge's model separately; a suite
+  compares arms on one agent model.
+- **Not verified:** `codex` and `cursor-agent` with a real model name (the offline tests use fake binaries that record their arguments),
+  and ACP model selection, which is not built.
+- Mutated on purpose: each runner's flag, the cursor flag landing after the prompt, the suite's model ignored, the override order,
+  the ACP refusal, the loader dropping the key and a blank option each failed the suite.

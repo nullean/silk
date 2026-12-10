@@ -144,6 +144,10 @@ public static class SuiteLoader
 				throw new FormatException($"'{skill}' is not a skill folder.");
 		}
 
+		var model = root["model"].AsString("model");
+		if (model is not null && string.IsNullOrWhiteSpace(model))
+			throw new FormatException("model is empty; name a model or remove the key.");
+
 		return new Suite(
 			name,
 			mcp,
@@ -155,7 +159,8 @@ public static class SuiteLoader
 			trials,
 			skills,
 			arms,
-			docker
+			docker,
+			model?.Trim()
 		);
 	}
 

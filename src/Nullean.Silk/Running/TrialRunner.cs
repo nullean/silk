@@ -33,12 +33,14 @@ public sealed partial class TrialRunner(
 	/// <param name="scenario">The scenario.</param>
 	/// <param name="cancellationToken">Cancels the trial.</param>
 	/// <param name="skillFolders">The skill folders to give the agent, relative to the suite folder; null for the suite's own.</param>
+	/// <param name="model">The model for the agent, overriding the suite's; null for the suite's own.</param>
 	public async Task<ScenarioResult> RunAsync(
 		Suite suite,
 		string suiteDirectory,
 		Scenario scenario,
 		CancellationToken cancellationToken,
-		IReadOnlyList<string>? skillFolders = null
+		IReadOnlyList<string>? skillFolders = null,
+		string? model = null
 	)
 	{
 		var runId = Guid.NewGuid().ToString("N")[..8];
@@ -67,7 +69,8 @@ public sealed partial class TrialRunner(
 				TimeSpan.FromSeconds(suite.TimeoutSeconds),
 				new Dictionary<string, string>(variables),
 				skillNames,
-				suite.Docker is { } d ? new DockerSandbox(d.Image, d.Env, d.Network, docker) : null
+				suite.Docker is { } d ? new DockerSandbox(d.Image, d.Env, d.Network, docker) : null,
+				model ?? suite.Model
 			);
 			var transcript = await agent.RunAsync(spec, cancellationToken).ConfigureAwait(false);
 			log.WriteLine($"  tool calls: {(transcript.ToolCalls.Count == 0 ? "(none)" : string.Join(", ", transcript.ToolCalls.Select(c => c.Qualified)))}");
