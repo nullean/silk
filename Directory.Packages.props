@@ -10,15 +10,15 @@
   <ItemGroup>
     <!-- Runtime dependencies. Each needs a justification here. -->
     <!-- The CLI's command parsing, source-generated and AOT-clean; the same parser as the nullean snap and judy tools. -->
-    <PackageVersion Include="Nullean.Argh" Version="0.30.1" />
+    <PackageVersion Include="Nullean.Argh" Version="0.30.3" />
     <!-- YAML 1.2 for suite files and results; AOT-safe. The same reader judy uses. -->
     <PackageVersion Include="SharpYaml" Version="3.18.0" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- Test dependencies. TUnit and AwesomeAssertions track the latest stable release only. -->
-    <PackageVersion Include="TUnit" Version="1.87.12" />
+    <PackageVersion Include="TUnit" Version="1.90.2" />
     <PackageVersion Include="AwesomeAssertions" Version="9.6.0" />
-    <PackageVersion Include="CsCheck" Version="5.0.1" />
+    <PackageVersion Include="CsCheck" Version="5.0.2" />
   </ItemGroup>
 </Project>
