@@ -1,4 +1,5 @@
 // Ported from elastic/mcp-elastic-co-tests (src/McpElastic.Agentic/StructuralCheck.cs); see DECISIONS.md.
+using System.Text.RegularExpressions;
 using Nullean.Silk.Model;
 using Nullean.Silk.Transcripts;
 
@@ -50,6 +51,28 @@ public static class StructuralCheck
 					else if (transcript.Usage.InputTokens + transcript.Usage.OutputTokens is var total && total > t.Tokens)
 						violations.Add($"used {total} tokens, more than the allowed {t.Tokens}");
 					break;
+				case AnswerContainsCheck c:
+					if (Answer(transcript, "answer_contains", violations) is { } contains && !contains.Contains(c.Value, Comparison(c.CaseSensitive)))
+						violations.Add($"the answer does not contain '{c.Value}'");
+					break;
+				case AnswerContainsAnyCheck c:
+					if (Answer(transcript, "answer_contains_any", violations) is { } any && !c.Values.Any(v => any.Contains(v, Comparison(c.CaseSensitive))))
+						violations.Add($"the answer contains none of {string.Join(", ", c.Values.Select(v => $"'{v}'"))}");
+					break;
+				case AnswerMatchesCheck c:
+					if (Answer(transcript, "answer_matches", violations) is { } matches && !Matches(matches, c))
+						violations.Add($"the answer does not match /{c.Pattern}/");
+					break;
+				case AnswerLengthCheck c:
+					if (Answer(transcript, "answer_length", violations) is { } text)
+					{
+						if (c.Min is { } min && text.Length < min)
+							violations.Add($"the answer is {text.Length} characters, fewer than the required {min}");
+						if (c.Max is { } max && text.Length > max)
+							violations.Add($"the answer is {text.Length} characters, more than the allowed {max}");
+					}
+
+					break;
 				case MaxTurnsCheck { } m:
 					if (transcript.Usage?.Turns is not { } turns)
 						violations.Add($"cannot check max_turns {m.Turns}: the agent did not report its turns");
@@ -72,5 +95,30 @@ public static class StructuralCheck
 		}
 
 		return violations;
+	}
+
+	/// <summary>The final answer, or null after recording that a check could not be made. A missing answer fails the check instead of passing unchecked.</summary>
+	private static string? Answer(Transcript transcript, string check, List<string> violations)
+	{
+		if (!string.IsNullOrEmpty(transcript.FinalAnswer))
+			return transcript.FinalAnswer;
+		violations.Add($"cannot check {check}: the agent gave no final answer");
+		return null;
+	}
+
+	private static StringComparison Comparison(bool caseSensitive) => caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+
+	private static bool Matches(string answer, AnswerMatchesCheck check)
+	{
+		var options = check.CaseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase;
+		try
+		{
+			// A bounded wait: a pathological pattern fails the check instead of hanging the run.
+			return Regex.IsMatch(answer, check.Pattern, options, TimeSpan.FromSeconds(2));
+		}
+		catch (RegexMatchTimeoutException)
+		{
+			return false;
+		}
 	}
 }

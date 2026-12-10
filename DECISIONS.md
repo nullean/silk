@@ -574,3 +574,20 @@ page, and keeps silk's violet accent.
 - Not verified: the layout below the browser's 500 px minimum window (no overflow at 500 px), a Safari or Firefox render, and the
   `nullean/silk@v0.2` ref from a real workflow (the floating tag exists; no job has run the action from a release tag yet).
 
+
+## Answer checks
+
+- **`answer_contains`, `answer_contains_any`, `answer_matches` and `answer_length` grade the final answer deterministically.** They exist
+  so a suite can keep cheap, exact guardrails (the right command was proposed, the reply is not a wall of code) next to the judge, and so
+  suites written for harnesses with `contains`/`length` assertions convert one to one. Like every check they override the judge and are
+  recomputed by `silk grade`, because the final answer is in the saved transcript.
+- **Case sensitive unless told otherwise.** The short form is the common case; `case_sensitive: false` needs the long form. An unknown
+  key in the long form is an error, so a misspelt `case_sensitve` cannot silently leave the check case sensitive.
+- **No final answer fails the check.** An empty or missing answer would otherwise pass `answer_length: {max: 4000}` and any negated
+  expectation vacuously, the same reason `max_turns` fails when an agent reports no turns.
+- **Regular expressions have a two second budget** and a timeout counts as no match, so a pathological pattern cannot hang a run. The
+  pattern is compiled once at load time to turn a typo into a format error naming the scenario rather than a failed trial.
+- **Not here:** a `turn:` selector. It belongs to multi-turn conversations, where "which message" has a meaning; until then an answer
+  check always reads the one final answer.
+- Mutated on purpose: case comparison, any/all, both length boundaries, missing-answer handling, regex case option and timeout handling
+  each failed the suite.

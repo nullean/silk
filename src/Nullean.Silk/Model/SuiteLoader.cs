@@ -214,6 +214,89 @@ public static class SuiteLoader
 		return result;
 	}
 
+	/// <summary><c>answer_contains: text</c> or <c>answer_contains: {value: text, case_sensitive: false}</c>.</summary>
+	private static AnswerContainsCheck ReadAnswerContains(string id, YamlNode value)
+	{
+		if (value is not YamlMap map)
+			return new AnswerContainsCheck(NonEmpty(value.AsString($"{id}.answer_contains"), id, "answer_contains"));
+		RejectUnknownKeys(id, "answer_contains", map, "value", "case_sensitive");
+		return new AnswerContainsCheck(
+			NonEmpty(map["value"].AsString($"{id}.answer_contains.value"), id, "answer_contains"),
+			CaseSensitive(id, "answer_contains", map)
+		);
+	}
+
+	/// <summary><c>answer_contains_any: [a, b]</c> or <c>answer_contains_any: {values: [a, b], case_sensitive: false}</c>.</summary>
+	private static AnswerContainsAnyCheck ReadAnswerContainsAny(string id, YamlNode value)
+	{
+		var caseSensitive = true;
+		List<string> values;
+		if (value is YamlMap map)
+		{
+			RejectUnknownKeys(id, "answer_contains_any", map, "values", "case_sensitive");
+			values = map["values"].AsStringList($"{id}.answer_contains_any.values");
+			caseSensitive = CaseSensitive(id, "answer_contains_any", map);
+		}
+		else
+			values = value.AsStringList($"{id}.answer_contains_any");
+		if (values.Count == 0 || values.Any(string.IsNullOrEmpty))
+			throw new FormatException($"{id}: answer_contains_any needs a list of non-empty texts.");
+		return new AnswerContainsAnyCheck(values, caseSensitive);
+	}
+
+	/// <summary><c>answer_matches: regex</c> or <c>answer_matches: {pattern: regex, case_sensitive: false}</c>. The pattern must compile.</summary>
+	private static AnswerMatchesCheck ReadAnswerMatches(string id, YamlNode value)
+	{
+		var caseSensitive = true;
+		string pattern;
+		if (value is YamlMap map)
+		{
+			RejectUnknownKeys(id, "answer_matches", map, "pattern", "case_sensitive");
+			pattern = NonEmpty(map["pattern"].AsString($"{id}.answer_matches.pattern"), id, "answer_matches");
+			caseSensitive = CaseSensitive(id, "answer_matches", map);
+		}
+		else
+			pattern = NonEmpty(value.AsString($"{id}.answer_matches"), id, "answer_matches");
+		try
+		{
+			_ = new System.Text.RegularExpressions.Regex(pattern);
+		}
+		catch (ArgumentException e)
+		{
+			throw new FormatException($"{id}: answer_matches is not a valid regular expression: {e.Message}");
+		}
+
+		return new AnswerMatchesCheck(pattern, caseSensitive);
+	}
+
+	/// <summary><c>answer_length: {min: 50, max: 4000}</c>; at least one bound, and min not above max.</summary>
+	private static AnswerLengthCheck ReadAnswerLength(string id, YamlNode value)
+	{
+		var map = value.AsMap($"{id}.answer_length") ?? throw new FormatException($"{id}: answer_length needs min and/or max.");
+		RejectUnknownKeys(id, "answer_length", map, "min", "max");
+		var min = map["min"].AsInt($"{id}.answer_length.min");
+		var max = map["max"].AsInt($"{id}.answer_length.max");
+		if (min is null && max is null)
+			throw new FormatException($"{id}: answer_length needs min and/or max.");
+		if (min < 0 || max < 0)
+			throw new FormatException($"{id}: answer_length bounds cannot be negative.");
+		if (min > max)
+			throw new FormatException($"{id}: answer_length min ({min}) is above max ({max}).");
+		return new AnswerLengthCheck(min, max);
+	}
+
+	private static string NonEmpty(string? text, string id, string check) =>
+		string.IsNullOrEmpty(text) ? throw new FormatException($"{id}: {check} needs a non-empty text.") : text;
+
+	private static bool CaseSensitive(string id, string check, YamlMap map) => map["case_sensitive"].AsBool($"{id}.{check}.case_sensitive") ?? true;
+
+	private static void RejectUnknownKeys(string id, string check, YamlMap map, params string[] allowed)
+	{
+		foreach (var (key, _) in map.Entries)
+			if (!allowed.Contains(key, StringComparer.Ordinal))
+				throw new FormatException($"{id}: {check} has no key '{key}'; use {string.Join(", ", allowed)}.");
+	}
+
 	private static Scenario ReadScenario(YamlMap map, string? idFromFile, string? file)
 	{
 		var id = idFromFile ?? map["id"].AsString("a scenario's id") ?? throw new FormatException($"a scenario (line {map.Line}) needs an id.");
@@ -236,7 +319,7 @@ public static class SuiteLoader
 			var check = node.AsMap($"{id}.checks item") ?? throw new FormatException($"{id}.checks has an empty item.");
 			if (check.Entries.Count != 1)
 				throw new FormatException(
-					$"each check in {id} (line {check.Line}) is one key: called, not_called, activated, not_activated, outcome, max_turns, max_tokens or max_cost_usd."
+					$"each check in {id} (line {check.Line}) is one key: called, not_called, activated, not_activated, outcome, max_turns, max_tokens, max_cost_usd, answer_contains, answer_contains_any, answer_matches or answer_length."
 				);
 			var (kind, value) = check.Entries[0];
 			checks.Add(kind switch
@@ -250,9 +333,13 @@ public static class SuiteLoader
 				"max_cost_usd" => new MaxCostCheck(value.AsDouble($"{id}.max_cost_usd") ?? throw new FormatException($"{id}: max_cost_usd needs a number.")),
 				"max_tokens" => new MaxTokensCheck(value.AsInt($"{id}.max_tokens") ?? throw new FormatException($"{id}: max_tokens needs a number.")),
 				"max_turns" => new MaxTurnsCheck(value.AsInt($"{id}.max_turns") ?? throw new FormatException($"{id}: max_turns needs a number.")),
+				"answer_contains" => ReadAnswerContains(id, value),
+				"answer_contains_any" => ReadAnswerContainsAny(id, value),
+				"answer_matches" => ReadAnswerMatches(id, value),
+				"answer_length" => ReadAnswerLength(id, value),
 				_ =>
 					throw new FormatException(
-						$"{id} (line {check.Line}): unknown check '{kind}'; use called, not_called, activated, not_activated, outcome, max_turns, max_tokens or max_cost_usd."
+						$"{id} (line {check.Line}): unknown check '{kind}'; use called, not_called, activated, not_activated, outcome, max_turns, max_tokens, max_cost_usd, answer_contains, answer_contains_any, answer_matches or answer_length."
 					),
 			});
 		}
