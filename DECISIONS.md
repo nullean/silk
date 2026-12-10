@@ -687,4 +687,7 @@ page, and keeps silk's violet accent.
   that drops the rubric still shows up as long as the scenario has no check either.
 - **`silk grade` follows the same rule**, so a stored run is regraded without the judge.
 - Mutated on purpose: the load rule's each term, both judge-skip sites and the verdict's pass flag each failed the suite.
+- **Draft text is written with readable escapes.** The default JSON encoder turned `&`, `'`, `<` and every non-ASCII character in a
+  draft into `\u0026` and the like (valid YAML, but a person reviewing 40 drafts has to decode it). The writer now uses the relaxed
+  encoder, so only the quote and backslash stay escaped. Found reviewing real drafts for 40 skills.
 
