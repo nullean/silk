@@ -729,3 +729,21 @@ page, and keeps silk's violet accent.
 - Mutated on purpose: min instead of max exit code, accepted findings failing the run, the parallel limit, the duplicate-name rule, the
   summary headline and accepting non-stale findings each failed a test. (Matching an accepted finding to the wrong skill cannot be
   mutated without the compiler flagging the unused parameter; the test of another skill's findings covers it.)
+
+## Freshness as SARIF and annotations
+
+- **SARIF 2.1.0 because code scanning, VS Code and most editors read it**, and `silk freshness` findings are exactly "a claim at a place in
+  a file". Validated against the official schema from schemastore, not only against my reading of it.
+- **The location is found, not trusted.** The agent's `location` is prose ("SKILL.md step 2; references/api.md Search"). The file is the
+  first Markdown file it names that exists in the skill (never one outside it: a `..` is dropped) and holds something the claim quotes in
+  backticks or as `METHOD /path`; the line is the first one holding it, else line 1 of the first file named. A wrong line is a smaller
+  harm than none, and it is never invented from the claim's words.
+- **Only stale claims are errors.** Unverifiable ones are 200+ per 40 skills and would bury the alerts, so they are opt-in
+  (`--sarif-unverifiable`) and notes. An accepted claim is kept but carries a SARIF suppression with its reason, so code scanning shows
+  it closed instead of losing it. A skill that could not run is an invocation notification and `executionSuccessful: false`.
+- **Fingerprint = skill + normalized claim**, so a weekly run updates one alert rather than opening a new one each time. The agent
+  rewords claims, so some churn is expected; it is the best stable key there is.
+- **Annotations reuse the GitHub Actions detection the run command already has** (`GITHUB_ACTIONS`, step summary, workspace-relative
+  files), and annotate only stale claims that are not accepted: GitHub shows ten per step, so noise would hide the real ones.
+- Mutated on purpose: the error level, the suppression, the `..` rule, annotating accepted claims, the fingerprint's skill, listing
+  unverifiable claims by default and the invocation's success flag each failed a test.

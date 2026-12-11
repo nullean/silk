@@ -54,7 +54,7 @@ criterion before the suite is trusted. Exit 1 when the model's reply cannot be m
 
 ## freshness
 
-`silk freshness <skill>... [--agent claude] [--docs-url https://www.elastic.co/docs/_mcp/] [--output <folder>] [--max-turns 40] [--timeout-seconds 900] [--agent-model <model>] [--context <file>] [--accepted <file>] [--parallel <n>]`:
+`silk freshness <skill>... [--agent claude] [--docs-url https://www.elastic.co/docs/_mcp/] [--output <folder>] [--max-turns 40] [--timeout-seconds 900] [--agent-model <model>] [--context <file>] [--accepted <file>] [--parallel <n>] [--sarif <file>] [--sarif-unverifiable]`:
 check whether what a skill tells an agent is still true according to the current Elastic documentation. An agent with the
 documentation MCP server (public, no credentials) reads a **copy** of the skill, as plain files rather than an activated skill and
 without its `tests/` folder, and reports one finding per claim it checked: endpoints, parameters, commands, names, limits.
@@ -78,6 +78,15 @@ folders in different groups) are reported as `<parent>-<name>`. The exit code is
 `[{"skill": "kibana-cases", "claim_contains": "elastic es", "reason": "alias of elastic stack es"}]`. `skill` is optional (any skill),
 `claim_contains` ignores case and whitespace, and `reason` is required. An accepted finding is still reported, marked accepted, but no
 longer fails the run, so a weekly job fails on what is new instead of on what is known.
+
+**SARIF and annotations.** `--sarif <file>` also writes the findings as SARIF 2.1.0 (validated against the official schema), which GitHub
+code scanning, VS Code and most editors read: every stale claim is an `error` at the file and line it is in, an accepted one carries a
+suppression with its reason, and a skill that could not be checked is a tool notification. `--sarif-unverifiable` adds the claims that
+could not be verified as notes. The agent's `location` is free text, so the file is the first Markdown file it names that exists in the
+skill and holds something the claim quotes in backticks (or an `HTTP /path`), and the line is the first one holding it, else line 1 of
+the first file named. Each result has a fingerprint of the skill and the claim, so code scanning tracks one alert across weekly runs.
+When `GITHUB_ACTIONS=true`, silk also prints an `::error` annotation for each stale claim that is not accepted (with `file` and `line`)
+and appends the report to the step summary, with no flag.
 
 ## import-evals
 

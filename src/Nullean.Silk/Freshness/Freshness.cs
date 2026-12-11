@@ -49,7 +49,8 @@ public sealed record AcceptedFinding(string? Skill, string ClaimContains, string
 /// <param name="Name">The name the skill is reported under.</param>
 /// <param name="ExitCode">0 ok, 1 stale claims not accepted or unreadable findings, 3 the run failed.</param>
 /// <param name="Findings">The findings, or null when the run failed.</param>
-public sealed record SkillFreshness(string Name, int ExitCode, IReadOnlyList<FreshnessFinding>? Findings);
+/// <param name="Directory">The skill's folder, which locates a finding in its files, or null.</param>
+public sealed record SkillFreshness(string Name, int ExitCode, IReadOnlyList<FreshnessFinding>? Findings, string? Directory = null);
 
 /// <summary>
 /// Checks a skill's claims against the current Elastic documentation. An agent with the docs MCP server reads the skill (as plain

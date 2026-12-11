@@ -36,6 +36,10 @@ suite file as the annotation's file, when it is inside `GITHUB_WORKSPACE`) and a
 (`GITHUB_STEP_SUMMARY`), cut at GitHub's size limit with a note. GitHub shows at most ten annotations per step; the step summary has every
 failure. Neither output holds a secret: the report never does.
 
+**Freshness.** `silk freshness skills/*/* --sarif freshness.sarif --parallel 4` checks every skill against the current documentation. In
+GitHub Actions the stale claims appear as annotations on the skill's files, and `github/codeql-action/upload-sarif` can put them in the
+code scanning tab (with `security-events: write`). Pass `--accepted` so the job fails on new stale claims only.
+
 ## A complete workflow
 
 On GitHub, [the action](github-action.md) does the install, the run and the upload in one step. The same thing by hand:
