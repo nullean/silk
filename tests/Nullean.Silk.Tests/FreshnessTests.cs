@@ -414,13 +414,22 @@ public class FreshnessTests
 
 		private int running;
 
-		public async Task<int> Fresh(string[] skills, Func<string, Transcript> reply, string? accepted = null, int parallel = 1, string? output = null)
+		public async Task<int> Fresh(
+			string[] skills,
+			Func<string, Transcript> reply,
+			string? accepted = null,
+			int parallel = 1,
+			string? output = null,
+			string? sarif = null,
+			bool sarifUnverifiable = false,
+			Func<string, string?>? environment = null
+		)
 		{
 			var cli = new SilkCli(
 				Out,
 				Err,
 				Dir.FullName,
-				_ => null,
+				environment ?? (_ => null),
 				_ => new FakeAgent(spec =>
 				{
 					lock (Prompts)
@@ -434,7 +443,21 @@ public class FreshnessTests
 				}),
 				_ => new FakeJudge(true)
 			);
-			return await cli.FreshnessAsync(skills, "fake", "https://docs.test/_mcp/", output, 10, 60, null, CancellationToken.None, null, accepted, parallel);
+			return await cli.FreshnessAsync(
+				skills,
+				"fake",
+				"https://docs.test/_mcp/",
+				output,
+				10,
+				60,
+				null,
+				CancellationToken.None,
+				null,
+				accepted,
+				parallel,
+				sarif,
+				sarifUnverifiable
+			);
 		}
 
 		public string Path_(params string[] parts) => Path.Combine([Dir.FullName, ".silk", "freshness", .. parts]);
@@ -518,5 +541,53 @@ public class FreshnessTests
 		(await env.Fresh([], StaleFor)).Should().Be(2);
 		(await env.Fresh(["alpha", "nope"], StaleFor)).Should().Be(2);
 		env.Err.ToString().Should().Contain("--accepted").And.Contain("--parallel").And.Contain("no SKILL.md");
+	}
+
+	[Test]
+	public async Task The_sarif_file_holds_the_stale_claims_of_every_skill_at_the_place_they_are_in()
+	{
+		using var env = new Many("alpha", "beta");
+		File.WriteAllText(Path.Combine(env.Dir.FullName, "alpha", "SKILL.md"), "# a\nLimited to 100 items per page\n");
+
+		var code = await env.Fresh(
+			["alpha", "beta"],
+			p => Reply(
+				Answer("stale", "Limited to 100 items per page.", prefix: "x\n").Replace("perPage is limited to 100", "`Limited to 100 items per page`"),
+				Docs(Page)
+			),
+			sarif: "out/f.sarif"
+		);
+
+		code.Should().Be(1, env.Err.ToString());
+		var log = JsonNode.Parse(File.ReadAllText(Path.Combine(env.Dir.FullName, "out", "f.sarif")))!;
+		var results = log["runs"]![0]!["results"]!.AsArray();
+		results.Should().HaveCount(2);
+		var alpha = results.Single(r => r!["properties"]!["skill"]!.GetValue<string>() == "alpha")!;
+		alpha["locations"]![0]!["physicalLocation"]!["artifactLocation"]!["uri"]!.GetValue<string>().Should().Be("alpha/SKILL.md");
+		alpha["locations"]![0]!["physicalLocation"]!["region"]!["startLine"]!.GetValue<int>().Should().Be(2);
+	}
+
+	[Test]
+	public async Task In_github_actions_annotations_go_to_standard_output_and_the_report_to_the_step_summary_and_elsewhere_neither()
+	{
+		using var env = new Many("alpha");
+		var summary = Path.Combine(env.Dir.FullName, "step-summary.md");
+
+		string? Env(string name) => name switch
+		{
+			"GITHUB_ACTIONS" => "true",
+			"GITHUB_WORKSPACE" => env.Dir.FullName,
+			"GITHUB_STEP_SUMMARY" => summary,
+			_ => null,
+		};
+
+		await env.Fresh(["alpha"], StaleFor, environment: Env);
+
+		env.Out.ToString().Should().Contain("::error file=alpha/SKILL.md,line=1,title=silk freshness%3A alpha is stale::");
+		File.ReadAllText(summary).Should().Contain("# Freshness: alpha");
+
+		using var plain = new Many("alpha");
+		await plain.Fresh(["alpha"], StaleFor);
+		plain.Out.ToString().Should().NotContain("::error");
 	}
 }

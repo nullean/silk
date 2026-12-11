@@ -712,7 +712,9 @@ internal sealed class SilkCli(
 		CancellationToken cancellationToken,
 		string? contextFile = null,
 		string? acceptedFile = null,
-		int parallel = 1
+		int parallel = 1,
+		string? sarifFile = null,
+		bool sarifUnverifiable = false
 	)
 	{
 		string? context = null;
@@ -814,7 +816,7 @@ internal sealed class SilkCli(
 					e,
 					cancellationToken
 				).ConfigureAwait(false);
-				results[index] = new Freshness.SkillFreshness(names[index], code, findings);
+				results[index] = new Freshness.SkillFreshness(names[index], code, findings, skill);
 				lock (write)
 				{
 					output.Write(o.ToString());
@@ -828,6 +830,45 @@ internal sealed class SilkCli(
 		}))).ConfigureAwait(false);
 
 		var all = results.Select(r => r!).ToList();
+		var report = many
+			? Freshness.FreshnessCheck.RenderSummary(all)
+			: all[0].Findings is null
+				? $"# Freshness: {all[0].Name}\n\nThe check could not run.\n"
+				: Freshness.FreshnessCheck.Render(all[0].Name, all[0].Findings!);
+		if (sarifFile is not null)
+		{
+			try
+			{
+				var sarifPath = Path.GetFullPath(sarifFile, currentDirectory);
+				Directory.CreateDirectory(Path.GetDirectoryName(sarifPath)!);
+				var version = typeof(SilkCli)
+					.Assembly
+					.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+					.OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+					.FirstOrDefault()?.InformationalVersion ?? "unknown";
+				File.WriteAllText(
+					sarifPath,
+					Freshness
+						.FreshnessReports
+						.Sarif(all, RepoPath, sarifUnverifiable, version)
+						.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true })
+				);
+				output.WriteLine($"wrote {sarifPath}");
+			}
+			catch (IOException e)
+			{
+				error.WriteLine(e.Message);
+				return ExitCode.Io;
+			}
+		}
+
+		GitHubActions.Publish(
+			environment,
+			output,
+			error,
+			Freshness.FreshnessReports.Annotations(all, path => GitHubActions.RelativeToWorkspace(environment, path)),
+			report
+		);
 		if (many)
 		{
 			try
@@ -850,6 +891,10 @@ internal sealed class SilkCli(
 
 		return all.Max(r => r.ExitCode);
 	}
+
+	/// <summary>A file's path for a report: relative to the repository (<c>GITHUB_WORKSPACE</c>) when it is inside it, else to the working directory.</summary>
+	private string RepoPath(string fullPath) =>
+		GitHubActions.RelativeToWorkspace(environment, fullPath) ?? Path.GetRelativePath(currentDirectory, fullPath).Replace('\\', '/');
 
 	/// <summary>The name each skill is reported under: its folder name, or parent-folder-name when two share one.</summary>
 	private static List<string> FreshnessNames(List<string> skills)

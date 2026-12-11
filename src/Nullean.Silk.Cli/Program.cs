@@ -164,6 +164,8 @@ namespace Nullean.Silk.Cli
 		/// <param name="context">A file of guidance for the agent: facts already known (an alias the docs do not show, an internal API) and what not to report. Trusted, unlike the skill; it never replaces the quote a verdict needs.</param>
 		/// <param name="accepted">A JSON file of stale findings a person has accepted: [{"skill": "optional", "claim_contains": "text", "reason": "why"}]. They are still reported, but no longer fail the run.</param>
 		/// <param name="parallel">How many skills to check at the same time.</param>
+		/// <param name="sarif">Also write the findings as a SARIF 2.1.0 file, which GitHub code scanning and editors read: stale claims as errors at the file and line they are in, accepted ones suppressed.</param>
+		/// <param name="sarifUnverifiable">Include the claims that could not be verified in the SARIF file, as notes.</param>
 		public static async Task<int> Freshness(
 			[Argument] string[] skills,
 			string agent = "claude",
@@ -174,10 +176,26 @@ namespace Nullean.Silk.Cli
 			string? agentModel = null,
 			string? context = null,
 			string? accepted = null,
-			int parallel = 1
+			int parallel = 1,
+			string? sarif = null,
+			bool sarifUnverifiable = false
 		) =>
 			await Cli()
-				.FreshnessAsync(skills, agent, docsUrl, output, maxTurns, timeoutSeconds, agentModel, CancellationToken.None, context, accepted, parallel)
+				.FreshnessAsync(
+					skills,
+					agent,
+					docsUrl,
+					output,
+					maxTurns,
+					timeoutSeconds,
+					agentModel,
+					CancellationToken.None,
+					context,
+					accepted,
+					parallel,
+					sarif,
+					sarifUnverifiable
+				)
 				.ConfigureAwait(false);
 
 		/// <summary>List the agents silk can drive, whether each is installed (its --version is asked), its transport and its skills directory.</summary>
