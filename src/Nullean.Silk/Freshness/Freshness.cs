@@ -31,6 +31,7 @@ public enum FreshnessVerdict
 /// <param name="Explanation">Why, in the agent's words.</param>
 /// <param name="Note">What silk changed or could not confirm (for example a downgraded verdict), or null.</param>
 /// <param name="Accepted">Why a stale finding does not fail the run (it matched an accepted finding), or null.</param>
+/// <param name="Edit">A fix the agent proposes for a stale claim, once silk has checked it against the skill's files, or null.</param>
 public sealed record FreshnessFinding(
 	string Claim,
 	string Location,
@@ -39,7 +40,8 @@ public sealed record FreshnessFinding(
 	string? Quote,
 	string Explanation,
 	string? Note,
-	string? Accepted = null
+	string? Accepted = null,
+	SuggestedEdit? Edit = null
 );
 
 /// <summary>A stale finding a person has looked at and accepted, so it stops failing the run. It is still reported.</summary>
@@ -94,7 +96,9 @@ public static class FreshnessCheck
 		The quote must be copied verbatim from the tool result, never paraphrased; it is checked mechanically against the tool results.
 
 		Finish with ONE JSON object in a ```json fence and nothing after it:
-		{"findings":[{"claim":"what the skill says","location":"file and section","doc_url":"the page","verdict":"current|stale|unverifiable","quote":"verbatim from the docs","explanation":"one sentence"}]}
+		{"findings":[{"claim":"what the skill says","location":"file and section","doc_url":"the page","verdict":"current|stale|unverifiable","quote":"verbatim from the docs","explanation":"one sentence","suggested_edit":{"file":"references/x.md","old":"text copied exactly from the skill","new":"the corrected text"} }]}
+		suggested_edit is optional and only for a "stale" finding whose fix you are sure of from the quote. Make it the smallest change: "old" must be copied
+		exactly from the skill's file (relative to the skill folder) and occur there once, "new" is what should stand in its place.
 		{{(sources is { Count: > 0 } ? "The skill cites these documentation pages as the sources of its claims; read them first with the documentation tools (get_document_by_url), then check the claims they do not settle:\n" + string.Join("\n", sources.Take(MaxSources).Select(u => "- " + u)) + "\n" : "")}}
 		If the skill makes no claim about Elastic product behavior (a purely procedural skill), report an empty findings list.
 		Report at most {{MaxFindings}} findings; prefer the claims whose being wrong would break the agent's work.
@@ -156,7 +160,15 @@ public static class FreshnessCheck
 				}
 			}
 
-			findings.Add(new FreshnessFinding(claim, Str(o["location"]) ?? "", Str(o["doc_url"]), verdict, quote, Str(o["explanation"]) ?? "", note));
+			SuggestedEdit? edit = null;
+			if (
+				o["suggested_edit"] is JsonObject e && Str(e["file"]) is { } editFile && Str(e["old"]) is { } editOld &&
+				e["new"] is JsonValue newValue && newValue.TryGetValue<string>(out var editNew)
+			)
+				edit = new SuggestedEdit(editFile, editOld, editNew.Trim());
+			findings.Add(
+				new FreshnessFinding(claim, Str(o["location"]) ?? "", Str(o["doc_url"]), verdict, quote, Str(o["explanation"]) ?? "", note, null, edit)
+			);
 			if (findings.Count >= MaxFindings)
 				break;
 		}
@@ -200,6 +212,11 @@ public static class FreshnessCheck
 					sb.AppendLine(CultureInfo.InvariantCulture, $"  - note: {f.Note}");
 				if (f.Accepted is not null)
 					sb.AppendLine(CultureInfo.InvariantCulture, $"  - accepted: {f.Accepted}");
+				if (f.Edit is not null)
+					sb.AppendLine(
+						CultureInfo.InvariantCulture,
+						$"  - suggested edit to {f.Edit.File}: `{f.Edit.Old.ReplaceLineEndings(" ")}` -> `{f.Edit.New.ReplaceLineEndings(" ")}`"
+					);
 			}
 
 			sb.AppendLine();
@@ -233,6 +250,7 @@ public static class FreshnessCheck
 							["explanation"] = f.Explanation,
 							["note"] = f.Note,
 							["accepted"] = f.Accepted,
+							["suggested_edit"] = f.Edit is null ? null : new JsonObject { ["file"] = f.Edit.File, ["old"] = f.Edit.Old, ["new"] = f.Edit.New },
 						}
 				),
 			]),

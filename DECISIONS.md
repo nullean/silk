@@ -768,3 +768,22 @@ page, and keeps silk's violet accent.
   judgement with no quote to verify, which this check refuses to accept.
 - Mutated on purpose: the 404 and 410 rules, the 405 rule, the trailing-slash and fragment rules, the placeholder filter, the link findings
   reaching the report and the cited pages reaching the prompt each failed a test.
+
+## Freshness suggested fixes (`--patch`)
+
+- **A patch, never an edit.** The old weekly check edited `SKILL.md` and opened a pull request on the agent's say-so. Here the agent may
+  propose a fix, silk checks it against the files, and the result is a unified diff for `git apply`; a person (or a PR) decides. No code
+  path of `silk freshness` writes into a skill.
+- **An edit is believed only after silk has looked.** The claim must be verified stale (a verdict silk downgraded, or a moved or
+  unverifiable one, gets no edit), the file a Markdown file inside the skill (no `..`, no absolute path), the old text present exactly
+  once, the edit not overlapping another one, and both texts at most 2000 characters: a correction, not a rewrite. A dropped edit keeps
+  its finding and gains a note saying why.
+- **Exact text, not a guess.** `old` must be a substring of the file; silk does not search for the nearest match, because a patch that
+  changes the wrong place is worse than none. Leading and trailing line breaks are trimmed on both sides, except that deleting whole
+  lines (`new` empty) also deletes their line break, or an empty line would be left behind.
+- **CRLF files and files without a final newline are skipped with a note** rather than patched with a diff that might not apply.
+- **The diff is checked against `git apply`**, the consumer that matters, in the tests (grow, shrink, delete, two far-apart hunks, edits
+  that share a hunk, first and last line, several files), and mutating the hunk offsets fails them.
+- **Edits close together share one hunk** (replaced as a whole, which is valid if more verbose than a minimal diff), so a patch never has
+  overlapping context.
+- Accepted findings are left out of the patch: a person already decided to keep that text.

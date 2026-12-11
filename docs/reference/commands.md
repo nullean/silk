@@ -54,7 +54,7 @@ criterion before the suite is trusted. Exit 1 when the model's reply cannot be m
 
 ## freshness
 
-`silk freshness <skill>... [--agent claude] [--docs-url https://www.elastic.co/docs/_mcp/] [--output <folder>] [--max-turns 40] [--timeout-seconds 900] [--agent-model <model>] [--context <file>] [--accepted <file>] [--parallel <n>] [--sarif <file>] [--sarif-unverifiable] [--check-links elastic|all|none]`:
+`silk freshness <skill>... [--agent claude] [--docs-url https://www.elastic.co/docs/_mcp/] [--output <folder>] [--max-turns 40] [--timeout-seconds 900] [--agent-model <model>] [--context <file>] [--accepted <file>] [--parallel <n>] [--sarif <file>] [--sarif-unverifiable] [--check-links elastic|all|none] [--patch <file>]`:
 check whether what a skill tells an agent is still true according to the current Elastic documentation. An agent with the
 documentation MCP server (public, no credentials) reads a **copy** of the skill, as plain files rather than an activated skill and
 without its `tests/` folder, and reports one finding per claim it checked: endpoints, parameters, commands, names, limits.
@@ -85,6 +85,13 @@ and fails the run (an accepted one does not), a page that answers at another add
 failure), and one that could not be checked (a timeout, a server error) is unverifiable. A trailing slash or a fragment is not a move.
 `--check-links` chooses which hosts: `elastic` (the default: elastic.co and its subdomains), `all`, or `none`. The agent is also told the
 elastic.co pages the skill cites and reads them first.
+
+**Suggested fixes.** For a stale claim whose fix it is sure of, the agent may propose the smallest edit: a file of the skill, the exact
+`old` text and the `new` text. silk checks every one before believing it: the claim must be verified stale, the file a Markdown file inside
+the skill, the old text really there exactly once (and not overlapping another edit), a correction of at most 2000 characters, in a file
+with Unix line endings and a final newline. `--patch <file>` writes the ones that pass as a unified diff for `git apply` (accepted
+findings are left out), or an empty file when there are none. silk never changes a skill itself: the patch is for a person, or a pull
+request, to review. The edit is also in `freshness.json` and `freshness.md`; one that failed a check is dropped with a note.
 
 **SARIF and annotations.** `--sarif <file>` also writes the findings as SARIF 2.1.0 (validated against the official schema), which GitHub
 code scanning, VS Code and most editors read: every stale claim is an `error` at the file and line it is in, an accepted one carries a

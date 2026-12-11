@@ -425,7 +425,8 @@ public class FreshnessTests
 			bool sarifUnverifiable = false,
 			Func<string, string?>? environment = null,
 			string checkLinks = "elastic",
-			Func<HttpMessageHandler>? links = null
+			Func<HttpMessageHandler>? links = null,
+			string? patch = null
 		)
 		{
 			var cli = new SilkCli(
@@ -461,7 +462,8 @@ public class FreshnessTests
 				parallel,
 				sarif,
 				sarifUnverifiable,
-				checkLinks
+				checkLinks,
+				patch
 			);
 		}
 
@@ -660,5 +662,52 @@ public class FreshnessTests
 		var code = await env.Fresh(["alpha"], NoFindings, accepted: "ok.json", links: () => new SourceLinksTests.Handler(LinkPage));
 
 		code.Should().Be(0, env.Err.ToString());
+	}
+
+	private static Transcript StaleWithEdit(string file, string old, string @new) =>
+		Reply(
+			"```json\n" + new JsonObject
+			{
+				["findings"] = new JsonArray(new JsonObject
+				{
+					["claim"] = "the limit",
+					["location"] = "SKILL.md",
+					["verdict"] = "stale",
+					["quote"] = "Limited to 100 items per page.",
+					["suggested_edit"] = new JsonObject { ["file"] = file, ["old"] = old, ["new"] = @new },
+				}),
+			}.ToJsonString() + "\n```",
+			Docs(Page)
+		);
+
+	[Test]
+	public async Task The_patch_holds_the_checked_edits_and_the_skill_itself_is_never_touched()
+	{
+		using var env = new Many("alpha");
+		var skillFile = Path.Combine(env.Dir.FullName, "alpha", "SKILL.md");
+		File.WriteAllText(skillFile, "# a\nThe limit is 500 items.\nend\n");
+
+		var code = await env.Fresh(["alpha"], _ => StaleWithEdit("SKILL.md", "The limit is 500 items.", "The limit is 100 items."), patch: "out/fix.patch");
+
+		code.Should().Be(1, env.Err.ToString());
+		var patch = File.ReadAllText(Path.Combine(env.Dir.FullName, "out", "fix.patch"));
+		patch.Should().Contain("--- a/alpha/SKILL.md").And.Contain("-The limit is 500 items.").And.Contain("+The limit is 100 items.");
+		env.Out.ToString().Should().Contain("1 suggested edit(s) in 1 file(s)").And.Contain("git apply out/fix.patch");
+		File.ReadAllText(skillFile).Should().Be("# a\nThe limit is 500 items.\nend\n");
+		File.ReadAllText(env.Path_("alpha", "freshness.json")).Should().Contain("\"suggested_edit\"");
+	}
+
+	[Test]
+	public async Task An_edit_that_does_not_check_out_is_dropped_with_a_note_and_an_empty_patch_says_so()
+	{
+		using var env = new Many("alpha");
+		File.WriteAllText(Path.Combine(env.Dir.FullName, "alpha", "SKILL.md"), "# a\nsome text\n");
+
+		var code = await env.Fresh(["alpha"], _ => StaleWithEdit("SKILL.md", "text that is not in the skill", "x"), patch: "fix.patch");
+
+		code.Should().Be(1, env.Err.ToString());
+		File.ReadAllText(Path.Combine(env.Dir.FullName, "fix.patch")).Should().BeEmpty();
+		env.Out.ToString().Should().Contain("no edits suggested");
+		File.ReadAllText(env.Path_("alpha", "freshness.json")).Should().Contain("its old text is not in SKILL.md");
 	}
 }
