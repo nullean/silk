@@ -41,6 +41,43 @@ public class FreshnessTests
 	}
 
 	[Test]
+	public void A_quote_matches_a_result_that_carries_json_escapes_and_typographic_quotes()
+	{
+		// The docs server returns text such as Lucene\u0027s, and with a doubled backslash when the result was itself serialised.
+		var escaped = "It also guards against Lucene\\u0027s term limit.\\nSee the \\u0022mapping\\u0022 page.";
+		var doubled = escaped.Replace("\\u", "\\\\u");
+
+		foreach (var page in new[] { escaped, doubled })
+		{
+			One(Answer("current", "It also guards against Lucene\u2019s term limit."), Docs(page)).Verdict.Should().Be(FreshnessVerdict.Current);
+			One(Answer("stale", "term limit. See the \"mapping\" page."), Docs(page)).Verdict.Should().Be(FreshnessVerdict.Stale);
+		}
+	}
+
+	[Test]
+	public void Markdown_marks_do_not_decide_whether_a_quote_was_seen()
+	{
+		One(Answer("current", "Limited to **100** items per page."), Docs("The `Limited` to 100 items per page."))
+			.Verdict
+			.Should()
+			.Be(FreshnessVerdict.Current);
+	}
+
+	[Test]
+	public void Curly_double_quotes_match_straight_ones()
+	{
+		One(Answer("current", "See the \u201Cmapping\u201D page."), Docs("See the \"mapping\" page.")).Verdict.Should().Be(FreshnessVerdict.Current);
+	}
+
+	[Test]
+	public void An_escape_does_not_make_a_different_sentence_match()
+	{
+		var f = One(Answer("current", "It guards against Lucene's term limit of 500."), Docs("It guards against Lucene\\u0027s term limit of 32766."));
+
+		f.Verdict.Should().Be(FreshnessVerdict.Unverifiable);
+	}
+
+	[Test]
 	public void A_quote_that_was_never_seen_downgrades_current_and_stale_to_unverifiable()
 	{
 		foreach (var verdict in new[] { "current", "stale" })

@@ -691,3 +691,13 @@ page, and keeps silk's violet accent.
   draft into `\u0026` and the like (valid YAML, but a person reviewing 40 drafts has to decode it). The writer now uses the relaxed
   encoder, so only the quote and backslash stay escaped. Found reviewing real drafts for 40 skills.
 
+
+## Freshness quote matching
+
+- **Quotes are compared after decoding JSON escapes, typographic quotes and markdown marks.** The docs server returns text such as
+  `Lucene's` (doubled once more when the result was serialised again), and the agent quotes what it read, `Lucene's` or
+  `Lucene’s`. Literal comparison downgraded 133 of 218 unverifiable findings in a 40-skill run; decoding recovered 125 of them from the
+  saved transcripts. Both sides go through the same function, so a changed word still never matches.
+- **What is deliberately still strict:** the words themselves. Backticks and asterisks are dropped (markdown), but a different number,
+  name or sentence does not match, and the evidence still has to come from a non-error result of the docs server.
+- Mutated on purpose: dropping the escape decoding, the single-quote mapping, the double-quote mapping and the markdown marks each failed a test.
