@@ -697,11 +697,12 @@ internal sealed class SilkCli(
 	public const string DocsServerName = "elastic-docs";
 
 	/// <summary>
-	/// Checks a skill's claims against the current documentation: an agent with the docs MCP server reads a copy of the skill and
-	/// reports findings, and silk verifies every quote against what the docs tools returned. Exit 1 when any claim is stale.
+	/// Checks skills' claims against the current documentation: for each skill an agent with the docs MCP server reads a copy of it and
+	/// reports findings, and silk verifies every quote against what the docs tools returned. Exit 1 when a claim is stale and not
+	/// accepted, 3 when a skill's run failed.
 	/// </summary>
 	public async Task<int> FreshnessAsync(
-		string skillDirectory,
+		IReadOnlyList<string> skillDirectories,
 		string agentName,
 		string docsUrl,
 		string? outputDirectory,
@@ -709,7 +710,9 @@ internal sealed class SilkCli(
 		int timeoutSeconds,
 		string? agentModel,
 		CancellationToken cancellationToken,
-		string? contextFile = null
+		string? contextFile = null,
+		string? acceptedFile = null,
+		int parallel = 1
 	)
 	{
 		string? context = null;
@@ -725,10 +728,36 @@ internal sealed class SilkCli(
 			context = File.ReadAllText(contextPath);
 		}
 
-		var skill = Path.GetFullPath(skillDirectory, currentDirectory).TrimEnd(Path.DirectorySeparatorChar);
-		if (!File.Exists(Path.Combine(skill, "SKILL.md")))
+		IReadOnlyList<Freshness.AcceptedFinding> accepted = [];
+		if (acceptedFile is not null)
 		{
-			error.WriteLine($"no SKILL.md in {skill}.");
+			var acceptedPath = Path.GetFullPath(acceptedFile, currentDirectory);
+			if (!File.Exists(acceptedPath))
+			{
+				error.WriteLine($"--accepted file not found: {acceptedPath}");
+				return ExitCode.Usage;
+			}
+
+			try
+			{
+				accepted = Freshness.FreshnessCheck.LoadAccepted(File.ReadAllText(acceptedPath));
+			}
+			catch (FormatException e)
+			{
+				error.WriteLine($"--accepted {acceptedPath}: {e.Message}");
+				return ExitCode.Usage;
+			}
+		}
+
+		if (skillDirectories.Count == 0)
+		{
+			error.WriteLine("name at least one skill folder.");
+			return ExitCode.Usage;
+		}
+
+		if (parallel < 1)
+		{
+			error.WriteLine("--parallel must be at least 1.");
 			return ExitCode.Usage;
 		}
 
@@ -745,15 +774,113 @@ internal sealed class SilkCli(
 			return ExitCode.Usage;
 		}
 
-		var name = Suite.SkillName(skill);
+		var skills = skillDirectories.Select(d => Path.GetFullPath(d, currentDirectory).TrimEnd(Path.DirectorySeparatorChar)).ToList();
+		foreach (var skill in skills)
+			if (!File.Exists(Path.Combine(skill, "SKILL.md")))
+			{
+				error.WriteLine($"no SKILL.md in {skill}.");
+				return ExitCode.Usage;
+			}
+
+		var names = FreshnessNames(skills);
+		var many = skills.Count > 1;
+		var root = Path.GetFullPath(
+			outputDirectory ?? (many ? Path.Combine(".silk", "freshness") : Path.Combine(".silk", "freshness", names[0])),
+			currentDirectory
+		);
+		var results = new Freshness.SkillFreshness?[skills.Count];
+		var gate = new SemaphoreSlim(parallel);
+		var write = new object();
+		await Task.WhenAll(skills.Select((skill, index) => Task.Run(async () =>
+		{
+			await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+			try
+			{
+				var o = new StringWriter();
+				var e = new StringWriter();
+				var target = many ? Path.Combine(root, names[index]) : root;
+				var (code, findings) = await FreshnessOneAsync(
+					skill,
+					names[index],
+					target,
+					agent,
+					docsUrl,
+					maxTurns,
+					timeoutSeconds,
+					agentModel,
+					context,
+					accepted,
+					o,
+					e,
+					cancellationToken
+				).ConfigureAwait(false);
+				results[index] = new Freshness.SkillFreshness(names[index], code, findings);
+				lock (write)
+				{
+					output.Write(o.ToString());
+					error.Write(e.ToString());
+				}
+			}
+			finally
+			{
+				gate.Release();
+			}
+		}))).ConfigureAwait(false);
+
+		var all = results.Select(r => r!).ToList();
+		if (many)
+		{
+			try
+			{
+				Directory.CreateDirectory(root);
+				File.WriteAllText(
+					Path.Combine(root, "summary.json"),
+					Freshness.FreshnessCheck.SummaryJson(all).ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true })
+				);
+				var summary = Freshness.FreshnessCheck.RenderSummary(all);
+				File.WriteAllText(Path.Combine(root, "summary.md"), summary);
+				output.WriteLine(summary);
+			}
+			catch (IOException e)
+			{
+				error.WriteLine(e.Message);
+				return ExitCode.Io;
+			}
+		}
+
+		return all.Max(r => r.ExitCode);
+	}
+
+	/// <summary>The name each skill is reported under: its folder name, or parent-folder-name when two share one.</summary>
+	private static List<string> FreshnessNames(List<string> skills)
+	{
+		var names = skills.Select(Suite.SkillName).ToList();
+		return [.. names.Select((n, i) => names.Count(x => x == n) > 1 ? Suite.SkillName(Path.GetDirectoryName(skills[i])!) + "-" + n : n)];
+	}
+
+	private static async Task<(int ExitCode, IReadOnlyList<Freshness.FreshnessFinding>? Findings)> FreshnessOneAsync(
+		string skill,
+		string name,
+		string target,
+		IAgentRunner agent,
+		string docsUrl,
+		int maxTurns,
+		int timeoutSeconds,
+		string? agentModel,
+		string? context,
+		IReadOnlyList<Freshness.AcceptedFinding> accepted,
+		TextWriter o,
+		TextWriter e,
+		CancellationToken cancellationToken
+	)
+	{
 		var workspace = Path.Combine(Path.GetTempPath(), "silk-fresh-" + Guid.NewGuid().ToString("N")[..8]);
 		var copy = Path.Combine(workspace, "skill", name);
-		var target = Path.GetFullPath(outputDirectory ?? Path.Combine(".silk", "freshness", name), currentDirectory);
 		try
 		{
 			CopySkill(skill, copy);
 			var server = new ResolvedMcpServer(DocsServerName, "http", docsUrl, null, [], new Dictionary<string, string>(), new Dictionary<string, string>());
-			output.WriteLine($"checking {name} against {docsUrl} with {agent.Name}...");
+			o.WriteLine($"checking {name} against {docsUrl} with {agent.Name}...");
 			var transcript = await agent.RunAsync(
 				new TrialSpec(
 					Freshness.FreshnessCheck.BuildPrompt(name, "skill/" + name, context),
@@ -771,36 +898,40 @@ internal sealed class SilkCli(
 			File.WriteAllText(Path.Combine(target, "transcript.json"), TranscriptJson.ToJson(transcript).ToJsonString());
 			if (transcript.RunFailed || transcript.FinalAnswer is null)
 			{
-				error.WriteLine($"the agent run failed: {transcript.FailureReason ?? "no final answer"}");
-				return ExitCode.Io;
+				e.WriteLine($"{name}: the agent run failed: {transcript.FailureReason ?? "no final answer"}");
+				return (ExitCode.Io, null);
 			}
 
 			if (transcript.McpErrors is { Count: > 0 } broken)
 			{
-				error.WriteLine($"the documentation server could not be used ({string.Join(", ", broken)}): nothing can be verified.");
-				return ExitCode.Io;
+				e.WriteLine($"{name}: the documentation server could not be used ({string.Join(", ", broken)}): nothing can be verified.");
+				return (ExitCode.Io, null);
 			}
 
-			var findings = Freshness.FreshnessCheck.Evaluate(transcript.FinalAnswer, transcript.ToolCalls, DocsServerName);
+			var findings = Freshness.FreshnessCheck.ApplyAccepted(
+				name,
+				Freshness.FreshnessCheck.Evaluate(transcript.FinalAnswer, transcript.ToolCalls, DocsServerName),
+				accepted
+			);
 			File.WriteAllText(
 				Path.Combine(target, "freshness.json"),
 				Freshness.FreshnessCheck.ToJson(name, findings).ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true })
 			);
 			var report = Freshness.FreshnessCheck.Render(name, findings);
 			File.WriteAllText(Path.Combine(target, "freshness.md"), report);
-			output.WriteLine(report);
-			output.WriteLine($"wrote {target}");
-			return findings.Any(f => f.Verdict == Freshness.FreshnessVerdict.Stale) ? ExitCode.Failed : ExitCode.Ok;
+			o.WriteLine(report);
+			o.WriteLine($"wrote {target}");
+			return (findings.Any(f => f.Verdict == Freshness.FreshnessVerdict.Stale && f.Accepted is null) ? ExitCode.Failed : ExitCode.Ok, findings);
 		}
-		catch (FormatException e)
+		catch (FormatException ex)
 		{
-			error.WriteLine($"could not read the agent's findings: {e.Message}");
-			return ExitCode.Failed;
+			e.WriteLine($"{name}: could not read the agent's findings: {ex.Message}");
+			return (ExitCode.Failed, null);
 		}
-		catch (IOException e)
+		catch (IOException ex)
 		{
-			error.WriteLine(e.Message);
-			return ExitCode.Io;
+			e.WriteLine($"{name}: {ex.Message}");
+			return (ExitCode.Io, null);
 		}
 		finally
 		{

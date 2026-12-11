@@ -54,7 +54,7 @@ criterion before the suite is trusted. Exit 1 when the model's reply cannot be m
 
 ## freshness
 
-`silk freshness <skill> [--agent claude] [--docs-url https://www.elastic.co/docs/_mcp/] [--output <folder>] [--max-turns 40] [--timeout-seconds 900] [--agent-model <model>] [--context <file>]`:
+`silk freshness <skill>... [--agent claude] [--docs-url https://www.elastic.co/docs/_mcp/] [--output <folder>] [--max-turns 40] [--timeout-seconds 900] [--agent-model <model>] [--context <file>] [--accepted <file>] [--parallel <n>]`:
 check whether what a skill tells an agent is still true according to the current Elastic documentation. An agent with the
 documentation MCP server (public, no credentials) reads a **copy** of the skill, as plain files rather than an activated skill and
 without its `tests/` folder, and reports one finding per claim it checked: endpoints, parameters, commands, names, limits.
@@ -68,6 +68,16 @@ saying why. Writes `freshness.json`, `freshness.md` and `transcript.json` to `.s
 `--context <file>` hands the agent guidance that, unlike the skill's files, it trusts: facts already known (`elastic es` is an alias of
 `elastic stack es`, an internal API the docs do not cover) and what not to report. It never replaces evidence: a verdict still needs
 a quote from a documentation result. A skill with no claims about product behavior (a purely procedural one) yields an empty report.
+
+**Several skills.** Name more than one skill folder and each gets its own agent run, results in `<output>/<skill>/` (the output folder
+defaults to `.silk/freshness`), plus `summary.md` and `summary.json` over all of them: a table ranked by stale claims, or the line
+"All N skills are current". `--parallel <n>` runs that many at once (default 1). Two skills with the same folder name (two `onboarding`
+folders in different groups) are reported as `<parent>-<name>`. The exit code is the worst of the skills': 3 over 1 over 0.
+
+**Accepted findings.** `--accepted <file>` is a JSON array of stale findings a person has looked at and accepted:
+`[{"skill": "kibana-cases", "claim_contains": "elastic es", "reason": "alias of elastic stack es"}]`. `skill` is optional (any skill),
+`claim_contains` ignores case and whitespace, and `reason` is required. An accepted finding is still reported, marked accepted, but no
+longer fails the run, so a weekly job fails on what is new instead of on what is known.
 
 ## import-evals
 

@@ -712,3 +712,20 @@ page, and keeps silk's violet accent.
 - **A blank file is no guidance**, and a missing one is a usage error rather than a silent run without it.
 - **A skill with no product claims reports an empty list** (the old weekly check skipped procedural skills by hand); that is a clean exit with "0 claims checked".
 - Mutated on purpose: not passing the context on, the missing-file check, the empty-report sentence and the blank-file rule each failed a test.
+
+## Freshness over many skills
+
+- **One command, several skills, one agent run each.** `silk freshness a b c` writes `<output>/<skill>/` for each plus `summary.md` and
+  `summary.json`. A single skill keeps its old layout and writes no summary, so nothing that reads it changes. Runs are independent, so
+  `--parallel` is safe; each is wrapped in `Task.Run` because an agent that completes synchronously would otherwise run them in turn.
+  Output and errors are buffered per skill and written when it finishes, so parallel runs do not interleave.
+- **The exit code is the worst of the skills' (3 over 1 over 0)**: a skill whose run failed must not hide behind one that was merely stale.
+- **Names collide in real repos** (two `onboarding` folders in different groups), so a repeated folder name becomes `<parent>-<name>`
+  instead of one run overwriting the other.
+- **Accepted findings are matched by a substring of the claim, not a hash.** The agent words a claim differently on every run, so an
+  exact key would stop matching after one rerun; a person writes the part that matters (`elastic es`). `reason` is required so every
+  suppression says why. An accepted finding stays in the report and in `freshness.json` (`accepted`), only the exit code ignores it,
+  and only stale findings can be accepted: nothing else fails a run.
+- Mutated on purpose: min instead of max exit code, accepted findings failing the run, the parallel limit, the duplicate-name rule, the
+  summary headline and accepting non-stale findings each failed a test. (Matching an accepted finding to the wrong skill cannot be
+  mutated without the compiler flagging the unused parameter; the test of another skill's findings covers it.)
