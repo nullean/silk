@@ -165,6 +165,7 @@ namespace Nullean.Silk.Cli
 		/// <param name="accepted">A JSON file of stale findings a person has accepted: [{"skill": "optional", "claim_contains": "text", "reason": "why"}]. They are still reported, but no longer fail the run.</param>
 		/// <param name="parallel">How many skills to check at the same time.</param>
 		/// <param name="sarif">Also write the findings as a SARIF 2.1.0 file, which GitHub code scanning and editors read: stale claims as errors at the file and line they are in, accepted ones suppressed.</param>
+		/// <param name="patch">Also write the agent's suggested fixes for stale claims as a unified diff that git apply takes. silk checks each one against the skill's files (the old text must be there once) and never edits a skill itself.</param>
 		/// <param name="checkLinks">Which cited pages to fetch and report when gone or moved, with no model: elastic (elastic.co), all or none.</param>
 		/// <param name="sarifUnverifiable">Include the claims that could not be verified in the SARIF file, as notes.</param>
 		public static async Task<int> Freshness(
@@ -180,7 +181,8 @@ namespace Nullean.Silk.Cli
 			int parallel = 1,
 			string? sarif = null,
 			bool sarifUnverifiable = false,
-			string checkLinks = "elastic"
+			string checkLinks = "elastic",
+			string? patch = null
 		) =>
 			await Cli()
 				.FreshnessAsync(
@@ -197,7 +199,8 @@ namespace Nullean.Silk.Cli
 					parallel,
 					sarif,
 					sarifUnverifiable,
-					checkLinks
+					checkLinks,
+					patch
 				)
 				.ConfigureAwait(false);
 

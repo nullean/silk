@@ -716,7 +716,8 @@ internal sealed class SilkCli(
 		int parallel = 1,
 		string? sarifFile = null,
 		bool sarifUnverifiable = false,
-		string checkLinks = "elastic"
+		string checkLinks = "elastic",
+		string? patchFile = null
 	)
 	{
 		if (checkLinks is not ("elastic" or "all" or "none"))
@@ -877,6 +878,27 @@ internal sealed class SilkCli(
 			}
 		}
 
+		if (patchFile is not null)
+		{
+			try
+			{
+				var patchPath = Path.GetFullPath(patchFile, currentDirectory);
+				Directory.CreateDirectory(Path.GetDirectoryName(patchPath)!);
+				var (patch, edits, files) = Freshness.FreshnessPatch.Build(all, RepoPath);
+				File.WriteAllText(patchPath, patch);
+				output.WriteLine(
+					edits == 0
+						? $"wrote {patchPath}: no edits suggested."
+						: $"wrote {patchPath}: {edits} suggested edit(s) in {files} file(s); review it, then apply it with 'git apply {patchFile}'."
+				);
+			}
+			catch (IOException e)
+			{
+				error.WriteLine(e.Message);
+				return ExitCode.Io;
+			}
+		}
+
 		GitHubActions.Publish(
 			environment,
 			output,
@@ -981,10 +1003,13 @@ internal sealed class SilkCli(
 				return (ExitCode.Io, null);
 			}
 
-			var findings = Freshness.FreshnessCheck.ApplyAccepted(
-				name,
-				[.. Freshness.FreshnessCheck.Evaluate(transcript.FinalAnswer, transcript.ToolCalls, DocsServerName), .. linkFindings],
-				accepted
+			var findings = Freshness.FreshnessPatch.VerifyEdits(
+				skill,
+				Freshness.FreshnessCheck.ApplyAccepted(
+					name,
+					[.. Freshness.FreshnessCheck.Evaluate(transcript.FinalAnswer, transcript.ToolCalls, DocsServerName), .. linkFindings],
+					accepted
+				)
 			);
 			File.WriteAllText(
 				Path.Combine(target, "freshness.json"),
