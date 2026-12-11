@@ -154,26 +154,30 @@ namespace Nullean.Silk.Cli
 		/// documentation MCP server reads a copy of the skill and reports findings; silk verifies each quote against what the docs tools
 		/// returned and downgrades any it cannot find. Writes freshness.json and freshness.md. Exits 1 when a claim is stale. Spends one agent run.
 		/// </summary>
-		/// <param name="skill">The skill folder, holding SKILL.md.</param>
+		/// <param name="skills">The skill folders, each holding SKILL.md. Several are checked one agent run each, and a summary is written.</param>
 		/// <param name="agent">The agent to run: claude, codex, cursor, copilot, gemini or opencode.</param>
 		/// <param name="docsUrl">The documentation MCP server (streamable HTTP).</param>
-		/// <param name="output">The folder for the results. Defaults to .silk/freshness/{skill}.</param>
+		/// <param name="output">The folder for the results. Defaults to .silk/freshness/{skill}; with several skills it is the root holding one folder each and summary.json and summary.md.</param>
 		/// <param name="maxTurns">The agent's turn limit.</param>
 		/// <param name="timeoutSeconds">The agent run's time limit.</param>
 		/// <param name="agentModel">The model the agent uses. See run.</param>
 		/// <param name="context">A file of guidance for the agent: facts already known (an alias the docs do not show, an internal API) and what not to report. Trusted, unlike the skill; it never replaces the quote a verdict needs.</param>
+		/// <param name="accepted">A JSON file of stale findings a person has accepted: [{"skill": "optional", "claim_contains": "text", "reason": "why"}]. They are still reported, but no longer fail the run.</param>
+		/// <param name="parallel">How many skills to check at the same time.</param>
 		public static async Task<int> Freshness(
-			[Argument] string skill,
+			[Argument] string[] skills,
 			string agent = "claude",
 			string docsUrl = "https://www.elastic.co/docs/_mcp/",
 			string? output = null,
 			int maxTurns = 40,
 			int timeoutSeconds = 900,
 			string? agentModel = null,
-			string? context = null
+			string? context = null,
+			string? accepted = null,
+			int parallel = 1
 		) =>
 			await Cli()
-				.FreshnessAsync(skill, agent, docsUrl, output, maxTurns, timeoutSeconds, agentModel, CancellationToken.None, context)
+				.FreshnessAsync(skills, agent, docsUrl, output, maxTurns, timeoutSeconds, agentModel, CancellationToken.None, context, accepted, parallel)
 				.ConfigureAwait(false);
 
 		/// <summary>List the agents silk can drive, whether each is installed (its --version is asked), its transport and its skills directory.</summary>

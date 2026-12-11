@@ -252,7 +252,7 @@ public class FreshnessTests
 					: null,
 				_ => new FakeJudge(true)
 			);
-			return await cli.FreshnessAsync(skill, agent, url, null, 10, 60, model, CancellationToken.None, context);
+			return await cli.FreshnessAsync([skill], agent, url, null, 10, 60, model, CancellationToken.None, context);
 		}
 
 		public string Results(string file) => File.ReadAllText(Path.Combine(Dir.FullName, ".silk", "freshness", "kibana-cases", file));
@@ -327,5 +327,196 @@ public class FreshnessTests
 		(await other.Fresh(() => Reply("x"), context: "nope.md")).Should().Be(2);
 		other.Err.ToString().Should().Contain("--context file not found");
 		other.Run.Should().BeNull();
+	}
+
+	// ---- accepted findings and several skills
+
+	private static FreshnessFinding Stale(string claim) => new(claim, "SKILL.md", null, FreshnessVerdict.Stale, "docs say otherwise here", "", null);
+
+	[Test]
+	public void Accepted_findings_are_read_from_a_json_array_and_each_needs_a_claim_and_a_reason()
+	{
+		var list = FreshnessCheck.LoadAccepted("""[{"skill":"a","claim_contains":"elastic es","reason":"alias"},{"claim_contains":"x","reason":"y"}]""");
+
+		list.Should().Equal(new AcceptedFinding("a", "elastic es", "alias"), new AcceptedFinding(null, "x", "y"));
+		foreach (var bad in new[] { "{}", "not json", """[1]""", """[{"reason":"r"}]""", """[{"claim_contains":"c"}]""" })
+			((Action)(() => FreshnessCheck.LoadAccepted(bad))).Should().Throw<FormatException>(bad);
+	}
+
+	[Test]
+	public void An_accepted_finding_marks_matching_stale_claims_of_its_skill_only()
+	{
+		List<AcceptedFinding> accepted = [new("kibana-cases", "ELASTIC   es", "alias"), new(null, "any skill", "everywhere")];
+		var findings = new List<FreshnessFinding>
+		{
+			Stale("Uses `elastic es count`"),
+			Stale("Something else"),
+			new("elastic es but current", "SKILL.md", null, FreshnessVerdict.Current, "docs agree with this", "", null),
+			Stale("matches any skill here"),
+		};
+
+		var applied = FreshnessCheck.ApplyAccepted("kibana-cases", findings, accepted);
+		var other = FreshnessCheck.ApplyAccepted("other", findings, accepted);
+
+		applied.Select(f => f.Accepted).Should().Equal("alias", null, null, "everywhere");
+		other.Select(f => f.Accepted).Should().Equal(null, null, null, "everywhere");
+		FreshnessCheck.ApplyAccepted("kibana-cases", findings, []).Should().BeSameAs(findings);
+	}
+
+	[Test]
+	public void Accepted_claims_are_reported_apart_from_stale_ones()
+	{
+		var findings = new List<FreshnessFinding> { Stale("a") with { Accepted = "known alias" }, Stale("b") };
+
+		var report = FreshnessCheck.Render("s", findings);
+		var json = FreshnessCheck.ToJson("s", findings);
+
+		report.Should().Contain("**1 stale**, 1 accepted, 0 current, 0 unverifiable (2 claims checked)").And.Contain("accepted: known alias");
+		((int)json["stale"]!, (int)json["accepted"]!).Should().Be((1, 1));
+	}
+
+	[Test]
+	public void The_summary_says_all_current_or_ranks_skills_by_stale_claims_and_names_failed_runs()
+	{
+		var clean = new SkillFreshness("a", 0, [new("c", "SKILL.md", null, FreshnessVerdict.Current, "docs agree with this", "", null)]);
+		FreshnessCheck.RenderSummary([clean, clean with { Name = "b" }]).Should().Contain("All 2 skills are current");
+
+		var summary = FreshnessCheck.RenderSummary([clean, new SkillFreshness("worse", 1, [Stale("x"), Stale("y")]), new SkillFreshness("broken", 3, null)]);
+
+		FreshnessCheck.RenderSummary([clean, new SkillFreshness("broken", 3, null)]).Should().NotContain("are current").And.Contain("1 could not be checked");
+		summary.Should().Contain("1 of 3 skills have stale claims (2 in all), 1 could not be checked.").And.Contain("| broken | run failed |");
+		summary.IndexOf("| worse |", StringComparison.Ordinal).Should().BeLessThan(summary.IndexOf("| a |", StringComparison.Ordinal));
+		summary.IndexOf("| a |", StringComparison.Ordinal).Should().BeLessThan(summary.IndexOf("| broken |", StringComparison.Ordinal));
+		FreshnessCheck.SummaryJson([clean, new SkillFreshness("broken", 3, null)])["skills"]!.AsArray()[1]!["failed"]!.GetValue<bool>().Should().BeTrue();
+	}
+
+	private sealed class Many : IDisposable
+	{
+		public Many(params string[] skills)
+		{
+			Dir = Directory.CreateTempSubdirectory("silk-fresh-many-");
+			foreach (var skill in skills)
+			{
+				var folder = Directory.CreateDirectory(Path.Combine(Dir.FullName, skill));
+				File.WriteAllText(Path.Combine(folder.FullName, "SKILL.md"), "# " + skill);
+			}
+		}
+
+		public DirectoryInfo Dir { get; }
+
+		public StringWriter Out { get; } = new();
+
+		public StringWriter Err { get; } = new();
+
+		public List<string> Prompts { get; } = [];
+
+		public int MostAtOnce { get; private set; }
+
+		private int running;
+
+		public async Task<int> Fresh(string[] skills, Func<string, Transcript> reply, string? accepted = null, int parallel = 1, string? output = null)
+		{
+			var cli = new SilkCli(
+				Out,
+				Err,
+				Dir.FullName,
+				_ => null,
+				_ => new FakeAgent(spec =>
+				{
+					lock (Prompts)
+						Prompts.Add(spec.Prompt);
+					var now = Interlocked.Increment(ref running);
+					lock (Prompts)
+						MostAtOnce = Math.Max(MostAtOnce, now);
+					Thread.Sleep(150);
+					Interlocked.Decrement(ref running);
+					return reply(spec.Prompt);
+				}),
+				_ => new FakeJudge(true)
+			);
+			return await cli.FreshnessAsync(skills, "fake", "https://docs.test/_mcp/", output, 10, 60, null, CancellationToken.None, null, accepted, parallel);
+		}
+
+		public string Path_(params string[] parts) => Path.Combine([Dir.FullName, ".silk", "freshness", .. parts]);
+
+		public void Dispose() => Dir.Delete(true);
+	}
+
+	private static Transcript StaleFor(string prompt) => Reply(Answer("stale", "Limited to 100 items per page.", prefix: "for " + prompt + "\n"), Docs(Page));
+
+	[Test]
+	public async Task Several_skills_get_a_folder_each_and_a_summary_and_the_worst_exit_code_wins()
+	{
+		using var env = new Many("alpha", "beta", "gamma");
+
+		var code = await env.Fresh(
+			["alpha", "beta", "gamma"],
+			prompt => prompt.Contains("`beta`", StringComparison.Ordinal)
+				? Reply("no json at all")
+				: prompt.Contains("`gamma`", StringComparison.Ordinal) ? new Transcript("raw", [], null, true, "boom") : StaleFor(prompt)
+		);
+
+		code.Should().Be(3, env.Err.ToString());
+		File.Exists(env.Path_("alpha", "freshness.json")).Should().BeTrue();
+		File.Exists(env.Path_("alpha", "transcript.json")).Should().BeTrue();
+		var summary = File.ReadAllText(env.Path_("summary.md"));
+		summary.Should().Contain("| alpha | 1 |").And.Contain("| gamma | run failed |");
+		env.Err.ToString().Should().Contain("gamma: the agent run failed").And.Contain("beta: could not read");
+		JsonNode.Parse(File.ReadAllText(env.Path_("summary.json")))!["skills"]!.AsArray().Should().HaveCount(3);
+	}
+
+	[Test]
+	public async Task A_stale_claim_that_is_accepted_does_not_fail_the_run_but_is_still_reported()
+	{
+		using var env = new Many("alpha");
+		File.WriteAllText(Path.Combine(env.Dir.FullName, "ok.json"), """[{"claim_contains":"perPage","reason":"known"}]""");
+
+		var code = await env.Fresh(["alpha"], StaleFor, accepted: "ok.json");
+
+		code.Should().Be(0, env.Err.ToString());
+		File.ReadAllText(env.Path_("alpha", "freshness.json")).Should().Contain("\"accepted\": \"known\"");
+		env.Out.ToString().Should().Contain("1 accepted");
+	}
+
+	[Test]
+	public async Task Skills_run_in_parallel_up_to_the_limit_and_one_at_a_time_by_default()
+	{
+		using var serial = new Many("a", "b", "c");
+		await serial.Fresh(["a", "b", "c"], StaleFor);
+		serial.MostAtOnce.Should().Be(1);
+
+		using var par = new Many("a", "b", "c");
+		await par.Fresh(["a", "b", "c"], StaleFor, parallel: 2);
+		par.MostAtOnce.Should().Be(2);
+		par.Prompts.Should().HaveCount(3);
+	}
+
+	[Test]
+	public async Task Skills_with_the_same_folder_name_are_told_apart_by_their_parent_folder()
+	{
+		using var env = new Many("cloud/onboarding", "elasticsearch/onboarding", "kibana/cases");
+
+		await env.Fresh(["cloud/onboarding", "elasticsearch/onboarding", "kibana/cases"], StaleFor);
+
+		File.Exists(env.Path_("cloud-onboarding", "freshness.json")).Should().BeTrue();
+		File.Exists(env.Path_("elasticsearch-onboarding", "freshness.json")).Should().BeTrue();
+		File.Exists(env.Path_("cases", "freshness.json")).Should().BeTrue();
+	}
+
+	[Test]
+	public async Task A_single_skill_writes_no_summary_and_bad_arguments_are_usage_errors()
+	{
+		using var env = new Many("alpha");
+		(await env.Fresh(["alpha"], StaleFor)).Should().Be(1);
+		File.Exists(env.Path_("alpha", "freshness.json")).Should().BeTrue();
+		File.Exists(env.Path_("summary.md")).Should().BeFalse();
+
+		File.WriteAllText(Path.Combine(env.Dir.FullName, "bad.json"), "{}");
+		(await env.Fresh(["alpha"], StaleFor, accepted: "bad.json")).Should().Be(2);
+		(await env.Fresh(["alpha"], StaleFor, accepted: "missing.json")).Should().Be(2);
+		(await env.Fresh(["alpha"], StaleFor, parallel: 0)).Should().Be(2);
+		(await env.Fresh([], StaleFor)).Should().Be(2);
+		(await env.Fresh(["alpha", "nope"], StaleFor)).Should().Be(2);
+		env.Err.ToString().Should().Contain("--accepted").And.Contain("--parallel").And.Contain("no SKILL.md");
 	}
 }

@@ -27,7 +27,29 @@ public enum FreshnessVerdict
 /// <param name="Quote">The documentation text the verdict rests on.</param>
 /// <param name="Explanation">Why, in the agent's words.</param>
 /// <param name="Note">What silk changed or could not confirm (for example a downgraded verdict), or null.</param>
-public sealed record FreshnessFinding(string Claim, string Location, string? DocUrl, FreshnessVerdict Verdict, string? Quote, string Explanation, string? Note);
+/// <param name="Accepted">Why a stale finding does not fail the run (it matched an accepted finding), or null.</param>
+public sealed record FreshnessFinding(
+	string Claim,
+	string Location,
+	string? DocUrl,
+	FreshnessVerdict Verdict,
+	string? Quote,
+	string Explanation,
+	string? Note,
+	string? Accepted = null
+);
+
+/// <summary>A stale finding a person has looked at and accepted, so it stops failing the run. It is still reported.</summary>
+/// <param name="Skill">The skill it applies to, or null for any.</param>
+/// <param name="ClaimContains">Text the finding's claim contains (case and whitespace ignored).</param>
+/// <param name="Reason">Why it is accepted.</param>
+public sealed record AcceptedFinding(string? Skill, string ClaimContains, string Reason);
+
+/// <summary>The outcome of checking one skill.</summary>
+/// <param name="Name">The name the skill is reported under.</param>
+/// <param name="ExitCode">0 ok, 1 stale claims not accepted or unreadable findings, 3 the run failed.</param>
+/// <param name="Findings">The findings, or null when the run failed.</param>
+public sealed record SkillFreshness(string Name, int ExitCode, IReadOnlyList<FreshnessFinding>? Findings);
 
 /// <summary>
 /// Checks a skill's claims against the current Elastic documentation. An agent with the docs MCP server reads the skill (as plain
@@ -139,13 +161,14 @@ public static class FreshnessCheck
 	public static string Render(string skillName, IReadOnlyList<FreshnessFinding> findings)
 	{
 		var sb = new StringBuilder();
-		var stale = findings.Count(f => f.Verdict == FreshnessVerdict.Stale);
+		var stale = findings.Count(f => f.Verdict == FreshnessVerdict.Stale && f.Accepted is null);
+		var acceptedCount = findings.Count(f => f.Accepted is not null);
 		var current = findings.Count(f => f.Verdict == FreshnessVerdict.Current);
-		var unverifiable = findings.Count - stale - current;
+		var unverifiable = findings.Count - stale - acceptedCount - current;
 		sb.AppendLine(CultureInfo.InvariantCulture, $"# Freshness: {skillName}").AppendLine();
 		sb.AppendLine(
 			CultureInfo.InvariantCulture,
-			$"**{stale} stale**, {current} current, {unverifiable} unverifiable ({findings.Count} claims checked)."
+			$"**{stale} stale**, {(acceptedCount > 0 ? $"{acceptedCount} accepted, " : "")}{current} current, {unverifiable} unverifiable ({findings.Count} claims checked)."
 		).AppendLine();
 		sb.AppendLine(
 			"Verdicts rest on quotes silk found in the documentation results the agent received; a verdict without one is shown as unverifiable."
@@ -165,6 +188,8 @@ public static class FreshnessCheck
 					sb.AppendLine(CultureInfo.InvariantCulture, $"  - docs: \"{f.Quote.ReplaceLineEndings(" ")}\"{(f.DocUrl is null ? "" : $" ({f.DocUrl})")}");
 				if (f.Note is not null)
 					sb.AppendLine(CultureInfo.InvariantCulture, $"  - note: {f.Note}");
+				if (f.Accepted is not null)
+					sb.AppendLine(CultureInfo.InvariantCulture, $"  - accepted: {f.Accepted}");
 			}
 
 			sb.AppendLine();
@@ -180,7 +205,8 @@ public static class FreshnessCheck
 		new()
 		{
 			["skill"] = skillName,
-			["stale"] = findings.Count(f => f.Verdict == FreshnessVerdict.Stale),
+			["stale"] = findings.Count(f => f.Verdict == FreshnessVerdict.Stale && f.Accepted is null),
+			["accepted"] = findings.Count(f => f.Accepted is not null),
 			["current"] = findings.Count(f => f.Verdict == FreshnessVerdict.Current),
 			["unverifiable"] = findings.Count(f => f.Verdict == FreshnessVerdict.Unverifiable),
 			["findings"] = new JsonArray([
@@ -195,8 +221,101 @@ public static class FreshnessCheck
 							["quote"] = f.Quote,
 							["explanation"] = f.Explanation,
 							["note"] = f.Note,
+							["accepted"] = f.Accepted,
 						}
 				),
+			]),
+		};
+
+	/// <summary>Reads accepted findings: a JSON array of <c>{"skill"?, "claim_contains", "reason"}</c>.</summary>
+	/// <exception cref="FormatException">The text is not that array, or an entry lacks a claim or a reason.</exception>
+	public static IReadOnlyList<AcceptedFinding> LoadAccepted(string json)
+	{
+		JsonNode? root;
+		try
+		{
+			root = JsonNode.Parse(json);
+		}
+		catch (JsonException e)
+		{
+			throw new FormatException("not valid JSON: " + e.Message, e);
+		}
+
+		if (root is not JsonArray array)
+			throw new FormatException("expected a JSON array of {\"skill\", \"claim_contains\", \"reason\"}.");
+		List<AcceptedFinding> list = [];
+		for (var i = 0; i < array.Count; i++)
+		{
+			var o = array[i] as JsonObject ?? throw new FormatException($"entry {i} is not an object.");
+			var contains = Str(o["claim_contains"]) ?? throw new FormatException($"entry {i} has no claim_contains.");
+			var reason = Str(o["reason"]) ?? throw new FormatException($"entry {i} has no reason: say why it is accepted.");
+			list.Add(new AcceptedFinding(Str(o["skill"]), contains, reason));
+		}
+
+		return list;
+	}
+
+	/// <summary>Marks the stale findings that match an accepted finding, so they are reported but no longer fail the run.</summary>
+	public static IReadOnlyList<FreshnessFinding> ApplyAccepted(
+		string skillName,
+		IReadOnlyList<FreshnessFinding> findings,
+		IReadOnlyList<AcceptedFinding> accepted
+	) =>
+		accepted.Count == 0
+			? findings
+			: [
+				.. findings.Select(f =>
+				{
+					if (f.Verdict != FreshnessVerdict.Stale)
+						return f;
+					var hit = accepted.FirstOrDefault(
+						a => (a.Skill is null || string.Equals(a.Skill, skillName, StringComparison.OrdinalIgnoreCase)) && Normalize(f.Claim).Contains(
+							Normalize(a.ClaimContains),
+							StringComparison.Ordinal
+						)
+					);
+					return hit is null ? f : f with { Accepted = hit.Reason };
+				}),
+			];
+
+	/// <summary>The report over several skills: one line each, and whether everything is current.</summary>
+	public static string RenderSummary(IReadOnlyList<SkillFreshness> skills)
+	{
+		var sb = new StringBuilder("# Freshness summary\n\n");
+		var stale = skills.Sum(s => s.Findings?.Count(f => f.Verdict == FreshnessVerdict.Stale && f.Accepted is null) ?? 0);
+		var failed = skills.Count(s => s.Findings is null);
+		var headline = stale == 0 && failed == 0
+			? $"All {skills.Count} skills are current: no stale claims."
+			: $"{skills.Count(s => s.Findings?.Any(f => f.Verdict == FreshnessVerdict.Stale && f.Accepted is null) == true)} of {skills.Count} skills have stale claims ({stale} in all){(failed > 0 ? $", {failed} could not be checked" : "")}.";
+		sb.AppendLine(headline).AppendLine();
+		sb.AppendLine("| Skill | Stale | Accepted | Current | Unverifiable |").AppendLine("|---|---|---|---|---|");
+		foreach (var s in skills.OrderByDescending(s => s.Findings?.Count(f => f.Verdict == FreshnessVerdict.Stale && f.Accepted is null) ?? -1).ThenBy(
+			s => s.Name,
+			StringComparer.Ordinal
+		))
+		{
+			if (s.Findings is null)
+			{
+				sb.AppendLine(CultureInfo.InvariantCulture, $"| {s.Name} | run failed | | | |");
+				continue;
+			}
+
+			var f = s.Findings;
+			sb.AppendLine(
+				CultureInfo.InvariantCulture,
+				$"| {s.Name} | {f.Count(x => x.Verdict == FreshnessVerdict.Stale && x.Accepted is null)} | {f.Count(x => x.Accepted is not null)} | {f.Count(x => x.Verdict == FreshnessVerdict.Current)} | {f.Count(x => x.Verdict == FreshnessVerdict.Unverifiable)} |"
+			);
+		}
+
+		return sb.ToString();
+	}
+
+	/// <summary>Every skill's counts and findings in one file.</summary>
+	public static JsonObject SummaryJson(IReadOnlyList<SkillFreshness> skills) =>
+		new()
+		{
+			["skills"] = new JsonArray([
+				.. skills.Select(s => (JsonNode?)(s.Findings is null ? new JsonObject { ["skill"] = s.Name, ["failed"] = true } : ToJson(s.Name, s.Findings)))
 			]),
 		};
 
