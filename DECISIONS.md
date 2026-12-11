@@ -747,3 +747,24 @@ page, and keeps silk's violet accent.
   files), and annotate only stale claims that are not accepted: GitHub shows ten per step, so noise would hide the real ones.
 - Mutated on purpose: the error level, the suppression, the `..` rule, annotating accepted claims, the fingerprint's skill, listing
   unverifiable claims by default and the invocation's success flag each failed a test.
+
+## Freshness of the sources a skill cites
+
+- **The cited pages are checked without a model.** The old weekly freshness prompt began from each skill's References or Sources; the new
+  check does too, but a page that is gone or has moved needs no judgement, only an HTTP request. A 404 or 410 is a stale source and fails
+  the run like any stale claim (and can be accepted the same way, by a substring of `cites the source <url>`).
+- **Moved is its own verdict and never fails a run.** A redirect to another path is real drift (run on the sandbox's 40 skills it found
+  40 `/docs/api/doc/kibana/...` pages now served at `/docs/api/kibana/...`) but not breakage, so it is a warning: a `::warning`
+  annotation, a SARIF `warning`, a `moved` count. A trailing slash, a fragment or host case is the same page, not a move.
+- **Unreachable is not stale.** A timeout, a network failure or a 5xx says nothing about the page, so it is unverifiable, not a failure of
+  the skill. A 405 counts as the page existing: the MCP endpoint a skill cites does not serve GET.
+- **Redirects are followed by hand** (up to 5, relative `Location` resolved) with a handler that does not follow them itself, because
+  following them silently hides exactly the moved pages this finds.
+- **Only elastic.co by default.** Other hosts are not the documentation the skill claims to follow, and fetching every host a skill
+  mentions is a surprising thing for a check to do; `--check-links all` opts in and `none` opts out. Only the URL itself is requested.
+- **The agent is given the cited elastic.co pages to read first**, which is what the old prompt did, so its claims are checked against the
+  pages the skill was written from before it goes looking.
+- Not done: asking the agent whether a cited page is still the best source (the old prompt's `find_related_docs` step). That is a
+  judgement with no quote to verify, which this check refuses to accept.
+- Mutated on purpose: the 404 and 410 rules, the 405 rule, the trailing-slash and fragment rules, the placeholder filter, the link findings
+  reaching the report and the cited pages reaching the prompt each failed a test.

@@ -18,6 +18,9 @@ public static partial class FreshnessReports
 	/// <summary>The SARIF rule for a stale claim.</summary>
 	public const string StaleRule = "silk.freshness.stale";
 
+	/// <summary>The SARIF rule for a cited page that has moved.</summary>
+	public const string MovedRule = "silk.freshness.moved";
+
 	/// <summary>The SARIF rule for a claim that could not be verified.</summary>
 	public const string UnverifiableRule = "silk.freshness.unverifiable";
 
@@ -97,6 +100,7 @@ public static partial class FreshnessReports
 				var rule = finding.Verdict switch
 				{
 					FreshnessVerdict.Stale => StaleRule,
+					FreshnessVerdict.Moved => MovedRule,
 					FreshnessVerdict.Unverifiable when includeUnverifiable => UnverifiableRule,
 					_ => null,
 				};
@@ -107,7 +111,12 @@ public static partial class FreshnessReports
 				var result = new JsonObject
 				{
 					["ruleId"] = rule,
-					["level"] = rule == StaleRule ? "error" : "note",
+					["level"] = rule switch
+					{
+						StaleRule => "error",
+						MovedRule => "warning",
+						_ => "note"
+					},
 					["message"] = new JsonObject { ["text"] = Message(skill.Name, finding) },
 					["locations"] = new JsonArray(new JsonObject
 					{
@@ -145,6 +154,7 @@ public static partial class FreshnessReports
 								"Stale claim",
 								"A skill says something the current Elastic documentation contradicts, shown by a quote silk found in the documentation."
 							),
+							Rule(MovedRule, "Moved source", "A page the skill cites as a source now answers at another address."),
 							Rule(UnverifiableRule, "Unverifiable claim", "A skill's claim could not be confirmed or contradicted from the documentation.")
 						),
 					},
@@ -159,7 +169,7 @@ public static partial class FreshnessReports
 		};
 	}
 
-	/// <summary>The <c>::error</c> annotations for the stale claims that are not accepted, one each, and a <c>::error</c> for a skill that could not be checked.</summary>
+	/// <summary>The <c>::error</c> annotations for the stale claims that are not accepted, a <c>::warning</c> for each cited page that moved, and a <c>::error</c> for a skill that could not be checked.</summary>
 	/// <param name="skills">The skills' outcomes.</param>
 	/// <param name="fileOf">The file for an annotation: relative to the repository, or null when outside it.</param>
 	public static IReadOnlyList<string> Annotations(IReadOnlyList<SkillFreshness> skills, Func<string, string?> fileOf)
@@ -175,13 +185,17 @@ public static partial class FreshnessReports
 				continue;
 			}
 
-			foreach (var finding in skill.Findings.Where(f => f.Verdict == FreshnessVerdict.Stale && f.Accepted is null))
+			foreach (var finding in skill.Findings.Where(
+				f => (f.Verdict == FreshnessVerdict.Stale && f.Accepted is null) || f.Verdict == FreshnessVerdict.Moved
+			))
 			{
 				var spot = skill.Directory is null ? new Spot("SKILL.md", 1) : Locate(skill.Directory, finding);
 				var file = fileOf(skill.Directory is null ? spot.File : Path.Combine(skill.Directory, spot.File));
 				var properties = (file is null ? "" : $"file={GitHubActions.EscapeProperty(file)},line={spot.Line.ToString(CultureInfo.InvariantCulture)},") +
-					$"title={GitHubActions.EscapeProperty("silk freshness: " + skill.Name + " is stale")}";
-				commands.Add($"::error {properties}::{GitHubActions.EscapeData(Message(skill.Name, finding))}");
+					$"title={GitHubActions.EscapeProperty("silk freshness: " + skill.Name + (finding.Verdict == FreshnessVerdict.Moved ? " cites a moved page" : " is stale"))}";
+				commands.Add(
+					$"::{(finding.Verdict == FreshnessVerdict.Moved ? "warning" : "error")} {properties}::{GitHubActions.EscapeData(Message(skill.Name, finding))}"
+				);
 			}
 		}
 

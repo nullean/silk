@@ -38,7 +38,8 @@ internal sealed class SilkCli(
 	Func<string, IAgentRunner?> createAgent,
 	Func<JudgeChoice, IJudge> createJudge,
 	Func<JudgeChoice, SimulatorSpec?, IUserSimulator>? createSimulator = null,
-	Func<JudgeChoice, int, IChatClient>? createChat = null
+	Func<JudgeChoice, int, IChatClient>? createChat = null,
+	Func<HttpMessageHandler>? createLinkHandler = null
 )
 {
 	/// <summary>Lists a suite's scenarios.</summary>
@@ -714,9 +715,16 @@ internal sealed class SilkCli(
 		string? acceptedFile = null,
 		int parallel = 1,
 		string? sarifFile = null,
-		bool sarifUnverifiable = false
+		bool sarifUnverifiable = false,
+		string checkLinks = "elastic"
 	)
 	{
+		if (checkLinks is not ("elastic" or "all" or "none"))
+		{
+			error.WriteLine($"--check-links '{checkLinks}' is not elastic, all or none.");
+			return ExitCode.Usage;
+		}
+
 		string? context = null;
 		if (contextFile is not null)
 		{
@@ -793,6 +801,11 @@ internal sealed class SilkCli(
 		var results = new Freshness.SkillFreshness?[skills.Count];
 		var gate = new SemaphoreSlim(parallel);
 		var write = new object();
+		using var http = checkLinks == "none"
+			? null
+			: new HttpClient(createLinkHandler?.Invoke() ?? new SocketsHttpHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
+		http?.DefaultRequestHeaders.UserAgent.ParseAdd("silk-freshness");
+		Func<Uri, bool> includeLink = checkLinks == "all" ? u => u.Scheme is "http" or "https" : Freshness.SourceLinks.IsElastic;
 		await Task.WhenAll(skills.Select((skill, index) => Task.Run(async () =>
 		{
 			await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -812,6 +825,8 @@ internal sealed class SilkCli(
 					agentModel,
 					context,
 					accepted,
+					http,
+					includeLink,
 					o,
 					e,
 					cancellationToken
@@ -914,6 +929,8 @@ internal sealed class SilkCli(
 		string? agentModel,
 		string? context,
 		IReadOnlyList<Freshness.AcceptedFinding> accepted,
+		HttpClient? http,
+		Func<Uri, bool> includeLink,
 		TextWriter o,
 		TextWriter e,
 		CancellationToken cancellationToken
@@ -924,11 +941,22 @@ internal sealed class SilkCli(
 		try
 		{
 			CopySkill(skill, copy);
+			var links = Freshness.SourceLinks.Extract(skill, includeLink);
+			var cited = Freshness.SourceLinks.Extract(skill, Freshness.SourceLinks.IsElastic).Select(l => l.Url).ToList();
+			IReadOnlyList<Freshness.FreshnessFinding> linkFindings = [];
+			if (http is not null && links.Count > 0)
+			{
+				o.WriteLine($"checking {links.Count} cited page(s) of {name}...");
+				linkFindings = Freshness.SourceLinks.ToFindings(
+					await Freshness.SourceLinks.CheckAsync(links, http, 8, cancellationToken).ConfigureAwait(false)
+				);
+			}
+
 			var server = new ResolvedMcpServer(DocsServerName, "http", docsUrl, null, [], new Dictionary<string, string>(), new Dictionary<string, string>());
 			o.WriteLine($"checking {name} against {docsUrl} with {agent.Name}...");
 			var transcript = await agent.RunAsync(
 				new TrialSpec(
-					Freshness.FreshnessCheck.BuildPrompt(name, "skill/" + name, context),
+					Freshness.FreshnessCheck.BuildPrompt(name, "skill/" + name, context, cited),
 					workspace,
 					[server],
 					maxTurns,
@@ -955,7 +983,7 @@ internal sealed class SilkCli(
 
 			var findings = Freshness.FreshnessCheck.ApplyAccepted(
 				name,
-				Freshness.FreshnessCheck.Evaluate(transcript.FinalAnswer, transcript.ToolCalls, DocsServerName),
+				[.. Freshness.FreshnessCheck.Evaluate(transcript.FinalAnswer, transcript.ToolCalls, DocsServerName), .. linkFindings],
 				accepted
 			);
 			File.WriteAllText(

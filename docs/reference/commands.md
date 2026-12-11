@@ -54,7 +54,7 @@ criterion before the suite is trusted. Exit 1 when the model's reply cannot be m
 
 ## freshness
 
-`silk freshness <skill>... [--agent claude] [--docs-url https://www.elastic.co/docs/_mcp/] [--output <folder>] [--max-turns 40] [--timeout-seconds 900] [--agent-model <model>] [--context <file>] [--accepted <file>] [--parallel <n>] [--sarif <file>] [--sarif-unverifiable]`:
+`silk freshness <skill>... [--agent claude] [--docs-url https://www.elastic.co/docs/_mcp/] [--output <folder>] [--max-turns 40] [--timeout-seconds 900] [--agent-model <model>] [--context <file>] [--accepted <file>] [--parallel <n>] [--sarif <file>] [--sarif-unverifiable] [--check-links elastic|all|none]`:
 check whether what a skill tells an agent is still true according to the current Elastic documentation. An agent with the
 documentation MCP server (public, no credentials) reads a **copy** of the skill, as plain files rather than an activated skill and
 without its `tests/` folder, and reports one finding per claim it checked: endpoints, parameters, commands, names, limits.
@@ -78,6 +78,13 @@ folders in different groups) are reported as `<parent>-<name>`. The exit code is
 `[{"skill": "kibana-cases", "claim_contains": "elastic es", "reason": "alias of elastic stack es"}]`. `skill` is optional (any skill),
 `claim_contains` ignores case and whitespace, and `reason` is required. An accepted finding is still reported, marked accepted, but no
 longer fails the run, so a weekly job fails on what is new instead of on what is known.
+
+**Cited sources.** The pages a skill cites (`SKILL.md` and `references/*.md`, one check per URL, placeholders like `{id}` left out) are
+fetched over plain HTTP, with no model and nothing from the skill's content sent: a page that is gone (404, 410) is a **stale** finding
+and fails the run (an accepted one does not), a page that answers at another address after a redirect is **moved** (a warning, never a
+failure), and one that could not be checked (a timeout, a server error) is unverifiable. A trailing slash or a fragment is not a move.
+`--check-links` chooses which hosts: `elastic` (the default: elastic.co and its subdomains), `all`, or `none`. The agent is also told the
+elastic.co pages the skill cites and reads them first.
 
 **SARIF and annotations.** `--sarif <file>` also writes the findings as SARIF 2.1.0 (validated against the official schema), which GitHub
 code scanning, VS Code and most editors read: every stale claim is an `error` at the file and line it is in, an accepted one carries a
