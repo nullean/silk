@@ -213,13 +213,54 @@ public static class FreshnessCheck
 		return open >= 0 && close > open ? answer[open..(close + 1)] : null;
 	}
 
-	/// <summary>Whitespace and case do not decide whether a quote was seen; the words do.</summary>
-	private static string Normalize(string s)
+	/// <summary>
+	/// Only the words decide whether a quote was seen, so case, whitespace, typographic quotes, markdown marks and JSON escapes do not.
+	/// The documentation server returns text with escapes such as <c>\u0027</c> or <c>\n</c> that the agent, quoting what it read, writes
+	/// as the plain character; both sides are brought to the same form.
+	/// </summary>
+	internal static string Normalize(string s)
 	{
 		var sb = new StringBuilder(s.Length);
 		var space = false;
-		foreach (var c in s)
+		for (var i = 0; i < s.Length; i++)
 		{
+			var c = s[i];
+			if (c == '\\')
+			{
+				// A run of backslashes then u+4 hex digits is a JSON escape (a doubled one when the result was itself serialised).
+				var j = i;
+				while (j < s.Length && s[j] == '\\')
+					j++;
+				if (j < s.Length && s[j] == 'u' && TryHex(s, j + 1, out var code))
+				{
+					c = (char)code;
+					i = j + 4;
+				}
+				else if (j < s.Length && s[j] is 'n' or 'r' or 't')
+				{
+					c = ' ';
+					i = j;
+				}
+				else if (j < s.Length && s[j] == '"')
+				{
+					c = '"';
+					i = j;
+				}
+				else
+				{
+					i = j - 1;
+					continue;
+				}
+			}
+
+			c = c switch
+			{
+				'\u2019' or '\u2018' => '\'',
+				'\u201C' or '\u201D' => '"',
+				_ => c,
+			};
+			if (c is '`' or '*')
+				continue;
 			if (char.IsWhiteSpace(c))
 			{
 				space = sb.Length > 0;
@@ -233,6 +274,12 @@ public static class FreshnessCheck
 		}
 
 		return sb.ToString();
+	}
+
+	private static bool TryHex(string s, int start, out int code)
+	{
+		code = 0;
+		return start + 4 <= s.Length && int.TryParse(s.AsSpan(start, 4), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out code);
 	}
 
 	private static string? Str(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s) ? s.Trim() : null;
