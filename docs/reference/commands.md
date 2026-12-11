@@ -54,7 +54,7 @@ criterion before the suite is trusted. Exit 1 when the model's reply cannot be m
 
 ## freshness
 
-`silk freshness <skill> [--agent claude] [--docs-url https://www.elastic.co/docs/_mcp/] [--output <folder>] [--max-turns 40] [--timeout-seconds 900] [--agent-model <model>]`:
+`silk freshness <skill> [--agent claude] [--docs-url https://www.elastic.co/docs/_mcp/] [--output <folder>] [--max-turns 40] [--timeout-seconds 900] [--agent-model <model>] [--context <file>]`:
 check whether what a skill tells an agent is still true according to the current Elastic documentation. An agent with the
 documentation MCP server (public, no credentials) reads a **copy** of the skill, as plain files rather than an activated skill and
 without its `tests/` folder, and reports one finding per claim it checked: endpoints, parameters, commands, names, limits.
@@ -64,6 +64,10 @@ results the documentation server actually returned (not the skill's own files, n
 matter, and a quote under 12 characters is too short to count). A verdict whose quote is not found becomes `unverifiable`, with a note
 saying why. Writes `freshness.json`, `freshness.md` and `transcript.json` to `.silk/freshness/{skill}`. Exit 1 when a claim is `stale`
 (or the findings cannot be read), 3 when the agent run or the documentation server failed. One agent run; a long skill uses many tool calls.
+
+`--context <file>` hands the agent guidance that, unlike the skill's files, it trusts: facts already known (`elastic es` is an alias of
+`elastic stack es`, an internal API the docs do not cover) and what not to report. It never replaces evidence: a verdict still needs
+a quote from a documentation result. A skill with no claims about product behavior (a purely procedural one) yields an empty report.
 
 ## import-evals
 

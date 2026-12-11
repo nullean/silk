@@ -708,9 +708,23 @@ internal sealed class SilkCli(
 		int maxTurns,
 		int timeoutSeconds,
 		string? agentModel,
-		CancellationToken cancellationToken
+		CancellationToken cancellationToken,
+		string? contextFile = null
 	)
 	{
+		string? context = null;
+		if (contextFile is not null)
+		{
+			var contextPath = Path.GetFullPath(contextFile, currentDirectory);
+			if (!File.Exists(contextPath))
+			{
+				error.WriteLine($"--context file not found: {contextPath}");
+				return ExitCode.Usage;
+			}
+
+			context = File.ReadAllText(contextPath);
+		}
+
 		var skill = Path.GetFullPath(skillDirectory, currentDirectory).TrimEnd(Path.DirectorySeparatorChar);
 		if (!File.Exists(Path.Combine(skill, "SKILL.md")))
 		{
@@ -742,7 +756,7 @@ internal sealed class SilkCli(
 			output.WriteLine($"checking {name} against {docsUrl} with {agent.Name}...");
 			var transcript = await agent.RunAsync(
 				new TrialSpec(
-					Freshness.FreshnessCheck.BuildPrompt(name, "skill/" + name),
+					Freshness.FreshnessCheck.BuildPrompt(name, "skill/" + name, context),
 					workspace,
 					[server],
 					maxTurns,
