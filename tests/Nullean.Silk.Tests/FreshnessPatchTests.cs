@@ -24,7 +24,8 @@ public class FreshnessPatchTests
 
 		public string Path_ => Dir.FullName;
 
-		public string Read(string file = "SKILL.md") => File.ReadAllText(Path.Combine(Dir.FullName, file));
+		// git on Windows may check the patched file out with CRLF line endings; the content is what is compared.
+		public string Read(string file = "SKILL.md") => File.ReadAllText(Path.Combine(Dir.FullName, file)).Replace("\r\n", "\n", StringComparison.Ordinal);
 
 		public void Dispose() => Dir.Delete(true);
 	}
