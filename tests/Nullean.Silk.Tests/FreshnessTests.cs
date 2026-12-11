@@ -1,3 +1,4 @@
+using System.Net.Http;
 using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using Nullean.Silk.Cli;
@@ -422,7 +423,9 @@ public class FreshnessTests
 			string? output = null,
 			string? sarif = null,
 			bool sarifUnverifiable = false,
-			Func<string, string?>? environment = null
+			Func<string, string?>? environment = null,
+			string checkLinks = "elastic",
+			Func<HttpMessageHandler>? links = null
 		)
 		{
 			var cli = new SilkCli(
@@ -441,7 +444,8 @@ public class FreshnessTests
 					Interlocked.Decrement(ref running);
 					return reply(spec.Prompt);
 				}),
-				_ => new FakeJudge(true)
+				_ => new FakeJudge(true),
+				createLinkHandler: links
 			);
 			return await cli.FreshnessAsync(
 				skills,
@@ -456,7 +460,8 @@ public class FreshnessTests
 				accepted,
 				parallel,
 				sarif,
-				sarifUnverifiable
+				sarifUnverifiable,
+				checkLinks
 			);
 		}
 
@@ -589,5 +594,71 @@ public class FreshnessTests
 		using var plain = new Many("alpha");
 		await plain.Fresh(["alpha"], StaleFor);
 		plain.Out.ToString().Should().NotContain("::error");
+	}
+
+	private static Func<string, Transcript> NoFindings => _ => Reply("```json\n{\"findings\":[]}\n```");
+
+	private static void LinkSkill(Many env) =>
+		File.WriteAllText(
+			Path.Combine(env.Dir.FullName, "alpha", "SKILL.md"),
+			"# a\nSee https://www.elastic.co/docs/gone and https://www.elastic.co/docs/old and https://www.elastic.co/docs/fine and https://example.com/other\n"
+		);
+
+	private static HttpResponseMessage LinkPage(Uri u) => u.AbsolutePath switch
+	{
+		"/docs/gone" => SourceLinksTests.Status(System.Net.HttpStatusCode.NotFound),
+		"/docs/old" => SourceLinksTests.Status(System.Net.HttpStatusCode.MovedPermanently, "/docs/new"),
+		_ => SourceLinksTests.Status(System.Net.HttpStatusCode.OK),
+	};
+
+	[Test]
+	public async Task A_gone_source_fails_the_run_a_moved_one_does_not_and_the_agent_is_told_the_cited_pages()
+	{
+		using var env = new Many("alpha");
+		LinkSkill(env);
+		var handler = new SourceLinksTests.Handler(LinkPage);
+
+		var code = await env.Fresh(["alpha"], NoFindings, links: () => handler);
+
+		code.Should().Be(1, env.Err.ToString());
+		var report = File.ReadAllText(env.Path_("alpha", "freshness.md"));
+		report
+			.Should()
+			.Contain("**1 stale**, 1 moved")
+			.And
+			.Contain("cites the source `https://www.elastic.co/docs/gone`")
+			.And
+			.Contain("moved to https://www.elastic.co/docs/new");
+		handler.Seen.Select(u => u.Host).Should().NotContain("example.com");
+		env.Prompts.Single().Should().Contain("- https://www.elastic.co/docs/gone").And.Contain("- https://www.elastic.co/docs/fine");
+	}
+
+	[Test]
+	public async Task Link_checking_can_cover_every_host_or_be_turned_off_and_an_unknown_choice_is_a_usage_error()
+	{
+		using var env = new Many("alpha");
+		LinkSkill(env);
+		var all = new SourceLinksTests.Handler(LinkPage);
+		await env.Fresh(["alpha"], NoFindings, checkLinks: "all", links: () => all);
+		all.Seen.Select(u => u.Host).Should().Contain("example.com");
+
+		var none = new SourceLinksTests.Handler(LinkPage);
+		(await env.Fresh(["alpha"], NoFindings, checkLinks: "none", links: () => none)).Should().Be(0);
+		none.Seen.Should().BeEmpty();
+
+		(await env.Fresh(["alpha"], NoFindings, checkLinks: "some")).Should().Be(2);
+		env.Err.ToString().Should().Contain("--check-links 'some'");
+	}
+
+	[Test]
+	public async Task A_gone_source_can_be_accepted_like_any_stale_claim()
+	{
+		using var env = new Many("alpha");
+		LinkSkill(env);
+		File.WriteAllText(Path.Combine(env.Dir.FullName, "ok.json"), """[{"claim_contains":"docs/gone","reason":"removed on purpose"}]""");
+
+		var code = await env.Fresh(["alpha"], NoFindings, accepted: "ok.json", links: () => new SourceLinksTests.Handler(LinkPage));
+
+		code.Should().Be(0, env.Err.ToString());
 	}
 }
