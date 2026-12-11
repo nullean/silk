@@ -161,6 +161,7 @@ namespace Nullean.Silk.Cli
 		/// <param name="maxTurns">The agent's turn limit.</param>
 		/// <param name="timeoutSeconds">The agent run's time limit.</param>
 		/// <param name="agentModel">The model the agent uses. See run.</param>
+		/// <param name="context">A file of guidance for the agent: facts already known (an alias the docs do not show, an internal API) and what not to report. Trusted, unlike the skill; it never replaces the quote a verdict needs.</param>
 		public static async Task<int> Freshness(
 			[Argument] string skill,
 			string agent = "claude",
@@ -168,8 +169,12 @@ namespace Nullean.Silk.Cli
 			string? output = null,
 			int maxTurns = 40,
 			int timeoutSeconds = 900,
-			string? agentModel = null
-		) => await Cli().FreshnessAsync(skill, agent, docsUrl, output, maxTurns, timeoutSeconds, agentModel, CancellationToken.None).ConfigureAwait(false);
+			string? agentModel = null,
+			string? context = null
+		) =>
+			await Cli()
+				.FreshnessAsync(skill, agent, docsUrl, output, maxTurns, timeoutSeconds, agentModel, CancellationToken.None, context)
+				.ConfigureAwait(false);
 
 		/// <summary>List the agents silk can drive, whether each is installed (its --version is asked), its transport and its skills directory.</summary>
 		public static async Task<int> Agents() =>

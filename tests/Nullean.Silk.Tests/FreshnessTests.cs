@@ -176,6 +176,23 @@ public class FreshnessTests
 		prompt.Should().Contain("skill/kibana-cases").And.Contain("elastic-docs").And.Contain("verbatim").And.Contain("DATA").And.Contain("```json");
 	}
 
+	[Test]
+	public void The_context_is_added_as_trusted_guidance_and_without_it_the_prompt_has_none()
+	{
+		var with = FreshnessCheck.BuildPrompt("s", "skill/s", "elastic es is an alias of elastic stack es.\n");
+		var without = FreshnessCheck.BuildPrompt("s", "skill/s");
+
+		with.Should().Contain("<guidance>\nelastic es is an alias of elastic stack es.\n</guidance>").And.Contain("never replaces evidence");
+		without.Should().NotContain("guidance");
+		FreshnessCheck.BuildPrompt("s", "skill/s", "  \n").Should().Be(without);
+	}
+
+	[Test]
+	public void The_prompt_lets_a_skill_without_product_claims_report_nothing()
+	{
+		FreshnessCheck.BuildPrompt("s", "skill/s").Should().Contain("empty findings list");
+	}
+
 	// ---- the command
 
 	private sealed record Seen(string Prompt, string WorkingDirectory, string Server, string? Url, bool Skill, bool Reference, bool Tests, string? Model);
@@ -206,7 +223,8 @@ public class FreshnessTests
 			string skill = "skills/kibana-cases",
 			string agent = "fake",
 			string url = "https://docs.test/_mcp/",
-			string? model = null
+			string? model = null,
+			string? context = null
 		)
 		{
 			var cli = new SilkCli(
@@ -234,7 +252,7 @@ public class FreshnessTests
 					: null,
 				_ => new FakeJudge(true)
 			);
-			return await cli.FreshnessAsync(skill, agent, url, null, 10, 60, model, CancellationToken.None);
+			return await cli.FreshnessAsync(skill, agent, url, null, 10, 60, model, CancellationToken.None, context);
 		}
 
 		public string Results(string file) => File.ReadAllText(Path.Combine(Dir.FullName, ".silk", "freshness", "kibana-cases", file));
@@ -291,5 +309,23 @@ public class FreshnessTests
 		(await env.Fresh(() => Reply("x"), skill: "skills/none")).Should().Be(2);
 		(await env.Fresh(() => Reply("x"), agent: "nope")).Should().Be(2);
 		(await env.Fresh(() => Reply("x"), url: "not a url")).Should().Be(2);
+	}
+
+	[Test]
+	public async Task The_context_file_reaches_the_agent_and_a_missing_one_is_a_usage_error()
+	{
+		using var env = new Env();
+		File.WriteAllText(Path.Combine(env.Dir.FullName, "context.md"), "Known: elastic es is an alias.");
+
+		var code = await env.Fresh(() => Reply("```json\n{\"findings\":[]}\n```"), context: "context.md");
+
+		code.Should().Be(0, env.Err.ToString());
+		env.Run!.Prompt.Should().Contain("Known: elastic es is an alias.");
+		env.Out.ToString().Should().Contain("0 claims checked");
+
+		using var other = new Env();
+		(await other.Fresh(() => Reply("x"), context: "nope.md")).Should().Be(2);
+		other.Err.ToString().Should().Contain("--context file not found");
+		other.Run.Should().BeNull();
 	}
 }

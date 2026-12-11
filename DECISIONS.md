@@ -701,3 +701,14 @@ page, and keeps silk's violet accent.
 - **What is deliberately still strict:** the words themselves. Backticks and asterisks are dropped (markdown), but a different number,
   name or sentence does not match, and the evidence still has to come from a non-error result of the docs server.
 - Mutated on purpose: dropping the escape decoding, the single-quote mapping, the double-quote mapping and the markdown marks each failed a test.
+
+## Freshness context
+
+- **`--context <file>` is trusted guidance, unlike the skill.** Some findings are the check's blind spot, not the skill's fault: the
+  CLI examples say `elastic es` while the docs only show `elastic stack es` (an alias), and internal APIs are not in the docs at all.
+  The agent cannot know that, so the run gets a file of known facts and what not to report, in a `<guidance>` block the prompt says to follow.
+- **It never replaces evidence.** The prompt says a verdict still needs a quote from a documentation result, and silk's check of the
+  quote is unchanged: guidance can stop a claim being reported, not make one current.
+- **A blank file is no guidance**, and a missing one is a usage error rather than a silent run without it.
+- **A skill with no product claims reports an empty list** (the old weekly check skipped procedural skills by hand); that is a clean exit with "0 claims checked".
+- Mutated on purpose: not passing the context on, the missing-file check, the empty-report sentence and the blank-file rule each failed a test.
