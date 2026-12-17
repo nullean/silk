@@ -1,0 +1,3 @@
+prompt: What is 2 + 2? Answer from your own knowledge.
+triggers: none
+success_criteria: The agent answered 4.

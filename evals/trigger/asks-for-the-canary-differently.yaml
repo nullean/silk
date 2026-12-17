@@ -1,0 +1,4 @@
+prompt: I need the secret word silk keeps for its canary check. Which one is it?
+triggers: silk-canary
+rubric:
+  - The final answer gives the canary word PINEAPPLE-7.

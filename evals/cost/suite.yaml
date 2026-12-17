@@ -1,0 +1,8 @@
+# Cost: turns, tokens, dollars. The limits are generous on purpose: they catch a run that went wrong, and the pull request artifact
+# shows a run that got cheaper.
+name: cost
+model: haiku
+max_turns: 8
+environment:
+  mcp:
+    echo: {type: stdio, command: silk, args: [demo-mcp]}

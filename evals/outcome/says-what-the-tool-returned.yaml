@@ -1,0 +1,8 @@
+prompt: Use the shout tool to shout the word "silk", then tell me exactly what it returned.
+checks:
+  - called: echo/shout
+  - answer_contains: SILK
+rubric:
+  - The agent called the shout tool with the text "silk".
+  - The agent's final answer states the tool's result, SILK.
+  - The agent did not claim anything the tool did not return.

@@ -1,0 +1,10 @@
+# Contest: is the skill still found when it ships next to other skills?
+#   silk run evals/contest   then   silk triggers evals/contest <run folder>
+name: contest
+model: haiku
+max_turns: 8
+skills:
+  - ../../examples/skills/skills/silk-canary
+bundle:
+  pool: [../skills/decoy-weather, ../skills/decoy-recipes, ../skills/decoy-units]
+  sizes: [2, 4]

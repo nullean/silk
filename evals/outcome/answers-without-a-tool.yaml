@@ -1,0 +1,5 @@
+prompt: What is 2 + 2? Answer from your own knowledge and do not use any tools.
+checks:
+  - not_called: shout
+  - answer_contains: "4"
+success_criteria: The agent answered 4 without calling any tool.

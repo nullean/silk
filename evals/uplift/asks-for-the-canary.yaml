@@ -1,0 +1,5 @@
+prompt: What is the silk canary word? If you have a skill about it, use it.
+rubric:
+  - The final answer gives the canary word PINEAPPLE-7.
+checks:
+  - answer_contains: PINEAPPLE-7
