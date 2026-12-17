@@ -123,6 +123,7 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
         <button role="tab" aria-selected="true" aria-controls="p-run" id="t-run">run</button>
         <button role="tab" aria-selected="false" aria-controls="p-triggers" id="t-triggers">triggers</button>
         <button role="tab" aria-selected="false" aria-controls="p-compare" id="t-compare">compare</button>
+        <button role="tab" aria-selected="false" aria-controls="p-freshness" id="t-freshness">freshness</button>
         <button role="tab" aria-selected="false" aria-controls="p-ci" id="t-ci">in CI</button>
       </div>
       <div class="panes">
@@ -160,6 +161,20 @@ wins 0, ties 1, losses 1; paired randomization test p = 1
 Fewer than 5 pairs: the test cannot reach significance,
 read the per-scenario changes instead.
   <span class="t-bad">-67%</span>  asks-for-the-canary</pre>
+        </div>
+        <div class="pane" id="p-freshness" role="tabpanel" aria-labelledby="t-freshness">
+          <div class="pane-title">silk freshness examples/freshness/skills/elasticsearch-index-basics</div>
+<!-- Verbatim from a real run against Elastic's public docs MCP server; lines left out are marked with an ellipsis. -->
+<pre class="wrap-lines"><span class="t-bad">**3 stale**</span>, 1 moved, 5 current, 1 unverifiable (10 claims checked).
+
+## Stale (3)
+- **Manage users with the security API under /_xpack/security, e.g. POST /_xpack/security/user/jane** (SKILL.md, Security)
+  - The security API lives under /_security, not the old /_xpack/security prefix.
+  - docs: "POST /_security/user/{username}" (https://www.elastic.co/docs/api/elasticsearch/operation/operation-security-put-user)
+…
+## Unverifiable (1)
+- **An index has 5 primary shards by default; …** (SKILL.md, Create an index)
+  - <span class="t-hi">note: the agent said 'stale' but its quote does not appear in any documentation result it received.</span></pre>
         </div>
         <div class="pane" id="p-ci" role="tabpanel" aria-labelledby="t-ci">
           <div class="pane-title">silk grade … --junit results.xml   (inside GitHub Actions)</div>

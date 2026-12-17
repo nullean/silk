@@ -90,6 +90,40 @@ In GitHub Actions silk adds an `::error` annotation per stale claim and the step
 believing it: the claim must be verified stale, the file a Markdown file inside the skill, the old text present exactly once. With
 `--patch <file>` the edits that pass become a unified diff for `git apply`. silk never changes a skill itself.
 
+## A real run
+
+The repository ships a demo skill, `examples/freshness/skills/elasticsearch-index-basics`, whose claims are partly out of date **on
+purpose**. This is `silk freshness` on it against Elastic's public documentation server (silk 0.7.0, Claude Code 2.1.351). Lines left
+out are marked `…`; nothing else is edited.
+
+```text
+**3 stale**, 1 moved, 5 current, 1 unverifiable (10 claims checked).
+
+## Stale (3)
+
+- **Manage users with the security API under /_xpack/security, e.g. POST /_xpack/security/user/jane** (SKILL.md, Security)
+  - The security API lives under /_security, not the old /_xpack/security prefix.
+  - docs: "POST /_security/user/{username}" (https://www.elastic.co/docs/api/elasticsearch/operation/operation-security-put-user)
+  - suggested edit to SKILL.md: `Manage users and roles with the security API under `/_xpack/security`, for example `POST /_xpack/security/user/jane`.` -> `Manage users and roles with the security API under `/_security`, for example `POST /_security/user/jane`.`
+…
+## Moved (1)
+
+- **cites the source `https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-create-index.html`** (references/queries.md)
+  - the page has moved to https://www.elastic.co/docs/api/elasticsearch/operation/operation-indices-create.
+  - note: checked by silk over HTTP, not by the agent.
+
+## Unverifiable (1)
+
+- **An index has 5 primary shards by default; set number_of_shards: 1 to avoid over-sharding** (SKILL.md, Create an index)
+  - The create index API documents the default for settings.number_of_shards as 1, not 5.
+  - note: the agent said 'stale' but its quote does not appear in any documentation result it received. a suggested edit was dropped: the claim is not verified stale.
+```
+
+Look at the last finding. The agent was right: the default is 1. But the quote it gave was not in any result the documentation server
+returned, so silk would not call it stale, and dropped its suggested fix. That is the rule working as designed: a correct verdict
+with no proof is shown as unverifiable, not believed. The run exited with code 1 because of the three stale claims, and `--patch`
+wrote a diff of the two fixes that passed silk's checks.
+
 ## What it will not do
 
 - It never trusts a verdict without a quote it has seen.

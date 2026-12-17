@@ -812,5 +812,9 @@ page, and keeps silk's violet accent.
   evidence rule applies unchanged; deterministic lookup in an OpenAPI document). They are on the public roadmap as designs.
 - **Not verified:** the landing page below 500 px and in Safari and Firefox (as before); that two skill versions sharing a folder
   name work as arms; the docs build in CI after this change (built locally only).
-- **Not done here:** the landing page's freshness tab and the real captured run on the freshness page. A real `silk freshness` run
-  spends agent calls and needs a skill that makes product claims, so it waits for a choice of skill; nothing was written to stand in for it.
+- **A real freshness run is on the freshness page and the landing page**, against Elastic's public docs MCP server (silk 0.7.0 source at
+  711b8d3, Claude Code 2.1.351): a demo skill, `examples/freshness/skills/elasticsearch-index-basics`, with claims out of date on purpose.
+  It found 3 stale, 1 moved, 5 current, 1 unverifiable. The unverifiable one is a correct finding (the default is 1 shard, not 5) whose
+  quote was not in any docs result, so silk downgraded it: kept in the docs because it shows the proof rule better than a clean run.
+  A skill about silk itself would only be `unverifiable`: the public docs server serves Elastic's documentation.
+  Excerpts are verbatim; omitted lines are marked.
