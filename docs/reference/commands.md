@@ -59,11 +59,10 @@ check whether what a skill tells an agent is still true according to the current
 documentation MCP server (public, no credentials) reads a **copy** of the skill, as plain files rather than an activated skill and
 without its `tests/` folder, and reports one finding per claim it checked: endpoints, parameters, commands, names, limits.
 
-silk does not take the agent's word. Every `current` or `stale` verdict needs a verbatim **quote**, and silk looks for it in the
-results the documentation server actually returned (not the skill's own files, not other tools, not errors; whitespace and case do not
-matter, and a quote under 12 characters is too short to count). A verdict whose quote is not found becomes `unverifiable`, with a note
-saying why. Writes `freshness.json`, `freshness.md` and `transcript.json` to `.silk/freshness/{skill}`. Exit 1 when a claim is `stale`
-(or the findings cannot be read), 3 when the agent run or the documentation server failed. One agent run; a long skill uses many tool calls.
+silk does not take the agent's word: every `current` or `stale` verdict needs a verbatim quote that silk finds in what the documentation
+server returned, or it becomes `unverifiable`. How that works, step by step, is in [Docs freshness](../evaluate/freshness.md). Writes
+`freshness.json`, `freshness.md` and `transcript.json` to `.silk/freshness/{skill}`. Exit 1 when a claim is `stale` (or the findings cannot
+be read), 3 when the agent run or the documentation server failed. One agent run; a long skill uses many tool calls.
 
 `--context <file>` hands the agent guidance that, unlike the skill's files, it trusts: facts already known (`elastic es` is an alias of
 `elastic stack es`, an internal API the docs do not cover) and what not to report. It never replaces evidence: a verdict still needs

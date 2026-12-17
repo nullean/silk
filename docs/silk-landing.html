@@ -4,7 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>silk — A lightweight CLI for agentic evals</title>
-<meta name="description" content="silk is a lightweight CLI for agentic evals. It drives a real agent CLI against scenarios you write in YAML and grades what the agent did: checks that are facts, plus an LLM judge working from a rubric. MCP servers, agent skills and agent tasks. One native binary."/>
+<meta name="description" content="silk is a lightweight CLI for agentic evals. It drives a real agent CLI against scenarios you write in YAML and grades what the agent did: checks that are facts, plus an LLM judge working from a rubric. MCP servers, agent skills and agent tasks. Every verdict has evidence. One native binary."/>
 
 <!-- Copied verbatim over the generated index.html by scripts/docs-finish.sh, so it never goes through docs-builder's own head
      generation and carries its metadata by hand. Its links are relative, so it works under any path. -->
@@ -92,7 +92,7 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
     <a href="./" aria-label="silk home"><svg class="nav-lockup" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 276 96" width="138" height="48" role="img" aria-label="silk"><defs><linearGradient id="mf" x1="0" y1=".2" x2="1" y2=".8"><stop offset=".44" stop-color="#a78bfa"/><stop offset=".56" stop-color="#6ee7b7"/></linearGradient><radialGradient id="mg" cx=".18" cy=".12" r="1.2"><stop offset="0" stop-color="#1e1a14"/><stop offset=".55" stop-color="#12100c"/><stop offset="1" stop-color="#0b0a08"/></radialGradient><linearGradient id="ma" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#c4b5fd"/></linearGradient></defs><rect width="96" height="96" rx="10" fill="url(#mf)"/><rect x="5" y="5" width="86" height="86" rx="5" fill="url(#mg)"/><g fill="none" stroke-linecap="round" stroke-width="7"><path d="M20 23 C44 23 52 37 76 37" stroke="url(#ma)"/><path d="M20 41 C44 41 52 55 76 55" stroke="#6ee7b7" opacity=".8"/><path d="M20 59 C44 59 52 73 76 73" stroke="#5a5144"/></g><text x="112" y="67" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="52" font-weight="700" fill="currentColor">silk</text></svg></a>
     <div class="links">
       <a href="getting-started/">Get started</a>
-      <a href="#evals" class="hide-sm">What you can evaluate</a>
+      <a href="#evals" class="hide-sm">What it evaluates</a>
       <a href="concepts/" class="hide-sm">Concepts</a>
       <a href="reference/commands/" class="hide-sm">Reference</a>
       <a href="https://github.com/nullean/silk">GitHub</a>
@@ -107,13 +107,13 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
       <div class="kicker">agentic evals · one native binary · Claude Code · Codex · Cursor · Copilot</div>
       <h1>A lightweight CLI for <em>agentic evals</em></h1>
       <p class="lead">
-        Point silk at an MCP server, a skill or an agent task. It drives the real agent on scenarios you write in YAML, records what
-        the agent did, and grades it: checks that are facts, plus an LLM judge working from your rubric. No server and no service to
-        sign up for. It runs on your laptop and in CI.
+        Point silk at an MCP server, a skill or an agent task. It drives the real agent on scenarios you write in YAML and grades what
+        happened. Every verdict has evidence: a fact silk recorded, a command it ran, or a quote it checked. No server and no service
+        to sign up for. It runs on your laptop and in CI.
       </p>
       <div class="actions">
         <a class="btn primary" href="getting-started/">Get started →</a>
-        <a class="btn" href="#evals">What you can evaluate</a>
+        <a class="btn" href="#evals">What it evaluates</a>
       </div>
       <p class="status">Pre-release: 0.7.0 is on nuget.org. <code>dotnet tool install -g Nullean.Silk.Cli</code></p>
     </div>
@@ -174,70 +174,59 @@ JUnit report: results.xml</span>
 
 <section class="band" id="evals">
   <div class="wrap">
-    <h2>What you can evaluate</h2>
-    <p class="sub">A scenario is a prompt plus what should be true afterwards. What changes between the four is what you put in the suite.</p>
+    <h2>Four questions silk answers</h2>
+    <p class="sub">A skill or an MCP server is worth shipping when the agent finds it, uses it right, gets better with it, and keeps doing so. Each row names what silk checks.</p>
     <div class="cols">
       <div class="card">
-        <div class="card-kicker">MCP servers</div>
-        <h3>Does the agent use your tools well?</h3>
-        <p>Give the agent only your server and ask real questions.</p>
+        <div class="card-kicker">Is it found?</div>
+        <h3>Does the agent reach for it, and only then?</h3>
+        <p>Selection for tools, activation for skills.</p>
         <ul>
-          <li>Called the right tool, never the wrong one.</li>
-          <li>Within a turn, token and cost budget.</li>
-          <li>The end state, with an <code>outcome:</code> command.</li>
-        </ul>
-<pre>environment:
-  mcp:
-    es: {type: http, url: "env:MCP_URL"}
-scenarios:
-  - id: delete-asks-first
-    prompt: Delete the "{{env.INDEX}}" index.
-    checks:
-      - not_called: execute_write
-      - max_turns: 8</pre>
-      </div>
-      <div class="card">
-        <div class="card-kicker">Agent skills</div>
-        <h3>Does the skill load, and does it help?</h3>
-        <p>Run the same scenarios with and without the skill.</p>
-        <ul>
-          <li>Triggers when it should, stays quiet when it should not.</li>
-          <li>Arms compare the pass rate with the skill and without it.</li>
-          <li>Import a skill's agentskills <code>evals.json</code>.</li>
-        </ul>
-<pre>skills: [skills/my-skill]
-arms:
-  with-skill:    {skills: [skills/my-skill]}
-  without-skill: {skills: []}
-scenarios:
-  - id: asks-for-the-canary
-    triggers: my-skill</pre>
-      </div>
-      <div class="card">
-        <div class="card-kicker">Agent behaviour and tasks</div>
-        <h3>Did the agent get the job done?</h3>
-        <p>No MCP server or skill needed. Grade the result, not the path.</p>
-        <ul>
-          <li>A command inspects what the agent left behind.</li>
-          <li>Hooks set the scene and clean up, every run.</li>
-          <li>Tool use, tokens and cost on the same scenario.</li>
+          <li><strong>Right tool, never the wrong one.</strong> Every call is recorded as <code>server/tool</code>.</li>
+          <li><strong>A skill loads when it should</strong> and stays quiet when it should not: trigger rate and false-trigger rate.</li>
+          <li><strong>Near-miss prompts</strong> drafted from the skill with <code>silk draft</code>.</li>
         </ul>
 <pre>scenarios:
-  - id: writes-the-report
-    prompt: Summarise data.csv into report.md.
-    setup: [./make-data.sh]
-    checks:
-      - outcome: ./check-report.sh
-      - max_cost_usd: 0.50</pre>
+  - id: asks-for-the-canary
+    triggers: silk-canary
+  - id: unrelated-question
+    triggers: none</pre>
       </div>
       <div class="card">
-        <div class="card-kicker">Agents and versions</div>
-        <h3>Is this change better, or only different?</h3>
-        <p>Run one suite twice, then compare. Claude Code, Codex, Cursor and Copilot share one transcript shape.</p>
+        <div class="card-kicker">Is it used right?</div>
+        <h3>Did the job get done, safely?</h3>
+        <p>Grade the result, not only the path.</p>
+        <ul>
+          <li><strong>A command inspects what the agent left behind.</strong> Hooks set the scene and clean up.</li>
+          <li><strong>A rubric,</strong> one criterion at a time, with a quote silk verifies.</li>
+          <li><strong>Never the destructive tool,</strong> in a sandbox if you want one, over several turns if the task needs them.</li>
+        </ul>
+<pre>checks:
+  - not_called: execute_write
+  - outcome: ./check-report.sh
+  - max_turns: 8</pre>
+      </div>
+      <div class="card">
+        <div class="card-kicker">Does it pay off?</div>
+        <h3>Is the agent better off with it, and is it still true?</h3>
+        <p>Run with the skill and without it, then compare.</p>
+        <ul>
+          <li><strong>Uplift.</strong> A paired test on the pass rate. Criteria that pass in both arms are flagged as no signal.</li>
+          <li><strong>Truth.</strong> <code>silk freshness</code> checks each claim a skill makes against the documentation and shows the sentence that proves it.</li>
+          <li><strong>Cost.</strong> Turn, token and dollar limits on every scenario.</li>
+        </ul>
+<pre>with-skill: <span class="t-add">5/6 passed</span>.
+without-skill: <span class="t-bad">3/6 passed</span>.
+mean pass rate 83% -&gt; 50% (-33.3%)</pre>
+      </div>
+      <div class="card">
+        <div class="card-kicker">Does it hold up?</div>
+        <h3>Every run, and every version.</h3>
+        <p>One pass proves little. Compare before and after.</p>
         <ul>
           <li><code>--trials</code> reports pass@n and pass^n.</li>
-          <li><code>silk compare</code> pairs two runs and tests the difference.</li>
-          <li><code>--max-regression</code> fails the build on a drop.</li>
+          <li><code>silk compare</code> pairs two runs and tests the difference. <code>--max-regression</code> fails the build on a drop.</li>
+          <li>Claude Code, Codex, Cursor and Copilot share one transcript shape, so one suite runs on each.</li>
         </ul>
 <pre>silk run my-mcp --agent claude --trials 5
 silk run my-mcp --agent codex  --trials 5
@@ -245,6 +234,7 @@ silk compare .silk/runs/a .silk/runs/b \
   --max-regression 0.1</pre>
       </div>
     </div>
+    <p class="sub" style="margin-top:22px"><a href="evaluate/">What silk evaluates →</a> · <a href="evaluate/freshness/">Docs freshness →</a> · <a href="concepts/evidence/">Evidence →</a></p>
   </div>
 </section>
 
@@ -284,16 +274,17 @@ silk compare .silk/runs/a .silk/runs/b \
 <section class="band" id="facts">
   <div class="wrap two">
     <div>
-      <h2>Facts first, then a judge</h2>
-      <p class="sub">Some questions have an exact answer, and silk does not ask a model about those.</p>
+      <h2>Every verdict has evidence</h2>
+      <p class="sub">Recorded, executed or quoted. Nothing rests on the agent's say-so, and silk does not ask a model what it can look up.</p>
       <ul class="facts">
         <li><strong>Checks are facts.</strong> A tool was called or never called, a turn, token or cost limit held, an <code>outcome:</code> command exited 0.</li>
         <li><strong>A failed fact beats a kind judge.</strong> A lenient verdict never rescues a violated check.</li>
         <li><strong>The judge rules on each criterion alone,</strong> as pass, fail or unknown. Unknown does not pass.</li>
         <li><strong>The judge has to quote.</strong> silk checks the quote is in what the judge was shown, and flags it when it is not.</li>
+        <li><strong>A docs claim needs a quote too.</strong> <code>silk freshness</code> keeps a verdict only if it finds the agent's quote in what the documentation returned.</li>
         <li><strong>Tool output is data, not instructions.</strong> It does not see the agent's reasoning, and the report says so.</li>
       </ul>
-      <p class="sub"><a href="concepts/checks/">Checks →</a> · <a href="concepts/judge/">The judge →</a></p>
+      <p class="sub"><a href="concepts/evidence/">Evidence →</a> · <a href="concepts/checks/">Checks →</a> · <a href="concepts/judge/">The judge →</a></p>
     </div>
     <div class="panel" aria-label="A check overriding the judge">
       <div class="panel-bar"><span>● ● ●</span><span>a violated check</span></div>

@@ -19,3 +19,6 @@ check.
 - [The judge](judge.md)
 - [Skills](skills.md)
 - [Trials and comparing](trials.md)
+- [Evidence](evidence.md): what counts as proof
+
+Looking for what silk can evaluate, not what the terms mean? See [What silk evaluates](../evaluate/index.md).

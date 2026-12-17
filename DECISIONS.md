@@ -564,7 +564,7 @@ example suite passed 2/2.
 
 ## Landing page positioning
 
-The page and the docs home lead with what silk is (a lightweight CLI for agentic evals) and then the four kinds of eval it runs (MCP
+(Superseded in part by "Axes and evidence framing" below: the four kinds of eval became four questions.) The page and the docs home lead with what silk is (a lightweight CLI for agentic evals) and then the four kinds of eval it runs (MCP
 servers, skills, agent behaviour and tasks, agents and versions), rather than a feature list. Layout follows judy.nullean.net (tabbed
 terminal of real output, numbered steps, a section per idea); the page stays light by default and follows the OS, unlike judy's dark-only
 page, and keeps silk's violet accent.
@@ -787,3 +787,30 @@ page, and keeps silk's violet accent.
 - **Edits close together share one hunk** (replaced as a whole, which is valid if more verbose than a minimal diff), so a patch never has
   overlapping context.
 - Accepted findings are left out of the patch: a person already decided to keep that text.
+
+## Axes and evidence framing
+
+- **Four questions, ten axes, found from the question and not from the features.** The first list was built from what silk already
+  does and missed uplift (does the skill help at all, against not having it). The second started from what decides whether a skill
+  or an MCP server is worth shipping, was checked against the code, and cross-checked with outside sources (agentskills.io
+  evaluation guidance, Anthropic's tool-writing guidance, tau-bench, MCP-Bench, MCP-Universe, BFCL, DeepEval, promptfoo's MCP
+  security page, OWASP LLM06). Not read: MCPEval, MCPToolBench, Inspect, Anthropic's skill-authoring page; tau-bench only as an abstract.
+- **Status lives in the docs, never on the landing page.** The landing page names only what works, so it claims nothing silk
+  cannot do; `docs/evaluate/index.md` and `docs/reference/roadmap.md` say Supported, Partial or Not yet, and what happens where a
+  check cannot run (it fails rather than passes). The roadmap is public on purpose.
+- **One evidence table (`docs/concepts/evidence.md`)** because the same rule runs through every axis: a deterministic check
+  overrides the judge, the judge quotes, silk verifies the quote, a missing fact fails instead of passing. Freshness applies the
+  rule to documentation.
+- **Facts found while writing it:** the transcript already records each call's input, result and error, plus duration and cached
+  tokens, but no check reads input, error, duration or order (only the judge sees errors). Arms hold skills only. A suite with more
+  than two arms runs all of them and compares the first two (`SilkCli.cs`). No check scans the agent's output for secrets.
+- **Docs said 0.2.0 and `@v0.2` while 0.7.0 was on nuget.org.** Corrected to 0.7.0 and `@v0.7`. The note that the action exists
+  "from 0.2.0" stays: it is history.
+- **Designs recorded, not built:** a facts-and-drift baseline (committed facts, a three-tier comparison, a judge only for prose,
+  nothing overwritten without a person accepting it, modelled on nullean/snapshots' verified and received files), and generic
+  freshness sources (an MCP server today; a read-only JSON endpoint exposed through a small built-in MCP server so the existing
+  evidence rule applies unchanged; deterministic lookup in an OpenAPI document). They are on the public roadmap as designs.
+- **Not verified:** the landing page below 500 px and in Safari and Firefox (as before); that two skill versions sharing a folder
+  name work as arms; the docs build in CI after this change (built locally only).
+- **Not done here:** the landing page's freshness tab and the real captured run on the freshness page. A real `silk freshness` run
+  spends agent calls and needs a skill that makes product claims, so it waits for a choice of skill; nothing was written to stand in for it.

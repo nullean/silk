@@ -7,12 +7,17 @@ did, and grades it. Some checks are facts: it called this tool, it never called 
 rest is judged by an LLM against a rubric you wrote. A failed fact always beats a kind judge. It runs on your laptop and in CI,
 as one native binary, with no server and no service to sign up for.
 
-You can evaluate:
+silk answers four questions about a skill or an MCP server:
 
-- **MCP servers:** does the agent pick the right tool, never the wrong one, within a budget?
-- **Agent skills:** does the skill load when it should, stay quiet when it should not, and help?
-- **Agent behaviour and tasks:** did the agent get the job done? A command inspects the end state it left behind.
-- **Agents and versions:** run one suite twice, with different agents, prompts, servers or skills, and compare the runs.
+| Question | What silk checks |
+|---|---|
+| **Is it found?** | The agent picks your tool or loads your skill when it should, and stays out when it should not. |
+| **Is it used right?** | The job got done: a command inspects the end state, a rubric covers the rest. It never called the tool it must not. |
+| **Does it pay off?** | The agent does better with it than without it. What the skill says still matches the documentation. It stays within a budget. |
+| **Does it hold up?** | It works on every run, not only the lucky one. A new version, agent or model is better, not only different. |
+
+Every verdict has a source you can name: a [fact silk recorded](concepts/evidence.md), a command it ran, or a quote it checked.
+[What silk evaluates](evaluate/index.md) lists the ten axes and says what each one rests on.
 
 ```text
 === uses-the-tool ===
@@ -40,6 +45,8 @@ That is a real run of the example suite, against silk's own demo MCP server. New
   verifies. See [The judge](concepts/judge.md).
 - **Tests skills.** Does the skill trigger when it should, stay quiet when it should not, and does it help? See
   [Skills](concepts/skills.md).
+- **Checks a skill is still true.** `silk freshness` compares what a skill says with the current documentation and shows the
+  sentence that proves a claim stale. See [Docs freshness](evaluate/freshness.md).
 - **Repeats and compares.** Run each scenario several times for pass@n and pass^n, then compare two runs with a paired
   randomization test. See [Trials and comparing](concepts/trials.md).
 - **Runs in a container.** Optionally, so the agent's files and network stay out of your machine. See
@@ -50,6 +57,7 @@ That is a real run of the example suite, against silk's own demo MCP server. New
 | If you want to | Read |
 |---|---|
 | see it work in a minute | [Getting started](getting-started/index.md) |
+| see what silk can evaluate | [What silk evaluates](evaluate/index.md) |
 | understand the pieces | [Concepts](concepts/index.md) |
 | gate a pull request | [In CI](workflow/ci.md) |
 | look up a command or an option | [Reference](reference/index.md) |
