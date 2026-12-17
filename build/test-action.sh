@@ -37,7 +37,7 @@ export FAKE_ARGS="$work/args"
 run() { # run <exit code of fake silk> ; the rest of the environment is the caller's
   FAKE_EXIT="$1" SILK="$fake" GITHUB_OUTPUT="$work/out" "$root/build/action-run.sh"
 }
-reset() { : > "$work/out"; rm -f "$FAKE_ARGS"; unset SUITE AGENT TRIALS ARM SCENARIO JUDGE MAX_COST_USD EXTRA_ARGS JUNIT OUTPUT; }
+reset() { : > "$work/out"; rm -f "$FAKE_ARGS"; unset SUITE AGENT TRIALS ARM SCENARIO JUDGE MAX_COST_USD EXTRA_ARGS JUNIT OUTPUT PR_ARTIFACT PR_ARTIFACT_NAME BASELINE; }
 
 reset; export SUITE=s.silk.yaml JUNIT=j.xml OUTPUT=run
 run 0; code=$?
@@ -52,6 +52,20 @@ expect "every option is passed, extra arguments split on spaces into separate ar
   "run|s.silk.yaml|--agent|codex|--junit|j.xml|--output|run|--trials|3|--arm|with|--scenario|one|--judge|anthropic|--max-cost-usd|5|--judge-model|m|--judge-cache|c" \
   "$(tr '\n' '|' < "$FAKE_ARGS" | sed 's/|$//')"
 expect "the exit code of silk is reported" "exit-code=1" "$(head -1 "$work/out")"
+
+reset; export SUITE=s.silk.yaml JUNIT=j.xml OUTPUT=run PR_ARTIFACT=true PR_ARTIFACT_NAME='leg 1'
+run 0
+expect "pr-artifact passes the flag and the name as one argument" "run|s.silk.yaml|--agent|claude|--junit|j.xml|--output|run|--pr-artifact|--pr-artifact-name|leg 1" \
+  "$(tr '\n' '|' < "$FAKE_ARGS" | sed 's/|$//')"
+
+reset; export SUITE=s.silk.yaml JUNIT=j.xml OUTPUT=run PR_ARTIFACT=true BASELINE='old run'
+run 0
+expect "a baseline is one argument after the pr-artifact flags" "run|s.silk.yaml|--agent|claude|--junit|j.xml|--output|run|--pr-artifact|--pr-artifact-name|silk|--baseline|old run" \
+  "$(tr '\n' '|' < "$FAKE_ARGS" | sed 's/|$//')"
+
+reset; export SUITE=s.silk.yaml JUNIT=j.xml OUTPUT=run PR_ARTIFACT=false BASELINE=old
+run 0
+expect "pr-artifact false passes no flag, and no baseline either" "run s.silk.yaml --agent claude --junit j.xml --output run" "$(tr '\n' ' ' < "$FAKE_ARGS" | sed 's/ $//')"
 
 reset; export SUITE=s.silk.yaml JUNIT=j.xml OUTPUT=run
 run 3 >/dev/null

@@ -36,6 +36,22 @@ inputs:
     description: 'Extra arguments for silk run, split on spaces'
     required: false
     default: ''
+  pr-artifact:
+    description: 'Publish what got better to the pull request as a pull request artifact (GitHub public preview): a page with one card per axis silk evaluates (selection and activation, outcome, uplift, cost and footprint, reliability, versions and drift) that improved against the baseline. Nothing is published when nothing improved, and an artifact published earlier is removed. Only for a pull_request run of this repository, in a job with pull-requests: write; a pull request from a fork, or any other event, gets a warning. It never changes the exit code.'
+    required: false
+    default: 'false'
+  baseline:
+    description: 'An earlier run folder (or its results.json), relative to working-directory, that pr-artifact compares this run with. Without it only uplift between the suite''s first two arms can show.'
+    required: false
+    default: ''
+  pr-artifact-name:
+    description: 'The pull request artifact''s name. A re-run under the same name saves a new version of it. Use one per matrix leg.'
+    required: false
+    default: 'silk'
+  token:
+    description: 'The token that publishes the pull request artifact (only used with pr-artifact); it needs pull-requests: write.'
+    required: false
+    default: ${{ github.token }}
   version:
     description: 'The silk version to install. Empty: the version this action was pinned to (uses: nullean/silk@0.1.0 installs 0.1.0), or the latest release for a floating ref.'
     required: false
@@ -115,6 +131,11 @@ runs:
         JUDGE: ${{ inputs.judge }}
         MAX_COST_USD: ${{ inputs.max-cost-usd }}
         EXTRA_ARGS: ${{ inputs.args }}
+        PR_ARTIFACT: ${{ inputs.pr-artifact }}
+        PR_ARTIFACT_NAME: ${{ inputs.pr-artifact-name }}
+        BASELINE: ${{ inputs.baseline }}
+        # only handed to silk when it was asked to publish
+        GITHUB_TOKEN: ${{ inputs.pr-artifact == 'true' && inputs.token || '' }}
         JUNIT: ${{ inputs.junit }}
         OUTPUT: ${{ inputs.output }}
         ACTION_PATH: ${{ github.action_path }}
