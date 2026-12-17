@@ -53,6 +53,6 @@ public partial class EvalsTests
 		Matrix().Matches(workflow).Select(m => m.Groups[1].Value).OrderBy(n => n, StringComparer.Ordinal).Should().Equal(Folders);
 	}
 
-	[GeneratedRegex(@"- \{suite: (\w+), baseline: (?:true|false)\}")]
+	[GeneratedRegex(@"- \{suite: (\w+), baseline: (?:true|false), arms: (?:true|false)\}")]
 	private static partial Regex Matrix();
 }

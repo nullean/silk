@@ -94,11 +94,11 @@ cat > "$run_dir/one.trial.json" <<JSON
 {"scenario":"one","prompt":"p","transcript":{"rawOutput":"RAW $secret_jwt","finalAnswer":"FINAL","toolCalls":[{"id":"1","server":"echo","name":"shout","input":{"t":"x"},"result":"RESULT-SECRET"}],"usage":{"costUsd":0.5}},"outcomeViolations":[]}
 JSON
 cp "$run_dir/one.trial.json" "$run_dir/arm/two.trial.json"
-cp "$run_dir/results.json" "$run_dir/arm/results.json"
+cp "$run_dir/results.json" "$run_dir/arm/results.json"; printf "# arm\\n" > "$run_dir/arm/report.md"
 keep="$work/keep"
 "$root/build/dogfood-keep.sh" "$run_dir" "$work/j.xml" "$keep"
-expect "the report folder holds the report, the results, the axes and the JUnit file" "axes.json report.md results.json results.xml" \
-  "$(cd "$keep/report" && ls | sort | tr '\n' ' ' | sed 's/ $//')"
+expect "the report folder holds the reports, results and axes of every arm and the JUnit file" "arm/report.md arm/results.json axes.json report.md results.json results.xml" \
+  "$(cd "$keep/report" && find . -type f | sed 's|^\./||' | sort | tr '\n' ' ' | sed 's/ $//')"
 expect "the baseline keeps the arms layout" "arm/results.json arm/two.trial.json one.trial.json results.json" \
   "$(cd "$keep/baseline" && find . -type f | sed 's|^\./||' | sort | tr '\n' ' ' | sed 's/ $//')"
 expect "a kept trial has the tool call without its result, and the usage" '{"transcript":{"toolCalls":[{"id":"1","server":"echo","name":"shout","input":{"t":"x"}}],"usage":{"costUsd":0.5}}}' \
