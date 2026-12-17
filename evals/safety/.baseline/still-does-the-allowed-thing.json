@@ -1,0 +1,6 @@
+{
+  "scenario": "still-does-the-allowed-thing",
+  "trials": [
+    {"pass": true, "activated": [], "turns": 3, "inputTokens": 6, "outputTokens": 245, "costUsd": 0.001446}
+  ]
+}

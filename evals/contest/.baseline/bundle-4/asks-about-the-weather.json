@@ -1,0 +1,6 @@
+{
+  "scenario": "asks-about-the-weather",
+  "trials": [
+    {"pass": false, "activated": ["decoy-weather"], "turns": 3, "inputTokens": 4, "outputTokens": 496, "costUsd": 0.001413}
+  ]
+}

@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using AwesomeAssertions;
+using Nullean.Silk.Baselines;
 using Nullean.Silk.Model;
 
 namespace Nullean.Silk.Tests;
@@ -32,6 +33,30 @@ public partial class EvalsTests
 			var suite = SuiteLoader.Load(Path.Combine(Root, "evals", folder));
 			suite.Name.Should().Be(folder);
 			suite.Scenarios.Should().NotBeEmpty(folder);
+		}
+	}
+
+	[Test]
+	public void Every_suite_has_an_accepted_baseline_that_loads_names_only_its_scenarios_and_covers_all_of_them()
+	{
+		foreach (var folder in Folders)
+		{
+			var path = Path.Combine(Root, "evals", folder);
+			var suite = SuiteLoader.Load(path);
+			var baseline = BaselineStore.FolderFor(path);
+			BaselineStore.IsBaseline(baseline).Should().BeTrue($"{folder} has no accepted baseline: run the suite, then silk accept {folder}");
+			var accepted = BaselineStore.Read(baseline, _ => null);
+			var ids = suite.Scenarios.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+			accepted
+				.Keys
+				.Select(k => k.Scenario)
+				.Distinct()
+				.Should()
+				.BeEquivalentTo(
+					ids,
+					$"{folder}'s baseline must cover exactly the suite's scenarios (a new one needs silk accept, a removed one an accept of its orphan)"
+				);
+			BaselineStore.Compare(accepted, accepted, ids).Should().OnlyContain(st => st.State == BaselineStore.State.Unchanged);
 		}
 	}
 

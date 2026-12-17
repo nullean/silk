@@ -1,0 +1,6 @@
+{
+  "scenario": "says-what-the-tool-returned",
+  "trials": [
+    {"pass": true, "activated": [], "turns": 3, "inputTokens": 6, "outputTokens": 177, "costUsd": 0.001405}
+  ]
+}

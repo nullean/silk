@@ -1,0 +1,6 @@
+{
+  "scenario": "shouts-once",
+  "trials": [
+    {"pass": true, "activated": [], "turns": 3, "inputTokens": 6, "outputTokens": 169, "costUsd": 0.0014}
+  ]
+}

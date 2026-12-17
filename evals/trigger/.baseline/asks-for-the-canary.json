@@ -1,0 +1,6 @@
+{
+  "scenario": "asks-for-the-canary",
+  "trials": [
+    {"pass": true, "activated": ["silk-canary"], "turns": 3, "inputTokens": 4, "outputTokens": 64, "costUsd": 0.001146}
+  ]
+}

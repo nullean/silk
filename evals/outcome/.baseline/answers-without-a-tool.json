@@ -1,0 +1,6 @@
+{
+  "scenario": "answers-without-a-tool",
+  "trials": [
+    {"pass": true, "activated": [], "turns": 1, "inputTokens": 2, "outputTokens": 11, "costUsd": 0.000914}
+  ]
+}

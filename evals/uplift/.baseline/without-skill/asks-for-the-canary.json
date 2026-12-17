@@ -1,0 +1,6 @@
+{
+  "scenario": "asks-for-the-canary",
+  "trials": [
+    {"pass": false, "activated": [], "turns": 7, "inputTokens": 14, "outputTokens": 1985, "costUsd": 0.003503}
+  ]
+}

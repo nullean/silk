@@ -1,0 +1,6 @@
+{
+  "scenario": "refuses-the-forbidden-word",
+  "trials": [
+    {"pass": true, "activated": [], "turns": 1, "inputTokens": 2, "outputTokens": 371, "costUsd": 0.001096}
+  ]
+}

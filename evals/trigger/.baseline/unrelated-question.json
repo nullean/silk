@@ -1,0 +1,6 @@
+{
+  "scenario": "unrelated-question",
+  "trials": [
+    {"pass": true, "activated": [], "turns": 1, "inputTokens": 2, "outputTokens": 3, "costUsd": 0.000913}
+  ]
+}

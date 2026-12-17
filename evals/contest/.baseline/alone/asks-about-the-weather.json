@@ -1,0 +1,6 @@
+{
+  "scenario": "asks-about-the-weather",
+  "trials": [
+    {"pass": true, "activated": [], "turns": 1, "inputTokens": 2, "outputTokens": 62, "costUsd": 0.000943}
+  ]
+}
