@@ -1,10 +1,6 @@
-# Does it pay off?
+# Uplift
 
-It is found and used right. Is it worth having? Three axes.
-
-## Uplift
-
-Axis 6.
+Axis 6 of 10, under [Does it pay off?](index.md).
 
 *Is the agent better off with it than without it?*
 
@@ -41,32 +37,4 @@ arms and only inflate both pass rates. Drop them. `silk import-evals` builds the
 
 **Not yet:** arms that switch an **MCP server** on and off (arms hold skills only), and a split of the result by whether the skill
 loaded. Until then, measure a server with two suites that differ in `environment.mcp`, run each, and
-[compare the runs](holds-up.md#versions-and-drift).
-
-## Truth
-
-Axis 7.
-
-*Does what the skill says still match the documentation?*
-
-A skill is written once and the product moves on. `silk freshness` checks each claim a skill makes against the current
-documentation and shows the sentence that proves a claim out of date. Every verdict needs a quote silk finds in what the
-documentation returned. See [Docs freshness](freshness.md).
-
-## Cost and footprint
-
-Axis 8.
-
-*What does it cost in turns, tokens and dollars?*
-
-```yaml
-checks:
-  - max_turns: 8
-  - max_tokens: 50000
-  - max_cost_usd: 0.50
-```
-
-`silk run --max-cost-usd 5` stops a run once the reported cost passes the cap and exits 1.
-
-**Partial.** Only Claude reports a cost, and Codex and Cursor report no turn count, so those checks **fail** for them instead of
-passing unchecked. Latency is recorded but not checkable. The size of a tool's definitions or a skill's text is not measured.
+[compare the runs](../holds-up/versions-and-drift.md).

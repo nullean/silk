@@ -1,6 +1,6 @@
 # Freshness example
 
-`skills/elasticsearch-index-basics` is a small demo skill for [`silk freshness`](../../docs/evaluate/freshness.md). **Some of its
+`skills/elasticsearch-index-basics` is a small demo skill for [`silk freshness`](../../docs/evaluate/pays-off/truth.md). **Some of its
 claims are out of date on purpose**, so there is something to find: the default number of primary shards, custom mapping types, the
 `/_xpack/security` path, and "index pattern" in Kibana. One cited page has moved. The rest are current.
 

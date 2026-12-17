@@ -1,19 +1,6 @@
-# Is it found?
+# Selection and activation
 
-Before a tool or a skill can help, the agent has to reach for it. Two axes.
-
-## Well-formed
-
-Axis 1.
-
-*Is the server, schema or skill valid before any agent runs?*
-
-**Not yet.** silk starts the agent with your server and fails the trial when the server does not connect ("MCP server 'es' did not
-connect"). Nothing inspects tool names, schemas or a skill's structure on their own. See the [roadmap](../reference/roadmap.md).
-
-## Selection and activation
-
-Axis 2.
+Axis 2 of 10, under [Is it found?](index.md).
 
 *Does the agent pick your tool or load your skill when it should, and stay out when it should not?*
 
@@ -61,10 +48,10 @@ The near-miss prompts are the ones worth having: a neighbouring product, a diffe
 proposes both kinds from a skill's `SKILL.md`, for a person to review.
 
 **How to read it.** A low trigger rate means the skill's description does not match how people ask. A high false-trigger rate means
-it matches too much. Run several [trials](holds-up.md): one load proves little.
+it matches too much. Run several [trials](../holds-up/reliability-and-robustness.md): one load proves little.
 
 **Where it does not run.** A suite with skills **fails** on Gemini and opencode, which have no verified skills folder, instead of
 running without the skill. There is no train and validation split for tuning a description yet.
 
-Reference: [Checks](../concepts/checks.md), [Skills](../concepts/skills.md), [`silk triggers`](../reference/commands.md#triggers),
-[`silk draft`](../reference/commands.md#draft).
+Reference: [Checks](../../concepts/checks.md), [Skills](../../concepts/skills.md), [`silk triggers`](../../reference/commands.md#triggers),
+[`silk draft`](../../reference/commands.md#draft).

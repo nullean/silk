@@ -1,4 +1,6 @@
-# Docs freshness
+# Truth: docs freshness
+
+Axis 7 of 10, under [Does it pay off?](index.md).
 
 silk tells you when a skill says something the documentation no longer says, and shows the sentence that proves it.
 
@@ -141,11 +143,11 @@ silk freshness skills/kibana-cases skills/kibana-alerts \
 
 `--context <file>` gives the agent facts you already know (`elastic es` is an alias of `elastic stack es`) and what not to report.
 Unlike the skill, it is trusted, but it never replaces evidence: a verdict still needs a quote. Every option is in
-[Commands](../reference/commands.md#freshness). To run it in CI, see [In CI](../workflow/ci.md#reports-for-ci-systems).
+[Commands](../../reference/commands.md#freshness). To run it in CI, see [In CI](../../workflow/ci.md#reports-for-ci-systems).
 
 ## Sources
 
 Today the documentation source is one MCP server. The check is built around that server's answers, not around Elastic: the name
 shown to the agent and the cited-page default are Elastic's, and `--docs-url` swaps the server. Other kinds of source, such as a
-read-only JSON endpoint or an OpenAPI document looked up without a model, are on the [roadmap](../reference/roadmap.md). They would
+read-only JSON endpoint or an OpenAPI document looked up without a model, are on the [roadmap](../../reference/roadmap.md). They would
 keep the same rule: a verdict needs a quote found in what the source returned.

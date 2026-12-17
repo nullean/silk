@@ -46,7 +46,7 @@ That is a real run of the example suite, against silk's own demo MCP server. New
 - **Tests skills.** Does the skill trigger when it should, stay quiet when it should not, and does it help? See
   [Skills](concepts/skills.md).
 - **Checks a skill is still true.** `silk freshness` compares what a skill says with the current documentation and shows the
-  sentence that proves a claim stale. See [Docs freshness](evaluate/freshness.md).
+  sentence that proves a claim stale. See [Docs freshness](evaluate/pays-off/truth.md).
 - **Repeats and compares.** Run each scenario several times for pass@n and pass^n, then compare two runs with a paired
   randomization test. See [Trials and comparing](concepts/trials.md).
 - **Runs in a container.** Optionally, so the agent's files and network stay out of your machine. See

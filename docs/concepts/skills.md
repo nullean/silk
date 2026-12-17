@@ -26,7 +26,7 @@ scenarios:
 - **Arms** run the same scenarios with different skills (`arms:` in the suite, `--arm` to run one). With two arms silk compares them
   and lists rubric criteria that passed in every trial of both arms: those carry no signal about the skill.
 - **`silk draft <skill>`** proposes task scenarios and near-miss negatives (`triggers: none`) from a skill's `SKILL.md`, for a person to review.
-- **`silk freshness <skill>`** checks whether what the skill says still matches the documentation: [Docs freshness](../evaluate/freshness.md).
+- **`silk freshness <skill>`** checks whether what the skill says still matches the documentation: [Docs freshness](../evaluate/pays-off/truth.md).
 - **`silk import-evals <skill-dir>`** turns a skill's [agentskills.io](https://agentskills.io) `evals/evals.json` into a suite with
   with-skill and without-skill arms.
 
