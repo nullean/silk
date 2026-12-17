@@ -14,12 +14,13 @@ rm -rf "$keep"
 mkdir -p "$keep/report" "$keep/baseline"
 [ -d "$run" ] || exit 0
 
-for f in report.md results.json axes.json; do
-  if [ -f "$run/$f" ]; then cp "$run/$f" "$keep/report/$f"; fi
+# A suite with arms has a folder per arm, each with its own report and results: keep the layout.
+(cd "$run" && find . \( -name report.md -o -name results.json -o -name axes.json \) -type f) | while IFS= read -r rel; do
+  mkdir -p "$keep/report/$(dirname "$rel")"
+  cp "$run/$rel" "$keep/report/$rel"
 done
 if [ -f "$junit" ]; then cp "$junit" "$keep/report/results.xml"; fi
 
-# A suite with arms has a folder per arm: keep the layout.
 (cd "$run" && find . -name results.json -o -name '*.trial.json') | while IFS= read -r rel; do
   mkdir -p "$keep/baseline/$(dirname "$rel")"
   case "$rel" in

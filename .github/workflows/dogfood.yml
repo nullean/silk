@@ -60,16 +60,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # baseline: whether a run on main is the thing to compare with. The suites with arms compare their own arms instead.
+        # baseline: whether a run on main is the thing to compare with. The suites with arms compare their own arms instead, and an arm
+        # that fails is part of what they measure (the control arm of uplift fails on purpose), so only a run that broke fails their leg.
         include:
-          - {suite: trigger, baseline: true}
-          - {suite: contest, baseline: false}
-          - {suite: handling, baseline: true}
-          - {suite: outcome, baseline: true}
-          - {suite: safety, baseline: true}
-          - {suite: uplift, baseline: false}
-          - {suite: cost, baseline: true}
-          - {suite: reliability, baseline: true}
+          - {suite: trigger, baseline: true, arms: false}
+          - {suite: contest, baseline: false, arms: true}
+          - {suite: handling, baseline: true, arms: false}
+          - {suite: outcome, baseline: true, arms: false}
+          - {suite: safety, baseline: true, arms: false}
+          - {suite: uplift, baseline: false, arms: true}
+          - {suite: cost, baseline: true, arms: false}
+          - {suite: reliability, baseline: true, arms: false}
     env:
       # main and the weekly run use the rule for main; a pull request has a rule of its own (silk-pr: event_name pull_request)
       ANTHROPIC_FEDERATION_RULE_ID: ${{ github.event_name == 'pull_request' && 'fdrl_01EoRSSsF7bDHwC2aoV7fDYa' || 'fdrl_01EBAV2PGPe22VcSMJHcorsC' }}
@@ -192,7 +193,10 @@ jobs:
       - name: Fail when silk failed
         env:
           EXIT_CODE: ${{ steps.run.outputs.exit-code }}
+          ARMS: ${{ matrix.arms }}
         run: |
+          # exit 1 is a scenario that failed; in a suite with arms that is a finding (it is on the artifact), not a broken leg
+          if [ "$ARMS" = "true" ] && [ "$EXIT_CODE" = "1" ]; then echo "::notice title=silk::a scenario failed in an arm; see the report"; exit 0; fi
           if [ -z "$EXIT_CODE" ]; then echo "::error title=silk::silk did not run to completion"; exit 3; fi
           if [ "$EXIT_CODE" != "0" ]; then echo "::error title=silk::silk exited with $EXIT_CODE (0 passed, 1 a scenario failed, 2 usage, 3 a run or report failure)"; fi
           exit "$EXIT_CODE"
