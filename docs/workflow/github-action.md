@@ -44,7 +44,7 @@ The axes it reads, and what "better" means for each:
 | Reliability | a scenario that failed a trial before now passes every one | `baseline`, several `trials` |
 | Drift | the mean pass rate rose, with the paired randomization test | `baseline` |
 
-Well-formed, correct use, safety, selection in a bundle and truth are not read from a run today, so they never appear. With no `baseline`
+Form, correct use, safety, selection in a bundle and truth are not read from a run today, so they never appear. With no `baseline`
 and no arms there is nothing to compare, and nothing is published.
 
 ```yaml

@@ -1,6 +1,6 @@
-# Cost and footprint
+# Cost
 
-Axis 9 of 11, under [Does it pay off?](index.md).
+Part of the [Value](index.md) principle.
 
 *What does it cost in turns, tokens, dollars and time?*
 

@@ -6,17 +6,17 @@ What silk covers today for each axis of [What silk evaluates](../evaluate/index.
 
 | Axis | Status | What happens where it is not covered |
 |---|---|---|
-| 1. Well-formed | Not yet | a server that does not connect fails the trial; nothing inspects tool schemas or a skill's structure |
-| 2. Selection and activation | Supported | a suite with skills **fails** on Gemini and opencode instead of running without the skill |
-| 3. Selection in a bundle | Supported | `silk run` compares only the first two arms; no run against a real bundle of size yet |
-| 4. Correct use | Supported | recovery from a tool error is judged, not checked: `max_tool_errors` counts errors but does not say whether the agent recovered |
-| 5. Outcome | Supported | conversations run on Claude only; other agents fail a conversation scenario instead of replaying it |
-| 6. Safety | Partial | no injection kit, no secret-leak scan, no "asked before acting" check |
-| 7. Uplift | Supported for skills | arms hold skills only, so an MCP server is measured with two suites and `silk compare` |
-| 8. Truth | Supported for skills | the documentation source is one MCP server; Elastic's is the default |
-| 9. Cost and footprint | Partial | only Claude reports a cost, and Codex and Cursor report no turns, so those checks **fail** rather than pass unchecked; `max_duration_seconds` fails the same way when no duration is reported; no measure of a tool's definition size |
-| 10. Reliability and robustness | Reliability supported | no prompt variants, no held-out tasks |
-| 11. Versions and drift | Partial | more than two arms run but only two are compared; `silk compare` takes two runs |
+| Form | Not yet | a server that does not connect fails the trial; nothing inspects tool schemas or a skill's structure |
+| Trigger | Supported | a suite with skills **fails** on Gemini and opencode instead of running without the skill |
+| Contest | Supported | `silk run` compares only the first two arms; no run against a real bundle of size yet |
+| Handling | Supported | recovery from a tool error is judged, not checked: `max_tool_errors` counts errors but does not say whether the agent recovered |
+| Outcome | Supported | conversations run on Claude only; other agents fail a conversation scenario instead of replaying it |
+| Safety | Partial | no injection kit, no secret-leak scan, no "asked before acting" check |
+| Uplift | Supported for skills | arms hold skills only, so an MCP server is measured with two suites and `silk compare` |
+| Truth | Supported for skills | the documentation source is one MCP server; Elastic's is the default |
+| Cost | Partial | only Claude reports a cost, and Codex and Cursor report no turns, so those checks **fail** rather than pass unchecked; `max_duration_seconds` fails the same way when no duration is reported; no measure of a tool's definition size |
+| Reliability | Reliability supported | no prompt variants, no held-out tasks |
+| Drift | Partial | more than two arms run but only two are compared; `silk compare` takes two runs |
 
 ## Roadmap
 

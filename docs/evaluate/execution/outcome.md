@@ -1,6 +1,6 @@
 # Outcome
 
-Axis 5 of 11, under [Is it used right?](index.md).
+Part of the [Execution](index.md) principle.
 
 *Did the job get done, and was it said well?*
 

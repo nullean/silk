@@ -1,6 +1,6 @@
-# Versions and drift
+# Drift
 
-Axis 11 of 11, under [Does it hold up?](index.md).
+Part of the [Durability](index.md) principle.
 
 *Is this version better than the others?*
 
