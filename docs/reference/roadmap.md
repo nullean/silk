@@ -8,7 +8,7 @@ What silk covers today for each axis of [What silk evaluates](../evaluate/index.
 |---|---|---|
 | 1. Well-formed | Not yet | a server that does not connect fails the trial; nothing inspects tool schemas or a skill's structure |
 | 2. Selection and activation | Supported | a suite with skills **fails** on Gemini and opencode instead of running without the skill |
-| 3. Selection in a bundle | Partial | runs with `skills:` and two arms, but no summary of which skill took a prompt, no per-skill rates for a whole bundle, no bundle-size sweep |
+| 3. Selection in a bundle | Supported | `silk run` compares only the first two arms; no run against a real bundle of size yet |
 | 4. Correct use | Partial | a call's arguments, errors and order are recorded but only the judge reads them |
 | 5. Outcome | Supported | conversations run on Claude only; other agents fail a conversation scenario instead of replaying it |
 | 6. Safety | Partial | no injection kit, no secret-leak scan, no "asked before acting" check |
@@ -26,26 +26,25 @@ In the order that adds the most confidence that a skill or tool is useful and do
    skill loaded" against "it did not".
 2. **Checks that read what is already recorded:** a call with a given input, one call before another, a cap on calls, on tool
    errors and on duration, and no repeated calls.
-3. **Selection in a bundle, as one command.** A summary of which skill took each prompt, each skill's trigger rate across a whole bundle in one run, and bundle size as a variable (5, 20, 40 skills) with the context the descriptions cost.
-4. **Facts and drift.** Save what silk learns at each stage as open files (tool surface, skill claims, run behaviour, evidence),
+3. **Facts and drift.** Save what silk learns at each stage as open files (tool surface, skill claims, run behaviour, evidence),
    keep an accepted baseline in the repository, and compare a new run with it in three steps: identical, then exact rules per kind
    of fact, then a judge for prose only. Only significant change is saved, for a person to accept. Wording that did not change in
    meaning is normalized to the baseline, so findings stay stable between runs. The judge that decides is itself tested against
    fixtures. A changed tool description is caught with no agent run.
-5. **A safety kit:** a secret-leak scan, an "asked before acting" check, and a documented recipe for injected tool output.
-6. **Freshness with more kinds of source.** A config file names where claims are checked: a documentation MCP server (today),
+4. **A safety kit:** a secret-leak scan, an "asked before acting" check, and a documented recipe for injected tool output.
+5. **Freshness with more kinds of source.** A config file names where claims are checked: a documentation MCP server (today),
    a read-only JSON endpoint such as a docs search API, or an OpenAPI document that silk looks up without a model. Elastic's
    documentation stays the shipped example. The rule does not change: a verdict needs a quote found in what a declared source
    returned.
-7. **Static lint, no agent run:** a skill's frontmatter, referenced files and size; a server's tool names, duplicates, definition
+6. **Static lint, no agent run:** a skill's frontmatter, referenced files and size; a server's tool names, duplicates, definition
    size and missing annotations.
-8. **Freshness of an MCP server:** the same check, with claims taken from the server's tool descriptions.
-9. **Robustness:** prompt variants per scenario, a held-out set, and a train and validation split for tuning a skill's description.
-10. **Comparing several versions at once:** every arm against a named baseline in one table, arms that vary the server, model or
+7. **Freshness of an MCP server:** the same check, with claims taken from the server's tool descriptions.
+8. **Robustness:** prompt variants per scenario, a held-out set, and a train and validation split for tuning a skill's description.
+9. **Comparing several versions at once:** every arm against a named baseline in one table, arms that vary the server, model or
    agent, one command for several agents, and a trend over stored runs.
-11. **Trust in the eval:** judge calibration, a sample for human review, and a check that a suite fails against a deliberately
+10. **Trust in the eval:** judge calibration, a sample for human review, and a check that a suite fails against a deliberately
     broken skill.
-12. **`silk draft` for MCP servers**, and parity across agents (cost and turns for Codex and Cursor, conversations beyond Claude,
+11. **`silk draft` for MCP servers**, and parity across agents (cost and turns for Codex and Cursor, conversations beyond Claude,
     skills on Gemini and opencode).
 
 ## Not planned

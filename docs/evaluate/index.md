@@ -12,7 +12,7 @@ The full list of what is missing is on the [roadmap](../reference/roadmap.md).
 |---|---|---|---|
 | **[1. Well-formed](found/well-formed.md)** | Is the server, schema or skill valid before any agent runs? | Static inspection, no model | Not yet. A server that does not connect fails the trial. |
 | **[2. Selection and activation](found/selection-and-activation.md)** | Does the agent pick the tool or load the skill, and stay out when it should? | The [transcript](../concepts/index.md): `called`, `not_called`, `triggers:`; `silk triggers` reports the trigger rate and the false-trigger rate | Supported |
-| **[3. Selection in a bundle](found/in-a-bundle.md)** | Is the skill still found when it ships next to forty others? | The same scenarios in two [arms](pays-off/uplift.md), the skill alone and the whole bundle; `triggers:` and `silk triggers` show which neighbour took the prompt | Partial. Runs today; no per-skill summary or bundle-size sweep. |
+| **[3. Selection in a bundle](found/in-a-bundle.md)** | Is the skill still found when it ships next to forty others? | `bundle:` runs the same prompts with the skill alone and in bundles of growing size; `silk triggers` names who took each prompt, with a rate per arm | Supported |
 
 ## [Is it used right?](used-right/index.md)
 

@@ -180,6 +180,7 @@ public class BundleSweepCommandTests
 		text.Should().Contain("##### alone (1 skill) #####").And.Contain("##### bundle-2 (2 skills) #####").And.Contain("##### bundle-3 (3 skills) #####");
 		text.Should().Contain("by bundle:");
 		var table = text[text.IndexOf("by bundle:", StringComparison.Ordinal)..]
+			.ReplaceLineEndings("\n")
 			.Split('\n')
 			.Select(l => string.Join(' ', l.Split(' ', StringSplitOptions.RemoveEmptyEntries)))
 			.ToList();
