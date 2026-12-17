@@ -17,7 +17,7 @@ public class TriggerTakersTests
 		t.Add("esql", ["ingest"]);
 
 		var lines = Lines(t);
-		lines[0].Should().Be("esql    loaded for 0/1 of its prompts; taken by ingest (1)");
+		lines[0].Should().Be("esql    loaded for 0/1 (0%) of its prompts; taken by ingest (1)");
 		lines[1].Should().Be("ingest  loaded for 0/0 of its prompts; loaded for 1 prompt(s) meant for others");
 	}
 
@@ -27,7 +27,7 @@ public class TriggerTakersTests
 		var t = new TriggerTakers(["a", "b"]);
 		t.Add("a", []);
 
-		Lines(t)[0].Should().Be("a  loaded for 0/1 of its prompts; no skill loaded (1)");
+		Lines(t)[0].Should().Be("a  loaded for 0/1 (0%) of its prompts; no skill loaded (1)");
 		Lines(t)[1].Should().Be("b  loaded for 0/0 of its prompts");
 	}
 
@@ -38,7 +38,7 @@ public class TriggerTakersTests
 		t.Add("a", ["a", "b"]);
 
 		var lines = Lines(t);
-		lines[0].Should().Be("a  loaded for 1/1 of its prompts");
+		lines[0].Should().Be("a  loaded for 1/1 (100%) of its prompts");
 		lines[1].Should().Be("b  loaded for 0/0 of its prompts; loaded for 1 prompt(s) meant for others");
 	}
 
@@ -62,7 +62,7 @@ public class TriggerTakersTests
 		t.Add("a", ["b"]);
 		t.Add("a", ["c"]);
 
-		Lines(t)[0].Should().Be("a  loaded for 0/3 of its prompts; taken by b (1), taken by c (2)");
+		Lines(t)[0].Should().Be("a  loaded for 0/3 (0%) of its prompts; taken by b (1), taken by c (2)");
 	}
 
 	[Test]
@@ -128,8 +128,8 @@ public class TriggerTakersCommandTests
 
 		var text = output.ToString();
 		text.Should().Contain("who took each prompt:");
-		text.Should().Contain("esql    loaded for 0/1 of its prompts; taken by ingest (1)");
-		text.Should().Contain("ingest  loaded for 1/1 of its prompts; loaded for 1 prompt(s) meant for others");
+		text.Should().Contain("esql    loaded for 0/1 (0%) of its prompts; taken by ingest (1)");
+		text.Should().Contain("ingest  loaded for 1/1 (100%) of its prompts; loaded for 1 prompt(s) meant for others");
 		code.Should().Be(1);
 	}
 }

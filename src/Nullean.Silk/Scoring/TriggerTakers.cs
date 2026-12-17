@@ -64,7 +64,10 @@ public sealed class TriggerTakers
 		var width = _rows.Keys.Max(k => k.Length);
 		foreach (var (skill, row) in _rows.OrderBy(r => r.Key, StringComparer.Ordinal))
 		{
-			var line = string.Create(CultureInfo.InvariantCulture, $"{skill.PadRight(width)}  loaded for {row.Loaded}/{row.Expected} of its prompts");
+			var line = string.Create(
+				CultureInfo.InvariantCulture,
+				$"{skill.PadRight(width)}  loaded for {row.Loaded}/{row.Expected}{(row.Expected == 0 ? "" : $" ({(double)row.Loaded / row.Expected:0%})")} of its prompts"
+			);
 			var lost = new List<string>();
 			foreach (var (taker, n) in row.TakenBy.OrderBy(r => r.Key, StringComparer.Ordinal))
 				lost.Add($"taken by {taker} ({n})");

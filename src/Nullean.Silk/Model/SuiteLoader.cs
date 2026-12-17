@@ -138,6 +138,9 @@ public static class SuiteLoader
 				arms[armName] = node.AsMap($"arms.{armName}")?["skills"].AsStringList($"arms.{armName}.skills") ?? [];
 		}
 
+		if (root["bundle"].AsMap("bundle") is { } bundleMap)
+			ExpandBundle(bundleMap, skills, arms);
+
 		foreach (var skill in skills.Concat(arms.Values.SelectMany(a => a)))
 		{
 			if (string.IsNullOrWhiteSpace(Suite.SkillName(skill)))
@@ -163,6 +166,51 @@ public static class SuiteLoader
 			model?.Trim(),
 			ReadSimulator(root["simulator"])
 		);
+	}
+
+	/// <summary>
+	/// <c>bundle: {pool: [...], sizes: [5, 20, 40]}</c> turns the skills under test into arms: <c>alone</c> (those skills only) and
+	/// <c>bundle-N</c> for each size, the skills under test plus the first N minus their count skills of the pool, in the order listed.
+	/// </summary>
+	private static void ExpandBundle(YamlMap map, List<string> skills, Dictionary<string, IReadOnlyList<string>> arms)
+	{
+		RejectUnknownBundleKeys(map);
+		if (arms.Count > 0)
+			throw new FormatException("a suite has either arms or a bundle, not both: a bundle makes its own arms (alone, bundle-5, ...).");
+		if (skills.Count == 0)
+			throw new FormatException("bundle needs the skill under test in skills:, so there is something to find among the others.");
+		var pool = map["pool"].AsStringList("bundle.pool");
+		var sizes = map["sizes"].AsStringList("bundle.sizes");
+		if (pool.Count == 0 || sizes.Count == 0)
+			throw new FormatException("bundle needs a pool of other skills and the sizes to try, for example sizes: [5, 20, 40].");
+		var under = skills.Select(Suite.SkillName).ToHashSet(StringComparer.Ordinal);
+		var clash = pool.FirstOrDefault(p => under.Contains(Suite.SkillName(p)));
+		if (clash is not null)
+			throw new FormatException($"bundle.pool lists '{clash}', which is already a skill under test.");
+		var duplicate = pool.GroupBy(Suite.SkillName, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1);
+		if (duplicate is not null)
+			throw new FormatException($"bundle.pool lists the skill '{duplicate.Key}' twice.");
+		arms["alone"] = skills;
+		foreach (var text in sizes)
+		{
+			if (!int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var size) || size < 1)
+				throw new FormatException($"bundle.sizes has '{text}'; use whole numbers from 1.");
+			if (size <= skills.Count)
+				throw new FormatException($"bundle size {size} is not larger than the {skills.Count} skill(s) under test; that is the alone arm.");
+			if (size - skills.Count > pool.Count)
+				throw new FormatException($"bundle size {size} needs {size - skills.Count} other skills, and the pool has {pool.Count}.");
+			var name = $"bundle-{size}";
+			if (arms.ContainsKey(name))
+				throw new FormatException($"bundle.sizes lists {size} twice.");
+			arms[name] = [.. skills, .. pool.Take(size - skills.Count)];
+		}
+	}
+
+	private static void RejectUnknownBundleKeys(YamlMap map)
+	{
+		foreach (var (key, _) in map.Entries)
+			if (key is not ("pool" or "sizes"))
+				throw new FormatException($"bundle has no key '{key}'; use pool, sizes.");
 	}
 
 	/// <summary><c>sandbox: local</c> (the default) or <c>sandbox: {docker: {image, env, network}}</c>.</summary>
