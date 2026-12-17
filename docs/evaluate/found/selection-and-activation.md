@@ -44,6 +44,17 @@ trigger rate:       100% (3/3)
 false-trigger rate: 0% (0/3)
 ```
 
+With more than one skill in the suite, the report also says **who took each prompt**. This is the block for a skill that is being
+drowned. It comes from a scripted run (a fake agent that always loads `ingest`), so it shows the format and not a real agent's habits:
+
+```text
+who took each prompt:
+  esql    loaded for 0/1 of its prompts; taken by ingest (1)
+  ingest  loaded for 1/1 of its prompts; loaded for 1 prompt(s) meant for others
+```
+
+`esql` lost its prompt to `ingest`, so `ingest`'s description is the one to narrow or `esql`'s the one to sharpen.
+
 The near-miss prompts are the ones worth having: a neighbouring product, a different task in the same area. `silk draft <skill>`
 proposes both kinds from a skill's `SKILL.md`, for a person to review.
 
