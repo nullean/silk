@@ -10,8 +10,9 @@ name: dogfood
 #
 # Like live.yml it holds no API key: the job trades its GitHub OIDC token for a short-lived Anthropic token. The federation rule
 # in the Claude Console must accept this repository's pull_request subject (repo:nullean/silk:pull_request) as well as main's, or
-# a pull request's run cannot start an agent; until it does, a pull request's legs are allowed to fail (see continue-on-error) and
-# they are not a gate. Runs from a fork get no token and are skipped. ANTHROPIC_API_KEY must not be set here.
+# a pull request's run cannot start an agent (a 401 on the token exchange). So a pull request's legs run only once the repository
+# variable DOGFOOD_PR is 'true': set it after widening the rule. They report and do not gate (see continue-on-error). Runs from a fork
+# get no token and are skipped. ANTHROPIC_API_KEY must not be set here.
 on:
   pull_request:
     paths:
@@ -44,8 +45,9 @@ permissions:
 jobs:
   evals:
     name: evals (${{ matrix.suite }})
-    # A pull request from a fork gets neither the OIDC token nor a token that can write.
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    # A pull request from a fork gets neither the OIDC token nor a token that can write; and until the federation rule accepts pull
+    # requests (see above) the legs cannot authenticate, so they wait for the DOGFOOD_PR repository variable.
+    if: ${{ github.event_name != 'pull_request' || (vars.DOGFOOD_PR == 'true' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # The evals report on silk; they do not gate a change until the federation rule covers pull requests and the runs have proved steady.

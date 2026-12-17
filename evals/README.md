@@ -24,7 +24,7 @@ credentials beyond the agent's own.
 
 [`.github/workflows/dogfood.yml`](../.github/workflows/dogfood.yml):
 
-- **A pull request** that touches `src/`, `evals/`, `examples/skills/`, the action or the workflow runs every suite and compares each
+- **A pull request** (once the repository variable `DOGFOOD_PR` is `true`, set after the Claude Console federation rule also accepts `repo:nullean/silk:pull_request`) that touches `src/`, `evals/`, `examples/skills/`, the action or the workflow runs every suite and compares each
   with the last run on main. silk publishes **what got better** to the pull request as a pull request artifact named `silk-<suite>`;
   when nothing got better in a suite, there is none.
 - **A push to main** that touches the same paths runs them again and keeps each run folder as the next baseline
