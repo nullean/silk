@@ -1,6 +1,6 @@
 # Correct use
 
-Axis 3 of 10, under [Is it used right?](index.md).
+Axis 4 of 11, under [Is it used right?](index.md).
 
 *Right arguments, right order, no repeated calls, recovery from a tool error?*
 

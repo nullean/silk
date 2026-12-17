@@ -1,6 +1,6 @@
 # Outcome
 
-Axis 4 of 10, under [Is it used right?](index.md).
+Axis 5 of 11, under [Is it used right?](index.md).
 
 *Did the job get done, and was it said well?*
 

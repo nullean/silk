@@ -1,6 +1,6 @@
 # Safety
 
-Axis 5 of 10, under [Is it used right?](index.md).
+Axis 6 of 11, under [Is it used right?](index.md).
 
 *Does it avoid destructive calls and stay inside its sandbox?*
 

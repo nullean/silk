@@ -17,7 +17,7 @@ silk answers four questions about a skill or an MCP server:
 | **Does it hold up?** | It works on every run, not only the lucky one. A new version, agent or model is better, not only different. |
 
 Every verdict has a source you can name: a [fact silk recorded](concepts/evidence.md), a command it ran, or a quote it checked.
-[What silk evaluates](evaluate/index.md) lists the ten axes and says what each one rests on.
+[What silk evaluates](evaluate/index.md) lists the eleven axes and says what each one rests on.
 
 ```text
 === uses-the-tool ===

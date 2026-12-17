@@ -21,6 +21,7 @@ toc:
           - file: index.md
           - file: well-formed.md
           - file: selection-and-activation.md
+          - file: in-a-bundle.md
       - folder: used-right
         children:
           - file: index.md
