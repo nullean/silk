@@ -87,6 +87,7 @@ run_dir="$work/run"
 mkdir -p "$run_dir/arm"
 printf '{"suite":"s","agent":"claude","scenarios":[]}' > "$run_dir/results.json"
 printf '# report\n' > "$run_dir/report.md"
+printf '{"suite":"s","agent":"claude","axes":[]}' > "$run_dir/axes.json"
 printf '<testsuites/>' > "$work/j.xml"
 secret_jwt='eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ4eHh4eHh4eHgifQ.c2lnbmF0dXJlc2lnbmF0dXJl'
 cat > "$run_dir/one.trial.json" <<JSON
@@ -96,7 +97,7 @@ cp "$run_dir/one.trial.json" "$run_dir/arm/two.trial.json"
 cp "$run_dir/results.json" "$run_dir/arm/results.json"
 keep="$work/keep"
 "$root/build/dogfood-keep.sh" "$run_dir" "$work/j.xml" "$keep"
-expect "the report folder holds the report, the results and the JUnit file" "report.md results.json results.xml" \
+expect "the report folder holds the report, the results, the axes and the JUnit file" "axes.json report.md results.json results.xml" \
   "$(cd "$keep/report" && ls | sort | tr '\n' ' ' | sed 's/ $//')"
 expect "the baseline keeps the arms layout" "arm/results.json arm/two.trial.json one.trial.json results.json" \
   "$(cd "$keep/baseline" && find . -type f | sed 's|^\./||' | sort | tr '\n' ' ' | sed 's/ $//')"

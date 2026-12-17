@@ -251,7 +251,8 @@ internal sealed class SilkCli(
 				[.. done.Select(d => (d.Name, (IReadOnlyList<ScenarioResult>)d.Results))],
 				junitPath,
 				prArtifact,
-				baseline
+				baseline,
+				baseDirectory
 			).ConfigureAwait(false) is var emitted && emitted != ExitCode.Ok
 		)
 			return emitted;
@@ -453,7 +454,7 @@ internal sealed class SilkCli(
 		output.WriteLine();
 		output.WriteLine($"{results.Count(r => r.Pass)}/{results.Count} passed. Report: {target}");
 		if (
-			await EmitReportsAsync(suitePath, suite, agentName ?? "unknown", [(null, results)], junitPath, prArtifact, baseline).ConfigureAwait(
+			await EmitReportsAsync(suitePath, suite, agentName ?? "unknown", [(null, results)], junitPath, prArtifact, baseline, directory).ConfigureAwait(
 				false
 			) is var emitted && emitted != ExitCode.Ok
 		)
@@ -473,7 +474,8 @@ internal sealed class SilkCli(
 		IReadOnlyList<(string? Arm, IReadOnlyList<ScenarioResult> Results)> arms,
 		string? junitPath,
 		string? prArtifact,
-		string? baseline
+		string? baseline,
+		string? summaryDirectory
 	)
 	{
 		if (junitPath is not null)
@@ -513,7 +515,7 @@ internal sealed class SilkCli(
 		}
 
 		if (prArtifact is not null)
-			await PublishPullRequestArtifactAsync(prArtifact, suite, agentName, arms, baseline).ConfigureAwait(false);
+			await PublishPullRequestArtifactAsync(prArtifact, suite, agentName, arms, baseline, summaryDirectory).ConfigureAwait(false);
 		return ExitCode.Ok;
 	}
 
@@ -528,7 +530,8 @@ internal sealed class SilkCli(
 		Model.Suite suite,
 		string agentName,
 		IReadOnlyList<(string? Arm, IReadOnlyList<ScenarioResult> Results)> arms,
-		string? baseline
+		string? baseline,
+		string? summaryDirectory
 	)
 	{
 		void Warn(string message) =>
@@ -544,18 +547,6 @@ internal sealed class SilkCli(
 			return;
 		}
 
-		if (PullRequestArtifact.Resolve(environment, out var reason) is not { } target)
-		{
-			Warn($"no pull request artifact was published: {reason}.");
-			return;
-		}
-
-		if (environment("GITHUB_TOKEN") is not { Length: > 0 } token)
-		{
-			Warn("no pull request artifact was published: GITHUB_TOKEN is not set; pass the job's token as env GITHUB_TOKEN, with 'pull-requests: write'.");
-			return;
-		}
-
 		IReadOnlyList<TrialPoint>? before = null;
 		if (baseline is not null && !TryReadBaseline(baseline, suite, out before))
 		{
@@ -563,22 +554,60 @@ internal sealed class SilkCli(
 			return;
 		}
 
-		var improvements = AxisReport.Improvements(
+		var statuses = AxisReport.Evaluate(
 			Points(suite, arms[0].Results),
 			before,
 			arms.Count > 1 ? Points(suite, arms[1].Results) : null,
 			arms.Count > 1 ? arms[1].Arm : null,
 			arms.Count > 1 ? arms[0].Arm : null
 		);
+		var changes = statuses.Select(a => a.OnlyMoved()).OfType<AxisStatus>().ToList();
+		var failures = Failures(arms);
+
+		// What each axis did goes beside the run, published or not, for the job that comments on the pull request with every suite's.
+		string? commit = null;
+
+		void Save(string? published)
+		{
+			if (summaryDirectory is null)
+				return;
+			try
+			{
+				Directory.CreateDirectory(summaryDirectory);
+				File.WriteAllText(
+					Path.Combine(summaryDirectory, AxisSummary.FileName),
+					new AxisSummary(suite.Name, agentName, commit, published, [.. statuses.Select(a => new AxisCell(a.Axis, a.Direction, a.Headline))]).ToJson()
+				);
+			}
+			catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+			{
+				Warn($"could not write {AxisSummary.FileName}: {e.Message}");
+			}
+		}
+
+		if (PullRequestArtifact.Resolve(environment, out var reason) is not { } target)
+		{
+			Warn($"no pull request artifact was published: {reason}.");
+			Save(null);
+			return;
+		}
+
+		commit = target.HeadSha;
+		if (environment("GITHUB_TOKEN") is not { Length: > 0 } token)
+		{
+			Warn("no pull request artifact was published: GITHUB_TOKEN is not set; pass the job's token as env GITHUB_TOKEN, with 'pull-requests: write'.");
+			Save(null);
+			return;
+		}
 
 		using var http = new HttpClient(createPublishHandler?.Invoke() ?? new SocketsHttpHandler { AllowAutoRedirect = false })
 		{
 			Timeout = TimeSpan.FromSeconds(30)
 		};
-		if (improvements.Count == 0)
+		if (changes.Count == 0 && failures.Count == 0)
 		{
 			output.WriteLine(
-				"Nothing got better, so no pull request artifact was published." +
+				"Nothing changed and nothing failed, so no pull request artifact was published." +
 					(before is null && arms.Count < 2
 						? " With nothing to compare against it never will: pass --baseline <an earlier run folder>, or give the suite two arms."
 						: "")
@@ -592,17 +621,120 @@ internal sealed class SilkCli(
 					Warn(removed.Message);
 			}
 
+			Save(null);
 			return;
 		}
 
 		var server = environment("GITHUB_SERVER_URL") ?? "https://github.com";
 		var runUrl = environment("GITHUB_RUN_ID") is { Length: > 0 } run ? $"{server.TrimEnd('/')}/{target.Repository}/actions/runs/{run}" : null;
-		var html = HtmlReport.Render(suite.Name, agentName, improvements, target.HeadSha, runUrl);
+		var html = HtmlReport.Render(suite.Name, agentName, changes, failures, target.HeadSha, runUrl);
 		var result = await PullRequestArtifact.PublishAsync(http, target, name, html, token).ConfigureAwait(false);
 		if (result.Published)
 			output.WriteLine(result.Message);
 		else
 			Warn(result.Message);
+		Save(result.Published ? name : null);
+	}
+
+	/// <summary>
+	/// Puts what each suite of a pull request did on every axis into one comment: reads the <c>axes.json</c> files under
+	/// <paramref name="folders"/> and creates or updates silk's comment on the pull request this job runs for. Says nothing and comments
+	/// nothing when no suite could read an axis. Like the artifact, it only ever warns.
+	/// </summary>
+	public async Task<int> PullRequestCommentAsync(IReadOnlyList<string> folders)
+	{
+		List<AxisSummary> suites = [];
+		foreach (var folder in folders)
+		{
+			var root = Path.GetFullPath(folder, currentDirectory);
+			if (!Directory.Exists(root))
+			{
+				error.WriteLine($"no such folder: {root}");
+				return ExitCode.Usage;
+			}
+
+			foreach (var file in Directory.EnumerateFiles(root, AxisSummary.FileName, SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+			{
+				try
+				{
+					suites.Add(AxisSummary.FromJson(File.ReadAllText(file)));
+				}
+				catch (Exception e) when (e is FormatException or IOException)
+				{
+					error.WriteLine($"{file}: {e.Message}");
+					return ExitCode.Io;
+				}
+			}
+		}
+
+		void Warn(string message) =>
+			(GitHubActions.IsActive(environment) ? output : error).WriteLine(
+				GitHubActions.IsActive(environment) ? GitHubActions.Warning("silk pull request comment", message) : $"warning: {message}"
+			);
+
+		if (!PullRequestComment.HasContent(suites))
+		{
+			output.WriteLine($"No suite read an axis ({suites.Count} summary file(s)), so there is nothing to comment.");
+			return ExitCode.Ok;
+		}
+
+		if (PullRequestArtifact.Resolve(environment, out var reason) is not { } target)
+		{
+			Warn($"no comment was made: {reason}.");
+			return ExitCode.Ok;
+		}
+
+		if (environment("GITHUB_TOKEN") is not { Length: > 0 } token)
+		{
+			Warn("no comment was made: GITHUB_TOKEN is not set; pass the job's token as env GITHUB_TOKEN, with 'pull-requests: write'.");
+			return ExitCode.Ok;
+		}
+
+		var server = environment("GITHUB_SERVER_URL") ?? "https://github.com";
+		var runUrl = environment("GITHUB_RUN_ID") is { Length: > 0 } run ? $"{server.TrimEnd('/')}/{target.Repository}/actions/runs/{run}" : null;
+		using var http = new HttpClient(createPublishHandler?.Invoke() ?? new SocketsHttpHandler { AllowAutoRedirect = false })
+		{
+			Timeout = TimeSpan.FromSeconds(30)
+		};
+		var result = await PullRequestComment.UpsertAsync(http, target, PullRequestComment.Render(suites, target, server, runUrl), token).ConfigureAwait(false);
+		if (result.Published)
+			output.WriteLine(result.Message);
+		else
+			Warn(result.Message);
+		return ExitCode.Ok;
+	}
+
+	/// <summary>
+	/// The scenarios that failed in any trial, with why: the run's own failure (cut short), or the deterministic checks that did not hold. The
+	/// output of an outcome command and the judge's words are left out: the page is public on a public repository.
+	/// </summary>
+	private static List<FailedScenario> Failures(IReadOnlyList<(string? Arm, IReadOnlyList<ScenarioResult> Results)> arms)
+	{
+		List<FailedScenario> failures = [];
+		foreach (var (arm, results) in arms)
+		{
+			foreach (var g in results.GroupBy(r => r.ScenarioId, StringComparer.Ordinal))
+			{
+				var failed = g.Where(r => !r.Pass).OrderBy(r => r.Trial).ToList();
+				if (failed.Count == 0)
+					continue;
+				var first = failed[0];
+				var reason = first.Transcript.RunFailed
+					? Cut(first.Transcript.FailureReason ?? "the agent run failed")
+					: first.StructuralViolations.Count > 0
+						? Cut(string.Join("; ", first.StructuralViolations.Distinct(StringComparer.Ordinal)))
+						: first.OutcomeViolations is { Count: > 0 } ? "an outcome command did not exit 0" : "a judge criterion was not met";
+				failures.Add(new FailedScenario(arm is null ? g.Key : $"{g.Key} [{arm}]", failed.Count, g.Count(), reason));
+			}
+		}
+
+		return failures;
+
+		static string Cut(string text)
+		{
+			text = text.ReplaceLineEndings(" ");
+			return text.Length > 200 ? text[..200] + "..." : text;
+		}
 	}
 
 	/// <summary>The trials of one arm reduced to what the axes read.</summary>
