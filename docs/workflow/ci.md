@@ -36,9 +36,9 @@ suite file as the annotation's file, when it is inside `GITHUB_WORKSPACE`) and a
 (`GITHUB_STEP_SUMMARY`), cut at GitHub's size limit with a note. GitHub shows at most ten annotations per step; the step summary has every
 failure. Neither output holds a secret: the report never does.
 
-**Pull request artifact.** `--pr-artifact --baseline <earlier run folder>` on `run` or `grade` publishes the axes that got better as an
-HTML page on the pull request's Artifacts tab (GitHub's public preview), and nothing when none did; see
-[the action](github-action.md#what-got-better-on-the-pull-request) for the axes, the setup and what it refuses. By hand, run it in a
+**Pull request artifact.** `--pr-artifact --baseline <earlier run folder>` on `run` or `grade` publishes what failed and the axes that got better or worse as an
+HTML page on the pull request's Artifacts tab (GitHub's public preview), and nothing when nothing changed and nothing failed; see
+[the action](github-action.md#what-changed-on-the-pull-request) for the axes, the setup and what it refuses. By hand, run it in a
 `pull_request` job with `GITHUB_TOKEN: ${{ github.token }}` in the step's `env` and `pull-requests: write` in the job's permissions.
 
 **Freshness** (how it works: [Docs freshness](../evaluate/value/truth.md)). `silk freshness skills/*/* --sarif freshness.sarif --parallel 4` checks every skill against the current documentation. In

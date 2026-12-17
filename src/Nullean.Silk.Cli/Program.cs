@@ -30,6 +30,13 @@ namespace Nullean.Silk.Cli
 			return 0;
 		}
 
+		/// <summary>
+		/// Comment on the pull request with one table over every axis: which way each moved and in which suites, from the axes.json that silk run
+		/// --pr-artifact leaves in each run folder. One comment, updated in place. Only ever warns.
+		/// </summary>
+		/// <param name="folders">Folders to search for axes.json (the downloaded results of every suite's job).</param>
+		public static Task<int> PrComment([Argument] string[] folders) => Cli().PullRequestCommentAsync(folders);
+
 		/// <summary>List the scenarios in a suite.</summary>
 		/// <param name="suite">The suite file (*.silk.yaml), or a suite folder (suite.yaml plus one file per scenario).</param>
 		public static int List([Argument] string suite) => Cli().List(suite);

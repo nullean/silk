@@ -5,24 +5,40 @@ using System.Text;
 
 namespace Nullean.Silk.Reporting;
 
+/// <summary>A scenario that failed in a run.</summary>
+/// <param name="Scenario">The scenario's id, with its arm when the suite has arms.</param>
+/// <param name="Failed">How many of its trials failed.</param>
+/// <param name="Trials">How many trials ran.</param>
+/// <param name="Reason">Why, from the deterministic checks (never the agent's output or a command's output): short, and safe to publish.</param>
+public sealed record FailedScenario(string Scenario, int Failed, int Trials, string Reason);
+
 /// <summary>
-/// What got better in a run, as one self-contained HTML page for a pull request artifact: the silk logo, then one card per axis that
-/// improved (see <see cref="AxisReport"/>), under the question it belongs to. Nothing that is equal or worse is on the page, and there is no
-/// page at all when nothing improved. The page has no script, no network request and no picture but the inline logo. Every piece of text from
-/// a suite or a run is HTML-encoded, and a <c>Content-Security-Policy</c> in a <c>&lt;meta&gt;</c> allows nothing but the page's own style,
-/// by SHA-256 of exactly that text, so a missed encoding still cannot run script.
+/// What changed in a run, as one self-contained HTML page for a pull request artifact: the title and the run on the left, the silk logo
+/// on the right, the scenarios that failed, then for each axis that moved a plain table (one row per scenario or figure that got better or
+/// worse: before, after and the change) with its notes underneath. It is made for suites with many scenarios or skills: a row each, no
+/// card each. What stayed the same is left out, and there is no page at all when nothing moved and nothing failed. The page has no script, no network request and no picture but the inline
+/// logo. Every piece of text from a suite or a run is HTML-encoded, and a <c>Content-Security-Policy</c> in a <c>&lt;meta&gt;</c> allows
+/// nothing but the page's own style, by SHA-256 of exactly that text, so a missed encoding still cannot run script.
 /// </summary>
 public static class HtmlReport
 {
 	private static readonly string[] Groups = ["Discovery", "Execution", "Value", "Durability"];
 
-	/// <summary>The page for the axes that improved.</summary>
+	/// <summary>The page for the axes that moved and the scenarios that failed.</summary>
 	/// <param name="suiteName">The suite's name.</param>
 	/// <param name="agent">The agent that ran.</param>
-	/// <param name="improvements">What got better; must not be empty.</param>
+	/// <param name="changes">The axes that moved, each with only the rows that got better or worse.</param>
+	/// <param name="failures">The scenarios that failed.</param>
 	/// <param name="commit">The commit the run tested, shown abbreviated, or null.</param>
 	/// <param name="runUrl">The workflow run's page, linked only when it is an https URL, or null.</param>
-	public static string Render(string suiteName, string agent, IReadOnlyList<AxisImprovement> improvements, string? commit = null, string? runUrl = null)
+	public static string Render(
+		string suiteName,
+		string agent,
+		IReadOnlyList<AxisStatus> changes,
+		IReadOnlyList<FailedScenario> failures,
+		string? commit = null,
+		string? runUrl = null
+	)
 	{
 		var sb = new StringBuilder();
 		sb.Append("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\n");
@@ -32,57 +48,101 @@ public static class HtmlReport
 			.Append("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'sha256-")
 			.Append(Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(Style))))
 			.Append("'\">\n");
-		sb.Append("<title>").Append(E($"{suiteName}: what got better")).Append("</title>\n<style>").Append(Style).Append("</style></head>\n<body>\n");
+		sb.Append("<title>").Append(E($"{suiteName}: what changed")).Append("</title>\n<style>").Append(Style).Append("</style></head>\n<body>\n");
 
-		sb.Append("<header class=\"top\"><div class=\"logo\" role=\"img\" aria-label=\"silk\">").Append(Logo).Append("</div>");
-		sb
-			.Append("<div><h1>")
-			.Append(E(suiteName))
-			.Append("</h1><p class=\"meta\">what got better · agent ")
-			.Append("<code>")
-			.Append(E(agent))
-			.Append("</code>");
+		sb.Append("<header><div><h1>").Append(E(suiteName)).Append("</h1><p class=\"meta\">Agent <code>").Append(E(agent)).Append("</code>");
 		if (commit is { Length: > 0 })
 			sb.Append(" · commit <code>").Append(E(commit[..Math.Min(commit.Length, 12)])).Append("</code>");
 		if (runUrl is { } url && url.StartsWith("https://", StringComparison.Ordinal))
 			sb.Append(" · <a href=\"").Append(E(url)).Append("\" rel=\"noreferrer\">workflow run</a>");
-		sb.Append("</p></div></header>\n");
+		sb.Append("</p></div><div class=\"logo\" role=\"img\" aria-label=\"silk\">").Append(Logo).Append("</div></header>\n");
 
-		sb
-			.Append("<section class=\"summary\" aria-label=\"summary\"><div class=\"card ok\"><b>")
-			.Append(improvements.Count.ToString(CultureInfo.InvariantCulture))
-			.Append("</b><span>")
-			.Append(improvements.Count == 1 ? "axis got better" : "axes got better")
-			.Append("</span></div></section>\n");
+		var better = changes.SelectMany(a => a.Rows).Count(r => r.Direction == Direction.Better);
+		var worse = changes.SelectMany(a => a.Rows).Count(r => r.Direction == Direction.Worse);
+		List<string> parts = [];
+		if (failures.Count > 0)
+			parts.Add($"{failures.Count.ToString(CultureInfo.InvariantCulture)} {(failures.Count == 1 ? "scenario" : "scenarios")} failed");
+		if (better > 0)
+			parts.Add($"{better.ToString(CultureInfo.InvariantCulture)} got better");
+		if (worse > 0)
+			parts.Add($"{worse.ToString(CultureInfo.InvariantCulture)} got worse");
+		sb.Append("<p class=\"lede\">").Append(E(string.Join(", ", parts))).Append(".</p>\n");
 
-		foreach (var group in Groups.Concat(improvements.Select(i => i.Group)).Distinct(StringComparer.Ordinal))
+		if (failures.Count > 0)
 		{
-			var inGroup = improvements.Where(i => i.Group == group).ToList();
-			if (inGroup.Count == 0)
-				continue;
-			sb.Append("<h2 class=\"arm\">").Append(E(group)).Append("</h2>\n");
-			foreach (var axis in inGroup)
+			sb.Append("<h2>Failures</h2>\n<section><table><thead><tr><th>Scenario</th><th class=\"n\">Trials failed</th><th>Why</th></tr></thead><tbody>\n");
+			foreach (var f in failures)
 			{
 				sb
-					.Append("<article class=\"scn ok\"><h3 class=\"axis\">")
-					.Append(E(axis.Axis))
-					.Append("</h3><p class=\"ask\">")
-					.Append(E(axis.Question))
-					.Append("</p><p class=\"headline\"><span class=\"mark\">▲</span> ")
-					.Append(E(axis.Headline))
-					.Append("</p>");
-				if (axis.Details.Count > 0)
-					sb.Append("<ul>").Append(string.Concat(axis.Details.Select(d => $"<li>{E(d)}</li>"))).Append("</ul>");
-				sb.Append("</article>\n");
+					.Append("<tr><td>")
+					.Append(E(f.Scenario))
+					.Append("</td><td class=\"n down\">")
+					.Append(f.Failed.ToString(CultureInfo.InvariantCulture))
+					.Append('/')
+					.Append(f.Trials.ToString(CultureInfo.InvariantCulture))
+					.Append("</td><td>")
+					.Append(E(f.Reason))
+					.Append("</td></tr>\n");
 			}
+
+			sb.Append("</tbody></table></section>\n");
+		}
+
+		foreach (var group in Groups.Concat(changes.Select(i => i.Group)).Distinct(StringComparer.Ordinal))
+		{
+			var inGroup = changes.Where(i => i.Group == group).ToList();
+			if (inGroup.Count == 0)
+				continue;
+			sb.Append("<h2>").Append(E(group)).Append("</h2>\n");
+			foreach (var axis in inGroup)
+				Table(sb, axis);
 		}
 
 		sb
 			.Append("<footer>Made by <a href=\"https://github.com/nullean/silk\" rel=\"noreferrer\">silk</a>. ")
-			.Append("This page lists only what got better; failures and anything that got worse are in the job's results. ")
-			.Append("It has no script and makes no request.</footer>\n");
+			.Append("Only what failed or changed is listed; what stayed the same is left out. ")
+			.Append("This page has no script and makes no request.</footer>\n");
 		sb.Append("</body></html>\n");
 		return sb.ToString();
+	}
+
+	private static void Table(StringBuilder sb, AxisStatus axis)
+	{
+		sb
+			.Append("<section><h3>")
+			.Append(E(axis.Axis))
+			.Append("</h3><p class=\"ask\">")
+			.Append(E(axis.Question))
+			.Append("</p><p class=\"headline\">")
+			.Append(E(axis.Headline))
+			.Append("</p>\n<table><thead><tr><th>")
+			.Append(axis.Axis is "Outcome" or "Reliability" ? "Scenario" : "Measure")
+			.Append("</th><th class=\"n\">Before</th><th class=\"n\">After</th><th class=\"n\">Change</th></tr></thead><tbody>\n");
+		foreach (var row in axis.Rows)
+		{
+			sb.Append("<tr><td>").Append(E(row.Name));
+			foreach (var note in row.Notes ?? [])
+				sb.Append("<sup>").Append(note.ToString(CultureInfo.InvariantCulture)).Append("</sup>");
+			sb
+				.Append("</td><td class=\"n\">")
+				.Append(E(row.Before))
+				.Append("</td><td class=\"n\">")
+				.Append(E(row.After))
+				.Append(row.Direction == Direction.Worse ? "</td><td class=\"n down\">▼ " : "</td><td class=\"n up\">▲ ")
+				.Append(E(row.Change))
+				.Append("</td></tr>\n");
+		}
+
+		sb.Append("</tbody></table>\n");
+		if (axis.Notes.Count > 0)
+		{
+			sb.Append("<ol class=\"notes\">");
+			foreach (var note in axis.Notes)
+				sb.Append("<li>").Append(E(note)).Append("</li>");
+			sb.Append("</ol>\n");
+		}
+
+		sb.Append("</section>\n");
 	}
 
 	private static string E(string text) => WebUtility.HtmlEncode(text);
@@ -97,23 +157,17 @@ public static class HtmlReport
 		"<path d=\"M20 41 C44 41 52 55 76 55\" stroke=\"#6ee7b7\" opacity=\".8\"/><path d=\"M20 59 C44 59 52 73 76 73\" stroke=\"#5a5144\"/></g>" +
 		"<text x=\"112\" y=\"67\" font-family=\"'JetBrains Mono', ui-monospace, Menlo, monospace\" font-size=\"52\" font-weight=\"700\" fill=\"currentColor\">silk</text></svg>";
 
-	/// <summary>The page's style: the landing page's palette, near-black with violet and mint, and a paper counterpart for a light theme.</summary>
-	private const string Style = ":root{--page:#0b0a08;--surface:#12100c;--sunken:#0f0d0a;--text:#efeae1;--muted:#a39b8d;--line:#1f1a2c;--accent:#a78bfa;--ok:#6ee7b7;--bad:#fb7185;--unk:#fbbf24}" +
-		"@media (prefers-color-scheme:light){:root{--page:#faf8f3;--surface:#fff;--sunken:#f3efe6;--text:#2a251d;--muted:#6b6558;--line:#e4e0ee;--accent:#5b3fc4;--ok:#0f7a55;--bad:#be123c;--unk:#a16207}}" +
-		"*{box-sizing:border-box}body{margin:0 auto;max-width:60rem;padding:1.5rem 1rem 3rem;background:var(--page);color:var(--text);font:15px/1.55 system-ui,-apple-system,'Segoe UI',sans-serif}" +
-		"code,pre{font-family:ui-monospace,'JetBrains Mono',SFMono-Regular,Menlo,monospace;font-size:.88em}a{color:var(--accent)}" +
-		".top{display:flex;gap:1.25rem;align-items:center;padding-bottom:1rem;border-bottom:1px solid var(--line)}.logo{color:var(--text);line-height:0}" +
-		"h1{margin:0;font-size:1.5rem;letter-spacing:-.01em}.meta{margin:.15rem 0 0;color:var(--muted)}" +
-		".summary{display:flex;gap:.75rem;flex-wrap:wrap;margin:1.25rem 0}.card{min-width:8rem;padding:.7rem 1rem;border:1px solid var(--line);border-radius:8px;background:var(--surface)}" +
-		".card b{display:block;font-size:1.6rem;line-height:1.2}.card span{color:var(--muted);font-size:.85rem}.card.ok b{color:var(--ok)}.card.bad b{color:var(--bad)}" +
-		"h2.arm{margin:1.75rem 0 .5rem;font-size:1.1rem}table{border-collapse:collapse;margin:.5rem 0 1rem;width:100%}th,td{padding:.35rem .6rem;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);font-weight:500;font-size:.85rem}" +
-		".scn{margin:.6rem 0;border:1px solid var(--line);border-left-width:4px;border-radius:8px;background:var(--surface)}.scn.ok{border-left-color:var(--ok)}.scn.bad{border-left-color:var(--bad)}" +
-		"summary{cursor:pointer;padding:.65rem .9rem;font-weight:600}summary small{color:var(--muted);font-weight:400}.badge{display:inline-block;min-width:4.5rem;font-weight:700}.ok>summary .badge{color:var(--ok)}.bad>summary .badge{color:var(--bad)}" +
-		".body{padding:.1rem .9rem .8rem}.row{display:grid;grid-template-columns:9rem 1fr;gap:.75rem;padding:.45rem 0;border-top:1px solid var(--line)}.row h3{margin:0;color:var(--muted);font-size:.8rem;font-weight:500;text-transform:uppercase;letter-spacing:.04em}" +
-		"@media (max-width:40rem){.row{grid-template-columns:1fr;gap:.2rem}}pre{margin:0;padding:.6rem .75rem;background:var(--sunken);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}" +
-		".chip{display:inline-block;margin:0 .35rem .25rem 0;padding:.05rem .45rem;border:1px solid var(--line);border-radius:999px;background:var(--sunken)}.neg{color:var(--bad)}ul{margin:0;padding-left:1.1rem}" +
-		".criteria{list-style:none;padding:0}.criteria li{margin:.2rem 0}.mark{display:inline-block;width:1.2rem;font-weight:700}li.ok .mark{color:var(--ok)}li.bad .mark{color:var(--bad)}li.unk .mark{color:var(--unk)}" +
-		"blockquote{margin:.25rem 0 .4rem 1.2rem;padding:.1rem .7rem;border-left:3px solid var(--line);color:var(--muted)}.turn{margin-bottom:.6rem}.turn p{margin:.2rem 0}" +
-		".scn{padding:.2rem 1rem .7rem}.axis{margin:.6rem 0 0;font-size:1.05rem}.ask{margin:.1rem 0 .5rem;color:var(--muted);font-size:.9rem}.headline{margin:.2rem 0;font-weight:600}.headline .mark{color:var(--ok)}" +
-		"footer{margin-top:2rem;color:var(--muted);font-size:.8rem}";
+	/// <summary>The page's style: near-black with violet and mint as on the landing page, paper in a light theme; hairlines and type, no cards.</summary>
+	private const string Style = ":root{--page:#0b0a08;--text:#efeae1;--muted:#a39b8d;--line:#2a2530;--accent:#a78bfa;--ok:#6ee7b7;--bad:#fb7185}" +
+		"@media (prefers-color-scheme:light){:root{--page:#faf8f3;--text:#2a251d;--muted:#6b6558;--line:#ddd8cc;--accent:#5b3fc4;--ok:#0f7a55;--bad:#be123c}}" +
+		"*{box-sizing:border-box}body{margin:0 auto;max-width:56rem;padding:2rem 1.25rem 3rem;background:var(--page);color:var(--text);font:15px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif}" +
+		"code{font-family:ui-monospace,'JetBrains Mono',SFMono-Regular,Menlo,monospace;font-size:.9em}a{color:var(--accent)}" +
+		"header{display:flex;justify-content:space-between;align-items:flex-start;gap:1.5rem}.logo{color:var(--text);line-height:0;flex:none}" +
+		"h1{margin:0;font-size:1.6rem;font-weight:650}.meta{margin:.25rem 0 0;color:var(--muted)}.lede{margin:1.5rem 0 0;color:var(--muted)}" +
+		"h2{margin:2rem 0 0;padding-bottom:.3rem;border-bottom:1px solid var(--line);font-size:.8rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}" +
+		"section{margin:1.25rem 0 0}h3{display:inline;margin:0;font-size:1.05rem;font-weight:650}.ask{display:inline;margin:0 0 0 .6rem;color:var(--muted)}.headline{margin:.3rem 0 .4rem}" +
+		"table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:.3rem .5rem .3rem 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}" +
+		"th{font-weight:500;font-size:.8rem;color:var(--muted)}.n{width:7.5rem;text-align:right;white-space:nowrap;padding-left:.75rem}.up{color:var(--ok)}.down{color:var(--bad)}sup{margin-left:.15rem;color:var(--muted)}" +
+		".notes{margin:.4rem 0 0;padding-left:1.2rem;color:var(--muted);font-size:.85rem}footer{margin-top:2.5rem;padding-top:.8rem;border-top:1px solid var(--line);color:var(--muted);font-size:.8rem}" +
+		"@media (max-width:36rem){header{flex-direction:column-reverse}}";
 }

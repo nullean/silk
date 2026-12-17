@@ -24,7 +24,7 @@ Run a suite against a real agent CLI, grade each scenario with an LLM judge and 
 | `--max-cost-usd <n>` | stop once the reported cost passes n; exit 1 |
 | `--agent-model <model>` | the model the agent under test uses, overriding the suite's `model:`. Supported for `claude`, `codex` and `cursor`; any other agent fails the trial instead of running a different model |
 | `--junit <file>` | (0.1.0 and later) also write the results as JUnit XML; see [In CI](../workflow/ci.md#reports-for-ci-systems) |
-| `--pr-artifact`, `--pr-artifact-name <name>`, `--baseline <folder>` | also publish what got better to the pull request as an HTML pull request artifact (default name `silk`), compared with the earlier run folder `--baseline`; nothing is published when nothing got better. Needs `GITHUB_TOKEN` and `pull-requests: write`, and only warns when it cannot; see [the action](../workflow/github-action.md#what-got-better-on-the-pull-request) |
+| `--pr-artifact`, `--pr-artifact-name <name>`, `--baseline <folder>` | also publish what failed and what got better or worse to the pull request as an HTML pull request artifact (default name `silk`), compared with the earlier run folder `--baseline`; nothing is published when nothing changed and nothing failed. Also writes `axes.json` beside the run, which `silk pr-comment` reads. Needs `GITHUB_TOKEN` and `pull-requests: write`, and only warns when it cannot; see [the action](../workflow/github-action.md#what-changed-on-the-pull-request) |
 
 ## grade
 

@@ -37,7 +37,7 @@ inputs:
     required: false
     default: ''
   pr-artifact:
-    description: 'Publish what got better to the pull request as a pull request artifact (GitHub public preview): a page with one card per axis silk evaluates (selection and activation, outcome, uplift, cost and footprint, reliability, versions and drift) that improved against the baseline. Nothing is published when nothing improved, and an artifact published earlier is removed. Only for a pull_request run of this repository, in a job with pull-requests: write; a pull request from a fork, or any other event, gets a warning. It never changes the exit code.'
+    description: 'Publish what failed and what changed to the pull request as a pull request artifact (GitHub public preview): a page with the failed scenarios and, per axis silk evaluates that moved (trigger, outcome, uplift, cost, reliability, drift), a table of the scenarios that got better or worse against the baseline. Nothing is published when nothing changed and nothing failed, and an artifact published earlier is removed. Only for a pull_request run of this repository, in a job with pull-requests: write; a pull request from a fork, or any other event, gets a warning. It never changes the exit code.'
     required: false
     default: 'false'
   baseline:
