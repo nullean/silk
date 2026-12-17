@@ -202,7 +202,7 @@ public static partial class PullRequestArtifact
 	}
 
 	/// <summary>Why the pull request is no longer the one the job ran for (closed, or at another commit), or <see langword="null"/> when it is.</summary>
-	private static async Task<string?> CheckPullRequestAsync(HttpClient http, PullRequestTarget target, string pullUrl, string token, CancellationToken cancel)
+	internal static async Task<string?> CheckPullRequestAsync(HttpClient http, PullRequestTarget target, string pullUrl, string token, CancellationToken cancel)
 	{
 		using var read = Request(HttpMethod.Get, pullUrl, token, null);
 		using var response = await http.SendAsync(read, cancel).ConfigureAwait(false);
@@ -218,7 +218,7 @@ public static partial class PullRequestArtifact
 			: $"the pull request moved on to {sha?[..Math.Min(sha.Length, 12)]} while the run took place on {target.HeadSha[..12]}; the run for the new commit publishes its own report";
 	}
 
-	private static HttpRequestMessage Request(HttpMethod method, string url, string token, byte[]? json)
+	internal static HttpRequestMessage Request(HttpMethod method, string url, string token, byte[]? json)
 	{
 		var request = new HttpRequestMessage(method, url);
 		request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -235,7 +235,7 @@ public static partial class PullRequestArtifact
 	}
 
 	/// <summary>Says what GitHub refused and the likeliest reason, without the response body beyond its <c>message</c> and never the token.</summary>
-	private static async Task<string> Refused(HttpResponseMessage response, string what, string token, CancellationToken cancel)
+	internal static async Task<string> Refused(HttpResponseMessage response, string what, string token, CancellationToken cancel)
 	{
 		string? message = null;
 		try
@@ -262,7 +262,7 @@ public static partial class PullRequestArtifact
 		return hint is null ? line : $"{line}. {hint}";
 	}
 
-	private static string Cut(string text, string token)
+	internal static string Cut(string text, string token)
 	{
 		text = text.Replace(token, "***", StringComparison.Ordinal).ReplaceLineEndings(" ");
 		return text.Length > 200 ? text[..200] + "..." : text;

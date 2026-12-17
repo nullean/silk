@@ -24,14 +24,16 @@ jobs:
 In GitHub Actions silk also prints an `::error` annotation per failed scenario and writes the report to the job's step summary; see
 [In CI](ci.md#reports-for-ci-systems).
 
-## What got better, on the pull request
+## What changed, on the pull request
 
 `pr-artifact: true` publishes the run to the pull request as a
 [pull request artifact](https://github.blog/changelog/2026-12-15-pull-request-artifacts-public-preview/) (public preview): a page with the
-silk logo and one card per axis that **got better**, under the question it belongs to (found, used right, pays off, holds up), on the pull
-request's **Artifacts** tab and tied to the commit that was tested. Equal and worse axes are not on it, and **when nothing got better there
-is no artifact at all**: an artifact an earlier run of the pull request published under the name is removed. Failures and regressions
-are what the job's result, annotations and JUnit file are for.
+silk logo on the right, the scenarios that **failed**, and for each axis that moved a table with a row per scenario or figure that **got better
+or worse** (before, after, the change), with notes such as "Fewer than 5 pairs: the test cannot reach significance" under it. It is on the
+pull request's **Artifacts** tab and tied to the commit that was tested. What stayed the same is left out, and **when nothing changed and
+nothing failed there is no artifact at all**: an artifact an earlier run of the pull request published under the name is removed. A failure's
+reason comes from the deterministic checks only, never from the agent's output or a command's, because the page is as public as the
+repository.
 
 The axes it reads, and what "better" means for each:
 
@@ -70,6 +72,13 @@ pull request's code, so both get a warning annotation and no artifact. The same 
 commit during the run. Publishing never changes the job's result. The feature has to be on for your account (Feature preview, "Pull Request
 Artifacts"). The same flags exist on the command: `silk run --pr-artifact [--pr-artifact-name <name>] [--baseline <folder>]`, with
 `GITHUB_TOKEN` in the environment.
+
+**One comment for every suite.** With `--pr-artifact` a run also leaves `axes.json` in its run folder: which way each axis moved
+(better, worse, mixed, the same) in that suite. A later job that downloads every suite's folder runs `silk pr-comment <folder>...` to
+create or update one comment on the pull request: a table over all the axes of [What silk evaluates](../evaluate/index.md), with an icon
+for up, down, the same or not compared, the suites each moved in, and a link to the pull request's artifacts for the suites that published
+one. The comment is found by a hidden marker and updated in place (only a bot's comment is ever overwritten), so a pull request has one,
+however many pushes it gets. It needs `pull-requests: write` and, like the artifact, only warns when it cannot.
 
 ## Short-lived credentials instead of an API key
 

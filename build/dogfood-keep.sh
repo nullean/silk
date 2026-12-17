@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # What dogfood.yml uploads from a run folder, as two small folders instead of the whole thing. The run folder holds the agent's raw
 # output and every tool result: all of it is public in a public repository's artifacts, so only what is needed leaves the job.
-#   KEEP/report   report.md, results.json and the JUnit file: what a person reads.
+#   KEEP/report   report.md, results.json, axes.json (which way each axis moved: the pull request comment reads it) and the JUnit file.
 #   KEEP/baseline results.json and, per trial, the tool calls (name, server, input; no result) and the usage: all that
 #                 `silk run --baseline` reads from a baseline. No raw output, no final answer, no tool result.
 # Usage: dogfood-keep.sh <run folder> <junit file> <keep folder>
@@ -14,7 +14,7 @@ rm -rf "$keep"
 mkdir -p "$keep/report" "$keep/baseline"
 [ -d "$run" ] || exit 0
 
-for f in report.md results.json; do
+for f in report.md results.json axes.json; do
   if [ -f "$run/$f" ]; then cp "$run/$f" "$keep/report/$f"; fi
 done
 if [ -f "$junit" ]; then cp "$junit" "$keep/report/results.xml"; fi

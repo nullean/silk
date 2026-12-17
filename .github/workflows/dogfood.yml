@@ -196,3 +196,40 @@ jobs:
           if [ -z "$EXIT_CODE" ]; then echo "::error title=silk::silk did not run to completion"; exit 3; fi
           if [ "$EXIT_CODE" != "0" ]; then echo "::error title=silk::silk exited with $EXIT_CODE (0 passed, 1 a scenario failed, 2 usage, 3 a run or report failure)"; fi
           exit "$EXIT_CODE"
+
+  # One comment on the pull request with a table over every axis, from what each leg saw (axes.json in silk-results-<suite>). It builds
+  # silk again rather than passing the build between jobs, and holds no OIDC permission: it runs no agent.
+  summary:
+    name: comment on the pull request
+    needs: evals
+    if: ${{ always() && github.event_name == 'pull_request' && vars.DOGFOOD_PR == 'true' && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: read
+      pull-requests: write # the comment
+      actions: read # download the legs' results
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+        with:
+          cache: false # a pull request could have written the cache
+        env:
+          MISE_JOBS: "1"
+
+      - name: Build silk from this commit
+        run: dotnet publish src/Nullean.Silk.Cli -c Release -o "$RUNNER_TEMP/silk-bin"
+
+      - name: Download what the legs kept
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'silk-results-*' --dir "$RUNNER_TEMP/results"
+
+      - name: Comment
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: dotnet "$RUNNER_TEMP/silk-bin/silk.dll" pr-comment "$RUNNER_TEMP/results"

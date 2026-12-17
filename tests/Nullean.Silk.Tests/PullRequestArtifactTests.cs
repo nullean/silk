@@ -146,9 +146,11 @@ public class PullRequestArtifactTests
 			.And
 			.Contain("pr-suite")
 			.And
-			.Contain("<h3 class=\"axis\">Outcome</h3>")
+			.Contain("<h3>Outcome</h3>")
 			.And
-			.Contain("one: 0/1 → 1/1 passed.")
+			.Contain("<td>one</td>")
+			.And
+			.Contain("+100 pts")
 			.And
 			.Contain("aria-label=\"silk\"");
 		job.Output.ToString().Should().Contain("Published the pull request artifact 'silk' to o/r#7");
@@ -176,7 +178,7 @@ public class PullRequestArtifactTests
 		job.Requests.Select(r => r.Method.Method).Should().Equal("GET", "DELETE");
 		job.Requests[1].Url.Should().Be("https://api.github.com/repos/o/r/pulls/7/artifacts/silk");
 		var said = job.Output.ToString();
-		said.Should().Contain("Nothing got better").And.Contain("Removed the earlier pull request artifact 'silk'");
+		said.Should().Contain("Nothing changed and nothing failed").And.Contain("Removed the earlier pull request artifact 'silk'");
 	}
 
 	[Test]
@@ -210,14 +212,16 @@ public class PullRequestArtifactTests
 	}
 
 	[Test]
-	public async Task A_failing_scenario_that_failed_before_lists_nothing_and_still_exits_one()
+	public async Task A_failing_scenario_is_listed_under_failures_even_when_nothing_moved_and_the_exit_code_stays_one()
 	{
 		using var job = new Job();
 
 		var code = await job.Go(pass: false);
 
 		code.Should().Be(1);
-		job.Requests.Select(r => r.Method.Method).Should().Equal("GET", "DELETE");
+		job.Requests.Select(r => r.Method.Method).Should().Equal("GET", "PUT");
+		var page = JsonDocument.Parse(job.Requests[1].Body!).RootElement.GetProperty("body").GetString();
+		page.Should().Contain("<h2>Failures</h2>").And.Contain("<td>one</td>").And.Contain("1 scenario failed");
 	}
 
 	[Test]
@@ -249,7 +253,7 @@ public class PullRequestArtifactTests
 
 		(await job.Go(baseline: null)).Should().Be(0);
 
-		job.Output.ToString().Should().Contain("Nothing got better").And.Contain("--baseline");
+		job.Output.ToString().Should().Contain("Nothing changed and nothing failed").And.Contain("--baseline");
 		job.Requests.Select(r => r.Method.Method).Should().NotContain("PUT");
 	}
 
