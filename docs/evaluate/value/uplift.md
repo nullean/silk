@@ -1,6 +1,6 @@
 # Uplift
 
-Axis 7 of 11, under [Does it pay off?](index.md).
+Part of the [Value](index.md) principle.
 
 *Is the agent better off with it than without it?*
 
@@ -37,4 +37,4 @@ arms and only inflate both pass rates. Drop them. `silk import-evals` builds the
 
 **Not yet:** arms that switch an **MCP server** on and off (arms hold skills only), and a split of the result by whether the skill
 loaded. Until then, measure a server with two suites that differ in `environment.mcp`, run each, and
-[compare the runs](../holds-up/versions-and-drift.md).
+[compare the runs](../durability/drift.md).

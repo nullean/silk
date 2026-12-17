@@ -41,7 +41,7 @@ HTML page on the pull request's Artifacts tab (GitHub's public preview), and not
 [the action](github-action.md#what-got-better-on-the-pull-request) for the axes, the setup and what it refuses. By hand, run it in a
 `pull_request` job with `GITHUB_TOKEN: ${{ github.token }}` in the step's `env` and `pull-requests: write` in the job's permissions.
 
-**Freshness** (how it works: [Docs freshness](../evaluate/pays-off/truth.md)). `silk freshness skills/*/* --sarif freshness.sarif --parallel 4` checks every skill against the current documentation. In
+**Freshness** (how it works: [Docs freshness](../evaluate/value/truth.md)). `silk freshness skills/*/* --sarif freshness.sarif --parallel 4` checks every skill against the current documentation. In
 GitHub Actions the stale claims appear as annotations on the skill's files, and `github/codeql-action/upload-sarif` can put them in the
 code scanning tab (with `security-events: write`). Pass `--accepted` so the job fails on new stale claims only.
 

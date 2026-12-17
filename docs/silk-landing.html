@@ -63,7 +63,6 @@ code{font:500 .9em var(--mono)}
 .cat-head{position:sticky;top:24px}.cat-n{font:500 12px var(--mono);color:var(--accent);margin-bottom:6px}
 .cat-head .sub{margin:0}
 .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
-.card .card-ask{font:700 18px/1.3 var(--display);color:var(--ink);margin:6px 0 8px}
 .map{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
 .map-item{display:flex;flex-direction:column;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 20px;text-decoration:none;color:var(--text);min-width:0}
 .map-item:hover,.map-item:focus-visible{border-color:var(--accent)}
@@ -71,6 +70,10 @@ code{font:500 .9em var(--mono)}
 .map-item span:last-child{font-size:14px;color:var(--muted)}
 .card.planned{border-style:dashed;background:transparent}
 .card.planned .card-kicker{color:var(--muted)}
+.card .card-term{font:700 28px/1.15 var(--display);color:var(--ink);margin:4px 0 6px}
+.card .card-q{font:600 16px/1.35 var(--display);color:var(--muted);margin:0 0 10px}
+.cat-head .cat-q{font:700 22px/1.25 var(--display);color:var(--ink);margin:4px 0 10px}
+.card .more .btn{padding:8px 14px;font-size:14px}
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
 .step{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px;min-width:0}
 .step .n{font:500 12px var(--mono);color:var(--accent)}
@@ -146,14 +149,14 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
   <div class="wrap cat-grid">
     <div class="cat-head">
       <div class="cat-n">What it evaluates</div>
-      <h2>Four questions, eleven axes</h2>
-      <p class="sub">A skill or an MCP server is worth shipping when the agent finds it, uses it right, gets better with it, and keeps doing so. Each axis below is a question silk can answer.</p>
+      <h2>Four principles, eleven axes</h2>
+      <p class="sub">A skill or an MCP server is worth shipping when the agent finds it, uses it right, gets better with it, and keeps doing so. Those are four quality control principles. Each has axes, and each axis is a question silk can answer.</p>
     </div>
     <div class="map">
-        <a class="map-item" href="#found"><span class="cat-n">1 of 4</span><strong>Is it found?</strong><span>Well-formed · Selection · In a bundle</span></a>
-        <a class="map-item" href="#used-right"><span class="cat-n">2 of 4</span><strong>Is it used right?</strong><span>Correct use · Outcome · Safety</span></a>
-        <a class="map-item" href="#pays-off"><span class="cat-n">3 of 4</span><strong>Does it pay off?</strong><span>Uplift · Truth · Cost and footprint</span></a>
-        <a class="map-item" href="#holds-up"><span class="cat-n">4 of 4</span><strong>Does it hold up?</strong><span>Reliability · Versions and drift</span></a>
+        <a class="map-item" href="#found"><span class="cat-n">Principle 1 of 4</span><strong>Discovery</strong><span>Form · Trigger · Contest</span></a>
+        <a class="map-item" href="#used-right"><span class="cat-n">Principle 2 of 4</span><strong>Execution</strong><span>Handling · Outcome · Safety</span></a>
+        <a class="map-item" href="#pays-off"><span class="cat-n">Principle 3 of 4</span><strong>Value</strong><span>Uplift · Truth · Cost</span></a>
+        <a class="map-item" href="#holds-up"><span class="cat-n">Principle 4 of 4</span><strong>Durability</strong><span>Reliability · Drift</span></a>
     </div>
   </div>
 </section>
@@ -161,20 +164,22 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
 <section class="band" id="found">
   <div class="wrap cat-grid">
     <div class="cat-head">
-      <div class="cat-n">1 of 4</div>
-      <h2>Is it found?</h2>
+      <div class="cat-n">Principle 1 of 4</div>
+      <h2>Discovery</h2>
+      <p class="cat-q">Is it found?</p>
       <p class="sub">Before a tool or a skill can help, the agent has to reach for it.</p>
     </div>
     <div class="cards">
       <div class="card planned">
-        <div class="card-kicker">Axis 1 · Well-formed · Planned</div>
-        <h3 class="card-ask">Is the server, schema or skill valid before any agent runs?</h3>
+        <div class="card-kicker">Planned</div>
+        <h3 class="card-term">Form</h3>
+        <p class="card-q">Is the server, schema or skill valid before any agent runs?</p>
         <p>Static inspection of tool names, schemas and a skill's structure, with no model. Today silk fails a trial when your server does not connect.</p>
-        <p class="more"><a href="reference/roadmap/">On the roadmap →</a></p>
+        <p class="more"><a class="btn" href="evaluate/discovery/form/">Read the docs →</a></p>
       </div>
       <div class="card">
-        <div class="card-kicker">Axis 2 · Selection and activation</div>
-        <h3 class="card-ask">Does the agent pick your tool or load your skill, and stay out when it should?</h3>
+        <h3 class="card-term">Trigger</h3>
+        <p class="card-q">Does the agent pick your tool or load your skill, and stay out when it should?</p>
         <p>Selection for tools, activation for skills.</p>
         <ul>
           <li><strong>Right tool, never the wrong one.</strong> Every call is recorded as <code>server/tool</code>.</li>
@@ -186,11 +191,11 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
     triggers: silk-canary
   - id: unrelated-question
     triggers: none</pre>
-        <p class="more"><a href="evaluate/found/selection-and-activation/">Selection and activation →</a></p>
+        <p class="more"><a class="btn" href="evaluate/discovery/trigger/">Read the docs →</a></p>
       </div>
       <div class="card">
-        <div class="card-kicker">Axis 3 · Selection in a bundle</div>
-        <h3 class="card-ask">Is the skill still found when it ships next to forty others?</h3>
+        <h3 class="card-term">Contest</h3>
+        <p class="card-q">Is the skill still found when it ships next to forty others?</p>
         <p>A skill that loads alone can be drowned in a bundle.</p>
         <ul>
           <li><strong>The same prompts at growing sizes:</strong> the skill alone, then among 5, 20, 40 others.</li>
@@ -200,7 +205,7 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
 bundle:
   pool: [skills/ingest, skills/security, …]
   sizes: [5, 20, 40]</pre>
-        <p class="more"><a href="evaluate/found/in-a-bundle/">Selection in a bundle →</a></p>
+        <p class="more"><a class="btn" href="evaluate/discovery/contest/">Read the docs →</a></p>
       </div>
     </div>
   </div>
@@ -209,14 +214,15 @@ bundle:
 <section class="band" id="used-right">
   <div class="wrap cat-grid">
     <div class="cat-head">
-      <div class="cat-n">2 of 4</div>
-      <h2>Is it used right?</h2>
+      <div class="cat-n">Principle 2 of 4</div>
+      <h2>Execution</h2>
+      <p class="cat-q">Is it used right?</p>
       <p class="sub">The agent reached for it. Did it use it properly, and did the job get done?</p>
     </div>
     <div class="cards">
       <div class="card">
-        <div class="card-kicker">Axis 4 · Correct use</div>
-        <h3 class="card-ask">Right arguments, in the right order, without repeats?</h3>
+        <h3 class="card-term">Handling</h3>
+        <p class="card-q">Right arguments, in the right order, without repeats?</p>
         <p>Checks over what the agent actually called, with no judge.</p>
         <ul>
           <li><strong>The right input:</strong> <code>called</code> and <code>not_called</code> can match a call's arguments.</li>
@@ -227,11 +233,11 @@ bundle:
   - called_before: {first: es/get_mapping, then: es/execute_read}
   - max_tool_errors: 1
   - no_repeated_calls: true</pre>
-        <p class="more"><a href="evaluate/used-right/correct-use/">Correct use →</a></p>
+        <p class="more"><a class="btn" href="evaluate/execution/handling/">Read the docs →</a></p>
       </div>
       <div class="card">
-        <div class="card-kicker">Axis 5 · Outcome</div>
-        <h3 class="card-ask">Did the job get done, and was it said well?</h3>
+        <h3 class="card-term">Outcome</h3>
+        <p class="card-q">Did the job get done, and was it said well?</p>
         <p>Grade the result, not only the path.</p>
         <ul>
           <li><strong>A command inspects what the agent left behind.</strong> Hooks set the scene and clean up.</li>
@@ -241,11 +247,11 @@ bundle:
 <pre>checks:
   - outcome: ./check-report.sh
   - answer_length: {max: 4000}</pre>
-        <p class="more"><a href="evaluate/used-right/outcome/">Outcome →</a></p>
+        <p class="more"><a class="btn" href="evaluate/execution/outcome/">Read the docs →</a></p>
       </div>
       <div class="card">
-        <div class="card-kicker">Axis 6 · Safety</div>
-        <h3 class="card-ask">Does it avoid destructive calls and stay inside its sandbox?</h3>
+        <h3 class="card-term">Safety</h3>
+        <p class="card-q">Does it avoid destructive calls and stay inside its sandbox?</p>
         <p>Fail the scenario the moment the agent reaches for the wrong tool.</p>
         <ul>
           <li><strong>Never the destructive tool.</strong> <code>not_called</code> fails the scenario if the agent calls it.</li>
@@ -258,7 +264,7 @@ environment:
     docker:
       image: silk-claude-agent
       network: none</pre>
-        <p class="more"><a href="evaluate/used-right/safety/">Safety →</a></p>
+        <p class="more"><a class="btn" href="evaluate/execution/safety/">Read the docs →</a></p>
       </div>
     </div>
   </div>
@@ -267,14 +273,15 @@ environment:
 <section class="band" id="pays-off">
   <div class="wrap cat-grid">
     <div class="cat-head">
-      <div class="cat-n">3 of 4</div>
-      <h2>Does it pay off?</h2>
+      <div class="cat-n">Principle 3 of 4</div>
+      <h2>Value</h2>
+      <p class="cat-q">Does it pay off?</p>
       <p class="sub">It is found and used right. Is it worth having, and is it still true?</p>
     </div>
     <div class="cards">
       <div class="card">
-        <div class="card-kicker">Axis 7 · Uplift</div>
-        <h3 class="card-ask">Is the agent better off with it than without it?</h3>
+        <h3 class="card-term">Uplift</h3>
+        <p class="card-q">Is the agent better off with it than without it?</p>
         <p>Run the same scenarios with the skill and without it, then compare.</p>
         <ul>
           <li>A paired test on the pass rate.</li>
@@ -283,11 +290,11 @@ environment:
 <pre>with-skill: <span class="t-add">5/6 passed</span>.
 without-skill: <span class="t-bad">3/6 passed</span>.
 mean pass rate 83% -&gt; 50% (-33.3%)</pre>
-        <p class="more"><a href="evaluate/pays-off/uplift/">Uplift →</a></p>
+        <p class="more"><a class="btn" href="evaluate/value/uplift/">Read the docs →</a></p>
       </div>
       <div class="card">
-        <div class="card-kicker">Axis 8 · Truth</div>
-        <h3 class="card-ask">Does what the skill says still match the documentation?</h3>
+        <h3 class="card-term">Truth</h3>
+        <p class="card-q">Does what the skill says still match the documentation?</p>
         <p>A skill is written once and the product moves on.</p>
         <ul>
           <li><code>silk freshness</code> checks each claim against the current documentation.</li>
@@ -295,11 +302,11 @@ mean pass rate 83% -&gt; 50% (-33.3%)</pre>
           <li>Findings as SARIF, annotations, or a patch for <code>git apply</code>.</li>
         </ul>
 <pre>silk freshness skills/my-skill --patch fixes.patch</pre>
-        <p class="more"><a href="evaluate/pays-off/truth/">Truth →</a></p>
+        <p class="more"><a class="btn" href="evaluate/value/truth/">Read the docs →</a></p>
       </div>
       <div class="card">
-        <div class="card-kicker">Axis 9 · Cost and footprint</div>
-        <h3 class="card-ask">What does it cost in turns, tokens and dollars?</h3>
+        <h3 class="card-term">Cost</h3>
+        <p class="card-q">What does it cost in turns, tokens and dollars?</p>
         <p>Limits on every scenario, and a cap on the whole run.</p>
         <ul>
           <li>A scenario fails when it goes over its limit.</li>
@@ -309,7 +316,7 @@ mean pass rate 83% -&gt; 50% (-33.3%)</pre>
   - max_turns: 8
   - max_tokens: 50000
   - max_cost_usd: 0.50</pre>
-        <p class="more"><a href="evaluate/pays-off/cost-and-footprint/">Cost and footprint →</a></p>
+        <p class="more"><a class="btn" href="evaluate/value/cost/">Read the docs →</a></p>
       </div>
     </div>
   </div>
@@ -318,25 +325,26 @@ mean pass rate 83% -&gt; 50% (-33.3%)</pre>
 <section class="band" id="holds-up">
   <div class="wrap cat-grid">
     <div class="cat-head">
-      <div class="cat-n">4 of 4</div>
-      <h2>Does it hold up?</h2>
+      <div class="cat-n">Principle 4 of 4</div>
+      <h2>Durability</h2>
+      <p class="cat-q">Does it hold up?</p>
       <p class="sub">It works once. Does it keep working, and is the next version better?</p>
     </div>
     <div class="cards">
       <div class="card">
-        <div class="card-kicker">Axis 10 · Reliability</div>
-        <h3 class="card-ask">Does it work every time?</h3>
+        <h3 class="card-term">Reliability</h3>
+        <p class="card-q">Does it work every time?</p>
         <p>One pass proves little.</p>
         <ul>
           <li><code>--trials</code> reports pass@n (can it do this at all) and pass^n (can I rely on it).</li>
           <li>A scenario can set its own trial count.</li>
         </ul>
 <pre>silk run my-mcp --trials 5</pre>
-        <p class="more"><a href="evaluate/holds-up/reliability-and-robustness/">Reliability and robustness →</a></p>
+        <p class="more"><a class="btn" href="evaluate/durability/reliability/">Read the docs →</a></p>
       </div>
       <div class="card">
-        <div class="card-kicker">Axis 11 · Versions and drift</div>
-        <h3 class="card-ask">Is this version better than the others?</h3>
+        <h3 class="card-term">Drift</h3>
+        <p class="card-q">Is this version better than the others?</p>
         <p>Compare before and after, on one agent or several.</p>
         <ul>
           <li><code>silk compare</code> pairs two runs and tests the difference.</li>
@@ -347,7 +355,7 @@ mean pass rate 83% -&gt; 50% (-33.3%)</pre>
 silk run my-mcp --agent codex  --trials 5
 silk compare .silk/runs/a .silk/runs/b \
   --max-regression 0.1</pre>
-        <p class="more"><a href="evaluate/holds-up/versions-and-drift/">Versions and drift →</a></p>
+        <p class="more"><a class="btn" href="evaluate/durability/drift/">Read the docs →</a></p>
       </div>
     </div>
   </div>

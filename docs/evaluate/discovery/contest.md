@@ -1,6 +1,6 @@
-# Selection in a bundle
+# Contest
 
-Axis 3 of 11, under [Is it found?](index.md).
+Part of the [Discovery](index.md) principle.
 
 *Is the skill still found when it ships next to forty others?*
 
@@ -56,7 +56,7 @@ show that the cost grows with the bundle; agents list skills in their own ways. 
 - A suite has `arms:` or `bundle:`, not both.
 
 **Not yet:** `silk run` compares only the first two arms (`alone` and the smallest bundle), so the others are read from the
-`silk triggers` table; more than two arms in one comparison is on the [versions and drift](../holds-up/versions-and-drift.md) page.
+`silk triggers` table; more than two arms in one comparison is on the [drift](../durability/drift.md) page.
 
 **Not verified.** No run against a real agent and a bundle of real size yet. The numbers above are from a scripted agent; whether a
 real agent drops a skill at 20 or at 40 is a measurement this page does not claim.

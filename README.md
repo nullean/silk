@@ -6,12 +6,12 @@ from a written rubric. A deterministic check always overrides a lenient judge.
 
 ## What it evaluates
 
-| Question | Axes |
+| Principle | Axes |
 |---|---|
-| **Is it found?** | selection and activation: the agent picks your tool or loads your skill when it should, and not otherwise |
-| **Is it used right?** | outcome (a command inspects the end state, a rubric covers the rest), safe use of destructive tools |
-| **Does it pay off?** | uplift (with the skill against without it), truth (`silk freshness`: does the skill still match the documentation), cost |
-| **Does it hold up?** | reliability (`--trials`, pass@n and pass^n), versions (`silk compare` between two runs) |
+| **Discovery** (is it found?) | trigger: the agent picks your tool or loads your skill when it should, and not otherwise |
+| **Execution** (is it used right?) | outcome (a command inspects the end state, a rubric covers the rest), safe use of destructive tools |
+| **Value** (does it pay off?) | uplift (with the skill against without it), truth (`silk freshness`: does the skill still match the documentation), cost |
+| **Durability** (does it hold up?) | reliability (`--trials`, pass@n and pass^n), drift (`silk compare` between two runs) |
 
 Every verdict has a source: a fact silk recorded, a command it ran, or a quote it checked in what the documentation returned.
 The [docs](https://silk.nullean.net/evaluate/) list all eleven axes, what each rests on, and what is not covered yet.

@@ -31,7 +31,7 @@ scenarios:
   Given a run folder of arms, `silk triggers` prints each arm, then a **by bundle** table of trigger rate, false-trigger rate and the
   estimated size of the skills' descriptions. It exits 1 if any arm misses.
 - **`silk draft <skill>`** proposes task scenarios and near-miss negatives (`triggers: none`) from a skill's `SKILL.md`, for a person to review.
-- **`silk freshness <skill>`** checks whether what the skill says still matches the documentation: [Docs freshness](../evaluate/pays-off/truth.md).
+- **`silk freshness <skill>`** checks whether what the skill says still matches the documentation: [Docs freshness](../evaluate/value/truth.md).
 - **`silk import-evals <skill-dir>`** turns a skill's [agentskills.io](https://agentskills.io) `evals/evals.json` into a suite with
   with-skill and without-skill arms.
 
