@@ -1,0 +1,7 @@
+# Outcome: did the job get done, and was it said well? Answer checks and a rubric the judge rules on.
+name: outcome
+model: haiku
+max_turns: 8
+environment:
+  mcp:
+    echo: {type: stdio, command: silk, args: [demo-mcp]}

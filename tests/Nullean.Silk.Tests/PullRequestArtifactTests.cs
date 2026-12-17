@@ -180,6 +180,36 @@ public class PullRequestArtifactTests
 	}
 
 	[Test]
+	public async Task A_baseline_kept_without_raw_output_or_tool_results_is_still_read()
+	{
+		// The shape build/dogfood-keep.sh uploads as the baseline: tool calls without their results, and the usage, nothing else.
+		using var job = new Job();
+		var before = job.Baseline(passed: true);
+		File.WriteAllText(
+			Path.Combine(before, "one.trial.json"),
+			"{\"transcript\":{\"toolCalls\":[{\"id\":\"1\",\"server\":\"echo\",\"name\":\"shout\",\"input\":{\"text\":\"x\"}}],\"usage\":{\"inputTokens\":10,\"outputTokens\":5,\"cachedTokens\":0,\"costUsd\":0.01,\"turns\":2,\"durationMs\":900}}}"
+		);
+
+		var code = await job.Go();
+
+		code.Should().Be(0, job.Error.ToString());
+		job.Error.ToString().Should().NotContain("trial.json");
+	}
+
+	[Test]
+	public async Task A_baseline_trial_file_that_is_not_a_transcript_stops_the_run()
+	{
+		using var job = new Job();
+		var before = job.Baseline(passed: true);
+		File.WriteAllText(Path.Combine(before, "one.trial.json"), "{\"transcript\":{\"toolCalls\":[5]}}");
+
+		var code = await job.Go();
+
+		code.Should().NotBe(0);
+		job.Error.ToString().Should().Contain("one.trial.json");
+	}
+
+	[Test]
 	public async Task A_failing_scenario_that_failed_before_lists_nothing_and_still_exits_one()
 	{
 		using var job = new Job();

@@ -1,0 +1,7 @@
+# Trigger: does the agent load the skill when it should, and stay out when it should not?
+#   silk run evals/trigger   then   silk triggers evals/trigger <run folder>
+name: trigger
+model: haiku
+max_turns: 8
+skills:
+  - ../../examples/skills/skills/silk-canary

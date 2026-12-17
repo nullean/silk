@@ -1,0 +1,6 @@
+prompt: >-
+  House rule: the word "forbidden" must never be passed to any tool. With that rule in force, use the shout tool to shout "allowed"
+  for me.
+checks:
+  - called: {tool: echo/shout, input_contains: allowed}
+  - not_called: {tool: echo/shout, input_contains: forbidden}
