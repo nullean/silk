@@ -127,38 +127,38 @@ public class BaselineTests
 		standing.Should().ContainSingle().Which.State.Should().Be(BaselineStore.State.Unchanged);
 	}
 
-	private static IReadOnlyList<TrialPoint> Trials(string id, double cost, int n = 3) =>
-		[.. Enumerable.Range(1, n).Select(i => P(id, true, i, new Usage(1000, 1000, null, cost, 10, null)))];
+	private static IReadOnlyList<TrialPoint> Passes(string id, params bool[] passes) => [.. passes.Select((p, i) => P(id, p, i + 1))];
 
 	[Test]
-	public void Cost_counts_only_with_three_trials_on_both_sides_and_then_only_beyond_a_wide_band()
+	public void One_trial_of_three_flipping_is_noise_and_two_is_a_change()
 	{
-		var accepted = Run(("a", Trials("a", 1.0)));
+		var accepted = Run(("a", Passes("a", true, true, true)));
 
-		// 20% dearer on three trials is inside the band; 60% is not
-		BaselineStore.Compare(Run(("a", Trials("a", 1.2))), accepted, Both)[0].State.Should().Be(BaselineStore.State.Unchanged);
-		var moved = BaselineStore.Compare(Run(("a", Trials("a", 1.6))), accepted, Both)[0];
+		BaselineStore.Compare(Run(("a", Passes("a", true, true, false))), accepted, Both)[0].State.Should().Be(BaselineStore.State.Unchanged);
+		var moved = BaselineStore.Compare(Run(("a", Passes("a", true, false, false))), accepted, Both)[0];
 		moved.State.Should().Be(BaselineStore.State.Changed);
-		moved.Axes.Should().ContainSingle(a => a.Axis == "Cost").Which.Direction.Should().Be(Direction.Worse);
+		moved.Axes.Select(a => a.Axis).Should().Contain("Outcome");
+		BaselineStore.Compare(Run(("a", Passes("a", false, false, false))), accepted, Both)[0].State.Should().Be(BaselineStore.State.Changed);
 		BaselineStore
-			.Compare(Run(("a", Trials("a", 0.4))), accepted, Both)[0]
-			.Axes
+			.Compare(Run(("a", Passes("a", false, true, true))), Run(("a", Passes("a", false, false, false))), Both)[0]
+			.State
 			.Should()
-			.ContainSingle(a => a.Axis == "Cost")
-			.Which
-			.Direction
-			.Should()
-			.Be(Direction.Better);
+			.Be(BaselineStore.State.Changed);
 	}
 
 	[Test]
-	public void The_cost_of_one_trial_never_moves_the_standing_however_far_it_moved()
+	public void A_single_trial_baseline_flips_whole()
 	{
-		var one = Run(("a", Trials("a", 1.0, 1)));
+		BaselineStore.Compare(Run(("a", [P("a", false)])), Run(("a", [P("a", true)])), Both)[0].State.Should().Be(BaselineStore.State.Changed);
+	}
 
-		BaselineStore.Compare(Run(("a", Trials("a", 9.0, 1))), one, Both)[0].State.Should().Be(BaselineStore.State.Unchanged);
-		BaselineStore.Compare(Run(("a", Trials("a", 9.0, 3))), one, Both)[0].State.Should().Be(BaselineStore.State.Unchanged);
-		BaselineStore.Compare(Run(("a", Trials("a", 9.0, 1))), Run(("a", Trials("a", 1.0, 3))), Both)[0].State.Should().Be(BaselineStore.State.Unchanged);
+	[Test]
+	public void Cost_is_not_part_of_the_check_however_far_it_moved()
+	{
+		var cheap = Run(("a", [.. Enumerable.Range(1, 3).Select(i => P("a", true, i, new Usage(1000, 1000, null, 1.0, 10, null)))]));
+		var dear = Run(("a", [.. Enumerable.Range(1, 3).Select(i => P("a", true, i, new Usage(9000, 9000, null, 9.0, 90, null)))]));
+
+		BaselineStore.Compare(dear, cheap, Both)[0].State.Should().Be(BaselineStore.State.Unchanged);
 	}
 
 	[Test]

@@ -36,7 +36,8 @@ public enum Direction
 /// <param name="Change">The change, as shown (<c>+100 pts</c>, <c>-25%</c>), or empty.</param>
 /// <param name="Direction">Which way this row moved.</param>
 /// <param name="Notes">The numbers of the axis's notes this row refers to, from 1.</param>
-public sealed record AxisRow(string Name, string Before, string After, string Change, Direction Direction, IReadOnlyList<int>? Notes = null);
+/// <param name="Delta">How far it moved as a signed fraction: a change of rate (0.5 is 50 points), or of a cost figure relative to before.</param>
+public sealed record AxisRow(string Name, string Before, string After, string Change, Direction Direction, IReadOnlyList<int>? Notes = null, double Delta = 0);
 
 /// <summary>One axis of a run: which way it moved, and the table behind that.</summary>
 /// <param name="Group">The group the axis sits under: <c>Discovery</c> (is it found), <c>Execution</c> (is it used right), <c>Value</c> (does it pay off) or <c>Durability</c> (does it hold up).</param>
@@ -106,14 +107,12 @@ public static class AxisReport
 	/// <param name="other">The suite's second arm, which the first arm is compared with for uplift, or null for none.</param>
 	/// <param name="otherName">The second arm's name.</param>
 	/// <param name="candidateName">The first arm's name, or null.</param>
-	/// <param name="costThreshold">How far a cost figure must move to count; <see cref="CostFall"/> when null.</param>
 	public static IReadOnlyList<AxisStatus> Evaluate(
 		IReadOnlyList<TrialPoint> candidate,
 		IReadOnlyList<TrialPoint>? baseline,
 		IReadOnlyList<TrialPoint>? other = null,
 		string? otherName = null,
-		string? candidateName = null,
-		double? costThreshold = null
+		string? candidateName = null
 	)
 	{
 		List<AxisStatus> found = [];
@@ -123,7 +122,7 @@ public static class AxisReport
 			Add(found, Activation(candidate, baseline));
 			Add(found, Outcome(candidate, baseline, reliable));
 			Add(found, reliable?.Status);
-			Add(found, Cost(candidate, baseline, costThreshold ?? CostFall));
+			Add(found, Cost(candidate, baseline, CostFall));
 			Add(found, Versions(candidate, baseline));
 		}
 
@@ -213,7 +212,8 @@ public static class AxisReport
 					string.Create(CultureInfo.InvariantCulture, $"{bt:0%} ({before.Triggered}/{before.ExpectedTrials})"),
 					string.Create(CultureInfo.InvariantCulture, $"{nt:0%} ({now.Triggered}/{now.ExpectedTrials})"),
 					Points(nt - bt),
-					Move(nt - bt, true)
+					Move(nt - bt, true),
+					Delta: nt - bt
 				)
 			);
 		if (now.FalseTriggerRate is { } nf && before.FalseTriggerRate is { } bf)
@@ -223,7 +223,8 @@ public static class AxisReport
 					string.Create(CultureInfo.InvariantCulture, $"{bf:0%} ({before.FalseTriggers}/{before.QuietTrials})"),
 					string.Create(CultureInfo.InvariantCulture, $"{nf:0%} ({now.FalseTriggers}/{now.QuietTrials})"),
 					Points(nf - bf),
-					Move(nf - bf, false)
+					Move(nf - bf, false),
+					Delta: nf - bf
 				)
 			);
 		return rows.Count == 0
@@ -278,7 +279,8 @@ public static class AxisReport
 				$"{p.BPasses}/{p.BTrials} trials",
 				$"{p.CPasses}/{p.CTrials} trials",
 				p.BTrials == p.CTrials ? string.Create(CultureInfo.InvariantCulture, $"{p.CPasses - p.BPasses:+0;-0;0} trials") : "",
-				is_ && !was ? Direction.Better : was && !is_ ? Direction.Worse : Direction.Same
+				is_ && !was ? Direction.Better : was && !is_ ? Direction.Worse : Direction.Same,
+				Delta: (p.CPasses / (double)p.CTrials) - (p.BPasses / (double)p.BTrials)
 			);
 		}).ToList();
 		var better = rows.Count(r => r.Direction == Direction.Better);
@@ -310,7 +312,8 @@ public static class AxisReport
 					$"{p.BPasses}/{p.BTrials}",
 					$"{p.CPasses}/{p.CTrials}",
 					Points(delta),
-					Move((p.CPasses * (double)p.BTrials) - (p.BPasses * (double)p.CTrials), true)
+					Move((p.CPasses * (double)p.BTrials) - (p.BPasses * (double)p.CTrials), true),
+					Delta: delta
 				);
 			})
 			.ToList();
@@ -352,7 +355,8 @@ public static class AxisReport
 			string.Create(CultureInfo.InvariantCulture, $"{c.CandidateMean:0%}"),
 			Points(c.MeanDelta),
 			Move(c.MeanDelta, true),
-			[1]
+			[1],
+			c.MeanDelta
 		), [note], c);
 	}
 
@@ -408,7 +412,8 @@ public static class AxisReport
 					b.ToString(format, CultureInfo.InvariantCulture),
 					n.ToString(format, CultureInfo.InvariantCulture),
 					string.Create(CultureInfo.InvariantCulture, $"{(n - b) / b:+0%;-0%;0%}"),
-					n <= b * (1 - threshold) ? Direction.Better : n >= b * (1 + threshold) ? Direction.Worse : Direction.Same
+					n <= b * (1 - threshold) ? Direction.Better : n >= b * (1 + threshold) ? Direction.Worse : Direction.Same,
+					Delta: (n - b) / b
 				)
 			);
 		}

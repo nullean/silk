@@ -195,16 +195,17 @@ public static class BaselineStore
 		public bool Pending => State != State.Unchanged;
 	}
 
-	/// <summary>A cost figure of one trial says little (a turn more or fewer is a large share of three): cost counts toward "changed" only when both the baseline and the run have this many trials of the scenario.</summary>
-	public const int MinCostTrials = 3;
-
-	/// <summary>And then only when it moved by this share, a wider band than the report's <see cref="AxisReport.CostFall"/>: what is asked is whether the baseline is still true, not whether the change is real.</summary>
-	public const double CostTolerance = 0.5;
+	/// <summary>
+	/// How far a rate must move before the baseline no longer holds: half, so one trial of three flipping is noise and two is not. An agent
+	/// is not deterministic: asking whether the baseline is still true, rather than whether the numbers are identical, is what keeps a
+	/// check on it from failing on luck. Cost is not part of the check (a handful of tokens moves by half from one run to the next); the
+	/// pull request report shows it against main's baseline.
+	/// </summary>
+	public const double Tolerance = 0.5;
 
 	/// <summary>
-	/// Compares a run with the accepted baseline scenario by scenario: a pass rate that moved, a skill that now loads or not, and, with at
-	/// least <see cref="MinCostTrials"/> trials on both sides, a cost figure that moved by <see cref="CostTolerance"/>. A scenario that is in
-	/// the baseline and the suite but was not run (a partial run) is left alone.
+	/// Compares a run with the accepted baseline scenario by scenario: a pass rate, a trigger or false-trigger rate, or a reliability that
+	/// moved by <see cref="Tolerance"/> or more. A scenario that is in the baseline and the suite but was not run (a partial run) is left alone.
 	/// </summary>
 	/// <param name="run">The run's trials by arm and scenario.</param>
 	/// <param name="accepted">The accepted baseline.</param>
@@ -224,12 +225,11 @@ public static class BaselineStore
 				continue;
 			}
 
-			var costCounts = now.Count >= MinCostTrials && before.Count >= MinCostTrials;
 			var moved = AxisReport
-				.Evaluate(now, before, costThreshold: CostTolerance)
-				.Where(a => a.Axis is not ("Drift" or "Uplift") && (costCounts || a.Axis != "Cost"))
-				.Select(a => a.OnlyMoved())
-				.OfType<AxisStatus>()
+				.Evaluate(now, before)
+				.Where(a => a.Axis is "Trigger" or "Outcome" or "Reliability")
+				.Select(a => a with { Rows = [.. a.Rows.Where(r => r.Direction != Direction.Same && Math.Abs(r.Delta) >= Tolerance - 1e-9)] })
+				.Where(a => a.Rows.Count > 0)
 				.ToList();
 			all.Add(new Standing(arm, scenario, moved.Count == 0 ? State.Unchanged : State.Changed, moved));
 		}

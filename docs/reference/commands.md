@@ -41,8 +41,8 @@ rate fell by more than that.
 ## status and accept
 
 `silk status <suite>... [--run <folder>]` says which scenarios of a run differ from the **accepted baseline** kept beside each suite
-(`.baseline` in a suite folder, `name.silk.baseline` beside a suite file): `changed` (a pass rate or a skill's activation moved, or, with at least 3 trials on both sides, turns, tokens or
-cost moved by half or more; with the rows), `new` (no baseline yet) and `orphan` (a baseline for a scenario the suite no longer has). It exits 1 while any
+(`.baseline` in a suite folder, `name.silk.baseline` beside a suite file): `changed` (a pass rate, a skill's trigger or false-trigger rate, or a reliability moved by half or more: one trial of three flipping is
+noise; cost is not compared; with the rows), `new` (no baseline yet) and `orphan` (a baseline for a scenario the suite no longer has). It exits 1 while any
 is pending and runs no agent. `--run` is a run folder (or a folder with one sub-folder per suite name); without it the newest run under
 `.silk/runs` is used.
 

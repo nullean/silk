@@ -208,8 +208,8 @@ jobs:
             baseline_failed=1
           fi
           # exit 1 is a scenario that failed; in a suite with arms that is a finding (it is on the artifact), not a broken leg. A run that
-          # failed itself (no token, no network) is not a finding.
-          if [ "$ARMS" = "true" ] && [ "$EXIT_CODE" = "1" ] && ! grep -q 'run failed' .silk-ci/results.xml 2>/dev/null; then
+          # failed itself (the token exchange, the API) is not a finding.
+          if [ "$ARMS" = "true" ] && [ "$EXIT_CODE" = "1" ] && ! grep -q 'API Error' .silk-ci/results.xml 2>/dev/null; then
             echo "::notice title=silk::a scenario failed in an arm; see the report"
             exit "${baseline_failed:-0}"
           fi
