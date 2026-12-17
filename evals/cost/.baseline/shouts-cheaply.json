@@ -1,6 +1,8 @@
 {
   "scenario": "shouts-cheaply",
   "trials": [
-    {"pass": true, "activated": [], "turns": 3, "inputTokens": 6, "outputTokens": 168, "costUsd": 0.001399}
+    {"pass": true, "activated": [], "turns": 3, "inputTokens": 6, "outputTokens": 183, "costUsd": 0.001407},
+    {"pass": true, "activated": [], "turns": 3, "inputTokens": 6, "outputTokens": 168, "costUsd": 0.001399},
+    {"pass": true, "activated": [], "turns": 3, "inputTokens": 6, "outputTokens": 177, "costUsd": 0.001404}
   ]
 }

@@ -1,6 +1,8 @@
 {
   "scenario": "shouts-once",
   "trials": [
-    {"pass": true, "activated": [], "turns": 3, "inputTokens": 6, "outputTokens": 169, "costUsd": 0.0014}
+    {"pass": true, "activated": [], "turns": 3, "inputTokens": 6, "outputTokens": 145, "costUsd": 0.001382},
+    {"pass": true, "activated": [], "turns": 3, "inputTokens": 6, "outputTokens": 168, "costUsd": 0.001398},
+    {"pass": true, "activated": [], "turns": 3, "inputTokens": 6, "outputTokens": 170, "costUsd": 0.001401}
   ]
 }

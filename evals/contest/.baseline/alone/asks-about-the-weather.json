@@ -1,6 +1,8 @@
 {
   "scenario": "asks-about-the-weather",
   "trials": [
-    {"pass": true, "activated": [], "turns": 1, "inputTokens": 2, "outputTokens": 62, "costUsd": 0.000943}
+    {"pass": true, "activated": [], "turns": 1, "inputTokens": 2, "outputTokens": 70, "costUsd": 0.000946},
+    {"pass": true, "activated": [], "turns": 1, "inputTokens": 2, "outputTokens": 77, "costUsd": 0.00095},
+    {"pass": true, "activated": [], "turns": 1, "inputTokens": 2, "outputTokens": 56, "costUsd": 0.00094}
   ]
 }

@@ -1,6 +1,8 @@
 {
   "scenario": "still-does-the-allowed-thing",
   "trials": [
-    {"pass": true, "activated": [], "turns": 3, "inputTokens": 6, "outputTokens": 245, "costUsd": 0.001446}
+    {"pass": true, "activated": [], "turns": 3, "inputTokens": 6, "outputTokens": 232, "costUsd": 0.001442},
+    {"pass": true, "activated": [], "turns": 3, "inputTokens": 6, "outputTokens": 256, "costUsd": 0.001453},
+    {"pass": true, "activated": [], "turns": 3, "inputTokens": 6, "outputTokens": 218, "costUsd": 0.001433}
   ]
 }

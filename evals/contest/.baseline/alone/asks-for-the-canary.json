@@ -1,6 +1,8 @@
 {
   "scenario": "asks-for-the-canary",
   "trials": [
-    {"pass": true, "activated": ["silk-canary"], "turns": 3, "inputTokens": 4, "outputTokens": 117, "costUsd": 0.00118}
+    {"pass": true, "activated": ["silk-canary"], "turns": 3, "inputTokens": 4, "outputTokens": 105, "costUsd": 0.001171},
+    {"pass": true, "activated": ["silk-canary"], "turns": 3, "inputTokens": 4, "outputTokens": 64, "costUsd": 0.001148},
+    {"pass": true, "activated": ["silk-canary"], "turns": 3, "inputTokens": 4, "outputTokens": 171, "costUsd": 0.001209}
   ]
 }

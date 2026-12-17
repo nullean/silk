@@ -1,6 +1,8 @@
 {
   "scenario": "shouts-two-words-in-order",
   "trials": [
-    {"pass": true, "activated": [], "turns": 4, "inputTokens": 8, "outputTokens": 331, "costUsd": 0.001686}
+    {"pass": true, "activated": [], "turns": 4, "inputTokens": 8, "outputTokens": 307, "costUsd": 0.001675},
+    {"pass": true, "activated": [], "turns": 4, "inputTokens": 6, "outputTokens": 285, "costUsd": 0.001474},
+    {"pass": true, "activated": [], "turns": 4, "inputTokens": 6, "outputTokens": 307, "costUsd": 0.001493}
   ]
 }
