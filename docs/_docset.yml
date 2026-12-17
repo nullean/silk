@@ -13,6 +13,10 @@ toc:
   - folder: getting-started
     children:
       - file: index.md
+  - folder: evaluate
+    children:
+      - file: index.md
+      - file: freshness.md
   - folder: concepts
     children:
       - file: index.md
@@ -22,6 +26,7 @@ toc:
       - file: judge.md
       - file: skills.md
       - file: trials.md
+      - file: evidence.md
   - folder: workflow
     children:
       - file: index.md
@@ -33,3 +38,4 @@ toc:
       - file: index.md
       - file: commands.md
       - file: suite-file.md
+      - file: roadmap.md

@@ -36,7 +36,7 @@ suite file as the annotation's file, when it is inside `GITHUB_WORKSPACE`) and a
 (`GITHUB_STEP_SUMMARY`), cut at GitHub's size limit with a note. GitHub shows at most ten annotations per step; the step summary has every
 failure. Neither output holds a secret: the report never does.
 
-**Freshness.** `silk freshness skills/*/* --sarif freshness.sarif --parallel 4` checks every skill against the current documentation. In
+**Freshness** (how it works: [Docs freshness](../evaluate/freshness.md)). `silk freshness skills/*/* --sarif freshness.sarif --parallel 4` checks every skill against the current documentation. In
 GitHub Actions the stale claims appear as annotations on the skill's files, and `github/codeql-action/upload-sarif` can put them in the
 code scanning tab (with `security-events: write`). Pass `--accepted` so the job fails on new stale claims only.
 
@@ -73,7 +73,7 @@ jobs:
       - name: Install the agent and silk
         run: |
           npm install --global @anthropic-ai/claude-code@2.1.334
-          dotnet tool install --global Nullean.Silk.Cli --version 0.2.0
+          dotnet tool install --global Nullean.Silk.Cli --version 0.7.0
           echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
 
       # In GitHub Actions silk needs no flag for annotations and the step summary: it detects GITHUB_ACTIONS.
