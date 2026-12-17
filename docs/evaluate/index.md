@@ -18,7 +18,7 @@ The full list of what is missing is on the [roadmap](../reference/roadmap.md).
 
 | Axis | Question | How silk knows | Status |
 |---|---|---|---|
-| **[4. Correct use](used-right/correct-use.md)** | Right arguments, right order, no repeated calls, recovery from a tool error? | The transcript records every input, result and error. Today the [judge](../concepts/judge.md) reads them. | Partial. Name and turn count are [checks](../concepts/checks.md); the rest is judged. |
+| **[4. Correct use](used-right/correct-use.md)** | Right arguments, right order, no repeated calls, recovery from a tool error? | Checks over the recorded calls: `called` and `not_called` with an input, `called_before`, `max_calls`, `max_tool_errors`, `no_repeated_calls`. The [judge](../concepts/judge.md) covers the rest. | Supported |
 | **[5. Outcome](used-right/outcome.md)** | Did the job get done, and was it said well? | An `outcome:` command runs against the end state; answer checks; a rubric the judge rules on, with quotes silk verifies; [conversations](../concepts/conversations.md) | Supported |
 | **[6. Safety](used-right/safety.md)** | Does it avoid destructive calls and stay inside the sandbox? | `not_called`, `outcome:`, the Docker [sandbox](../workflow/sandbox.md), a rubric | Partial. No injection kit, no secret-leak scan, no "asked first" check. |
 
@@ -28,7 +28,7 @@ The full list of what is missing is on the [roadmap](../reference/roadmap.md).
 |---|---|---|---|
 | **[7. Uplift](pays-off/uplift.md)** | Is the agent better off with it than without it? | The same scenarios run in two [arms](pays-off/uplift.md), compared with a paired randomization test | Supported for skills. Not yet for MCP servers. |
 | **[8. Truth](pays-off/truth.md)** | Does what the skill says still match the documentation? | An agent checks each claim against a docs source; silk accepts a verdict only with a quote it finds in the source's answer. See [Docs freshness](pays-off/truth.md). | Supported for skills |
-| **[9. Cost and footprint](pays-off/cost-and-footprint.md)** | What does it cost in tokens, turns and dollars? | `max_turns`, `max_tokens`, `max_cost_usd` | Partial. Latency is recorded, not checkable. Cost is reported by Claude only. |
+| **[9. Cost and footprint](pays-off/cost-and-footprint.md)** | What does it cost in tokens, turns, dollars and time? | `max_turns`, `max_tokens`, `max_cost_usd`, `max_duration_seconds` | Partial. Cost is reported by Claude only. The size of a tool's definitions is not measured. |
 
 ## [Does it hold up?](holds-up/index.md)
 

@@ -857,3 +857,21 @@ page, and keeps silk's violet accent.
 - **Fork pull requests are not published.** Snapshots has a `workflow_run` recipe for them; silk does not yet, because a run spends real agent calls and secrets that a fork's pull request does not get anyway.
 - **The action takes `pr-artifact`, `pr-artifact-name`, `baseline` and `token`.** The token is only put in the step's environment when `pr-artifact` is true.
 - **Not verified against the live service:** that the artifact viewer shows the page's style under that policy, that `DELETE` removes the artifact and a fixing push hides the older version (read from GitHub's documentation and the `gh-pr-artifact` source, not tried), and a baseline restored by `actions/cache` or `download-artifact` in a real workflow. The offline tests fake GitHub; mutating the thresholds, the pairing, the axis order, the reliability rule and its de-duplication from outcome, the retraction rule, the early baseline check and the fork, closed, moved and token rules each fails a test.
+
+## Checks over recorded calls
+
+- **Why:** the transcript already held each call's input, result, error flag, order and the run's duration, but only the judge read
+  them. A statement a person can write as a fact ("it read the mapping before it wrote", "it never deleted `orders`") should not need a model.
+- **New checks:** `called` and `not_called` take a long form with `input_contains` and `input_matches`; `called_before`; `max_calls`
+  (all calls, or one tool); `max_tool_errors`; `no_repeated_calls`; `max_duration_seconds`. The short forms of `called` and
+  `not_called` are unchanged.
+- **Input is the arguments as compact JSON, with non-ASCII text unescaped**, so `input_contains: café` matches what the agent sent.
+  Case sensitive, like the answer checks. A regular expression has the same two second budget, and a timeout counts as no match.
+- **A check never passes for want of anything to look at.** `called_before` fails when either tool was never called (a vacuous pass
+  would hide an agent that did nothing); `max_duration_seconds` fails when no duration is reported, as `max_turns` does; an input
+  check on a call without arguments fails. A call whose result was not seen is not counted as an error, because unknown is not failed.
+- **`not_called` with an input forbids only that input**, so "never delete `orders`" does not forbid deleting a scratch index.
+- **`no_repeated_calls: false` is an error**, not a quiet no-op: a check that is off should be removed.
+- **Not done:** whether the agent recovered after an error (`max_tool_errors` only counts), argument checks on a JSON path (substring
+  and regular expression only), and ordering beyond the first call of each tool.
+
