@@ -6,9 +6,16 @@ Checks are facts, decided without an LLM. Any violated check fails the scenario,
 |---|---|
 | `called: es/execute_read` | the agent called that tool (`server/tool`, or a bare tool name for any server) |
 | `not_called: execute_write` | the agent never called it |
+| `called: {tool: es/search, input_contains: orders}` | at least one call to that tool had an input containing the text. `input_matches` takes a regular expression; give both and one call must satisfy both |
+| `not_called: {tool: es/delete, input_contains: orders}` | no call to that tool had that input (a call with another input is fine) |
+| `called_before: {first: es/get_mapping, then: es/write}` | both tools were called, and the first call of `first` came before the first call of `then` |
+| `max_calls: 6` or `max_calls: {tool: es/search, count: 3}` | the agent made at most that many tool calls, in all or to that tool |
+| `max_tool_errors: 0` | at most that many tool calls came back as an error |
+| `no_repeated_calls: true` | no tool was called twice with the same input |
 | `max_turns: 8` | the agent finished within 8 turns |
 | `max_tokens: 50000` | input plus output tokens stayed within the limit |
 | `max_cost_usd: 0.50` | the reported cost stayed within the limit |
+| `max_duration_seconds: 120` | the run took at most that long, as the agent reports it |
 | `outcome: ./check-count.sh` | the command exits 0, run after the agent in the suite's folder with `SILK_WORKSPACE` set |
 | `answer_contains: elastic kb cases` | the agent's final answer contains that text |
 | `answer_contains_any: [_find, get-cases-find]` | the final answer contains at least one of the texts |
@@ -18,6 +25,13 @@ Checks are facts, decided without an LLM. Any violated check fails the scenario,
 
 The three text checks are case sensitive. To ignore case, write the long form: `answer_contains: {value: Security, case_sensitive:
 false}`, `answer_contains_any: {values: [a, b], case_sensitive: false}` or `answer_matches: {pattern: '^from', case_sensitive: false}`.
+
+**Inputs.** A call's input is its arguments as compact JSON, such as `{"index":"orders","size":10}`, with non-ASCII text left as written. `input_contains` is
+case sensitive. An input check on a call that had no arguments fails rather than passes. A regular expression that takes more than two
+seconds fails the check. Every check here reads the calls of **every turn** of a conversation together.
+
+A check never passes because there was nothing to look at: `called_before` fails when either tool was never called, and
+`max_duration_seconds` fails when the agent reports no duration. A call whose result was never seen is not counted by `max_tool_errors`.
 
 Answer checks read the agent's **final answer** only (in a [conversation](conversations.md), the turn their `turn:` names), not its tool calls or earlier messages, so use them for what the agent said and
 `called`/`outcome` for what it did. An agent that gave no final answer **fails** every answer check rather than passing unchecked. A

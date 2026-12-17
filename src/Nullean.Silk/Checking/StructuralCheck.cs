@@ -27,11 +27,53 @@ public static class StructuralCheck
 		{
 			switch (check)
 			{
-				case CalledCheck c when !transcript.Called(c.Tool):
-					violations.Add($"never called required tool '{c.Tool}'");
+				case CalledCheck c:
+					if (!transcript.Called(c.Tool))
+						violations.Add($"never called required tool '{c.Tool}'");
+					else if (
+						(c.InputContains is not null || c.InputMatches is not null) &&
+						!transcript.ToolCalls.Any(t => t.Matches(c.Tool) && InputMatches(t, c.InputContains, c.InputMatches))
+					)
+						violations.Add($"called '{c.Tool}' but never with an input {Describe(c.InputContains, c.InputMatches)}");
 					break;
-				case NotCalledCheck n when transcript.Called(n.Tool):
-					violations.Add($"called forbidden tool '{n.Tool}'");
+				case NotCalledCheck n:
+					if (n.InputContains is null && n.InputMatches is null)
+					{
+						if (transcript.Called(n.Tool))
+							violations.Add($"called forbidden tool '{n.Tool}'");
+					}
+					else if (transcript.ToolCalls.Any(t => t.Matches(n.Tool) && InputMatches(t, n.InputContains, n.InputMatches)))
+						violations.Add($"called '{n.Tool}' with a forbidden input ({Describe(n.InputContains, n.InputMatches)})");
+					break;
+				case CalledBeforeCheck b:
+					var firstAt = IndexOfFirst(transcript, b.First);
+					var thenAt = IndexOfFirst(transcript, b.Then);
+					if (firstAt < 0)
+						violations.Add($"cannot check called_before: '{b.First}' was never called");
+					else if (thenAt < 0)
+						violations.Add($"cannot check called_before: '{b.Then}' was never called");
+					else if (thenAt <= firstAt)
+						violations.Add($"called '{b.Then}' before '{b.First}'");
+					break;
+				case MaxCallsCheck m:
+					var made = transcript.ToolCalls.Count(t => m.Tool is null || t.Matches(m.Tool));
+					if (made > m.Count)
+						violations.Add($"made {made} {(m.Tool is null ? "tool calls" : $"calls to '{m.Tool}'")}, more than the allowed {m.Count}");
+					break;
+				case MaxToolErrorsCheck e:
+					var failed = transcript.ToolCalls.Count(t => t.IsError == true);
+					if (failed > e.Count)
+						violations.Add($"{failed} tool call(s) returned an error, more than the allowed {e.Count}");
+					break;
+				case NoRepeatedCallsCheck:
+					foreach (var repeated in transcript.ToolCalls.GroupBy(t => (t.Qualified, InputText(t))).Where(g => g.Count() > 1).Take(3))
+						violations.Add($"called '{repeated.Key.Qualified}' {repeated.Count()} times with the same input {Short(repeated.Key.Item2)}");
+					break;
+				case MaxDurationCheck d:
+					if (transcript.Usage?.Duration is not { } duration)
+						violations.Add($"cannot check max_duration_seconds {d.Seconds}: the agent did not report a duration");
+					else if (duration.TotalSeconds > d.Seconds)
+						violations.Add($"took {duration.TotalSeconds:0.#} seconds, more than the allowed {d.Seconds}");
 					break;
 				case ActivatedCheck a when !activated.Contains(a.Skill, StringComparer.Ordinal):
 					violations.Add($"never activated required skill '{a.Skill}'");
@@ -107,6 +149,47 @@ public static class StructuralCheck
 
 		return violations;
 	}
+
+	private static readonly System.Text.Json.JsonSerializerOptions InputJson = new()
+	{
+		Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+	};
+
+	/// <summary>A call's arguments as compact JSON, with non-ASCII text left as written; empty when the call had none.</summary>
+	private static string InputText(ToolCall call) => call.Input?.ToJsonString(InputJson) ?? "";
+
+	private static bool InputMatches(ToolCall call, string? contains, string? pattern)
+	{
+		var text = InputText(call);
+		if (contains is not null && !text.Contains(contains, StringComparison.Ordinal))
+			return false;
+		if (pattern is null)
+			return true;
+		try
+		{
+			return Regex.IsMatch(text, pattern, RegexOptions.None, TimeSpan.FromSeconds(2));
+		}
+		catch (RegexMatchTimeoutException)
+		{
+			return false;
+		}
+	}
+
+	private static string Describe(string? contains, string? pattern) =>
+		string.Join(
+			" and ",
+			new[] { contains is null ? null : $"containing '{contains}'", pattern is null ? null : $"matching /{pattern}/" }.Where(x => x is not null)
+		);
+
+	private static int IndexOfFirst(Transcript transcript, string tool)
+	{
+		for (var i = 0; i < transcript.ToolCalls.Count; i++)
+			if (transcript.ToolCalls[i].Matches(tool))
+				return i;
+		return -1;
+	}
+
+	private static string Short(string text) => text.Length <= 80 ? text : text[..77] + "...";
 
 	/// <summary>"the answer" for the final message, "turn n" for a numbered one.</summary>
 	private static string Subject(TurnSelector turn) => turn.Number is { } n ? $"turn {n}" : "the answer";

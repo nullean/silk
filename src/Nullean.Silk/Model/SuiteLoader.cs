@@ -268,6 +268,90 @@ public static class SuiteLoader
 		return result;
 	}
 
+	/// <summary><c>called: es/search</c> or <c>called: {tool: es/search, input_contains: orders, input_matches: 'index.*orders'}</c>.</summary>
+	private static CalledCheck ReadCalled(string id, YamlNode value)
+	{
+		var (tool, contains, matches) = ReadToolWithInput(id, "called", value);
+		return new CalledCheck(tool, contains, matches);
+	}
+
+	/// <summary><c>not_called: es/delete</c> or the long form with <c>input_contains</c> / <c>input_matches</c>, which forbids only calls with that input.</summary>
+	private static NotCalledCheck ReadNotCalled(string id, YamlNode value)
+	{
+		var (tool, contains, matches) = ReadToolWithInput(id, "not_called", value);
+		return new NotCalledCheck(tool, contains, matches);
+	}
+
+	private static (string Tool, string? Contains, string? Matches) ReadToolWithInput(string id, string check, YamlNode value)
+	{
+		if (value is not YamlMap map)
+			return (value.AsString($"{id}.{check}") ?? throw new FormatException($"{id}: {check} needs a tool."), null, null);
+		RejectUnknownKeys(id, check, map, "tool", "input_contains", "input_matches");
+		var tool = NonEmpty(map["tool"].AsString($"{id}.{check}.tool"), id, check);
+		var contains = map["input_contains"].AsString($"{id}.{check}.input_contains");
+		var matches = map["input_matches"].AsString($"{id}.{check}.input_matches");
+		if (contains is not null && contains.Length == 0)
+			throw new FormatException($"{id}: {check} has an empty input_contains.");
+		if (matches is not null)
+		{
+			if (matches.Length == 0)
+				throw new FormatException($"{id}: {check} has an empty input_matches.");
+			try
+			{
+				_ = new System.Text.RegularExpressions.Regex(matches);
+			}
+			catch (ArgumentException e)
+			{
+				throw new FormatException($"{id}: {check} input_matches is not a valid regular expression: {e.Message}");
+			}
+		}
+
+		return (tool, contains, matches);
+	}
+
+	/// <summary><c>called_before: {first: es/get_mapping, then: es/execute_write}</c>.</summary>
+	private static CalledBeforeCheck ReadCalledBefore(string id, YamlNode value)
+	{
+		var map = value.AsMap($"{id}.called_before") ?? throw new FormatException($"{id}: called_before needs first and then.");
+		RejectUnknownKeys(id, "called_before", map, "first", "then");
+		return new CalledBeforeCheck(
+			NonEmpty(map["first"].AsString($"{id}.called_before.first"), id, "called_before"),
+			NonEmpty(map["then"].AsString($"{id}.called_before.then"), id, "called_before")
+		);
+	}
+
+	/// <summary><c>max_calls: 6</c> (every tool call) or <c>max_calls: {tool: es/search, count: 3}</c>.</summary>
+	private static MaxCallsCheck ReadMaxCalls(string id, YamlNode value)
+	{
+		if (value is not YamlMap map)
+			return new MaxCallsCheck(
+				null,
+				AtLeast(value.AsInt($"{id}.max_calls") ?? throw new FormatException($"{id}: max_calls needs a number."), 0, id, "max_calls")
+			);
+		RejectUnknownKeys(id, "max_calls", map, "tool", "count");
+		var count = map["count"].AsInt($"{id}.max_calls.count") ?? throw new FormatException($"{id}: max_calls needs a count.");
+		var tool = map["tool"].AsString($"{id}.max_calls.tool");
+		if (tool is not null && string.IsNullOrWhiteSpace(tool))
+			throw new FormatException($"{id}: max_calls has an empty tool.");
+		return new MaxCallsCheck(tool, AtLeast(count, 0, id, "max_calls"));
+	}
+
+	/// <summary><c>no_repeated_calls: true</c>. <c>false</c> is refused: a check that is off should be removed.</summary>
+	private static NoRepeatedCallsCheck ReadNoRepeatedCalls(string id, YamlNode value) =>
+		value.AsString($"{id}.no_repeated_calls")?.Trim() == "true"
+			? new NoRepeatedCallsCheck()
+			: throw new FormatException($"{id}: no_repeated_calls is written 'no_repeated_calls: true'; remove the check to turn it off.");
+
+	/// <summary><c>max_duration_seconds: 120</c>, above zero.</summary>
+	private static MaxDurationCheck ReadMaxDuration(string id, YamlNode value)
+	{
+		var seconds = value.AsDouble($"{id}.max_duration_seconds") ?? throw new FormatException($"{id}: max_duration_seconds needs a number.");
+		return seconds > 0 ? new MaxDurationCheck(seconds) : throw new FormatException($"{id}: max_duration_seconds must be above zero.");
+	}
+
+	private static int AtLeast(int value, int minimum, string id, string check) =>
+		value >= minimum ? value : throw new FormatException($"{id}: {check} cannot be below {minimum}.");
+
 	/// <summary><c>answer_contains: text</c> or <c>answer_contains: {value: text, case_sensitive: false, turn: any}</c>.</summary>
 	private static AnswerContainsCheck ReadAnswerContains(string id, YamlNode value, bool conversation)
 	{
@@ -470,13 +554,26 @@ public static class SuiteLoader
 			var check = node.AsMap($"{id}.checks item") ?? throw new FormatException($"{id}.checks has an empty item.");
 			if (check.Entries.Count != 1)
 				throw new FormatException(
-					$"each check in {id} (line {check.Line}) is one key: called, not_called, activated, not_activated, outcome, max_turns, max_tokens, max_cost_usd, answer_contains, answer_contains_any, answer_matches or answer_length."
+					$"each check in {id} (line {check.Line}) is one key: called, not_called, called_before, max_calls, max_tool_errors, no_repeated_calls, activated, not_activated, outcome, max_turns, max_tokens, max_cost_usd, max_duration_seconds, answer_contains, answer_contains_any, answer_matches or answer_length."
 				);
 			var (kind, value) = check.Entries[0];
 			checks.Add(kind switch
 			{
-				"called" => new CalledCheck(value.AsString($"{id}.called") ?? throw new FormatException($"{id}: called needs a tool.")),
-				"not_called" => new NotCalledCheck(value.AsString($"{id}.not_called") ?? throw new FormatException($"{id}: not_called needs a tool.")),
+				"called" => ReadCalled(id, value),
+				"not_called" => ReadNotCalled(id, value),
+				"called_before" => ReadCalledBefore(id, value),
+				"max_calls" => ReadMaxCalls(id, value),
+				"max_tool_errors" =>
+					new MaxToolErrorsCheck(
+						AtLeast(
+							value.AsInt($"{id}.max_tool_errors") ?? throw new FormatException($"{id}: max_tool_errors needs a number."),
+							0,
+							id,
+							"max_tool_errors"
+						)
+					),
+				"no_repeated_calls" => ReadNoRepeatedCalls(id, value),
+				"max_duration_seconds" => ReadMaxDuration(id, value),
 				"activated" => new ActivatedCheck(value.AsString($"{id}.activated") ?? throw new FormatException($"{id}: activated needs a skill.")),
 				"not_activated" =>
 					new NotActivatedCheck(value.AsString($"{id}.not_activated") ?? throw new FormatException($"{id}: not_activated needs a skill.")),
@@ -490,7 +587,7 @@ public static class SuiteLoader
 				"answer_length" => ReadAnswerLength(id, value, conversation is not null),
 				_ =>
 					throw new FormatException(
-						$"{id} (line {check.Line}): unknown check '{kind}'; use called, not_called, activated, not_activated, outcome, max_turns, max_tokens, max_cost_usd, answer_contains, answer_contains_any, answer_matches or answer_length."
+						$"{id} (line {check.Line}): unknown check '{kind}'; use called, not_called, called_before, max_calls, max_tool_errors, no_repeated_calls, activated, not_activated, outcome, max_turns, max_tokens, max_cost_usd, max_duration_seconds, answer_contains, answer_contains_any, answer_matches or answer_length."
 					),
 			});
 		}
