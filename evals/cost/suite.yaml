@@ -2,6 +2,7 @@
 # shows a run that got cheaper.
 name: cost
 model: haiku
+trials: 3
 max_turns: 8
 environment:
   mcp:

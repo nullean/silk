@@ -2,6 +2,7 @@
 #   silk run evals/trigger   then   silk triggers evals/trigger <run folder>
 name: trigger
 model: haiku
+trials: 3
 max_turns: 8
 skills:
   - ../../examples/skills/skills/silk-canary

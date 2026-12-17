@@ -2,6 +2,7 @@
 #   silk run evals/contest   then   silk triggers evals/contest <run folder>
 name: contest
 model: haiku
+trials: 3
 max_turns: 8
 skills:
   - ../../examples/skills/skills/silk-canary

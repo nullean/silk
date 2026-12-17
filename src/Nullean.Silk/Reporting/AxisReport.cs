@@ -100,13 +100,20 @@ public static class AxisReport
 		string? candidateName = null
 	) => [.. Evaluate(candidate, baseline, other, otherName, candidateName).Select(a => a.OnlyMoved()).OfType<AxisStatus>()];
 
-	/// <summary>Every axis that could be read, in the docs' order, whichever way it moved. Parameters as for <see cref="Changes"/>.</summary>
+	/// <summary>Every axis that could be read, in the docs' order, whichever way it moved.</summary>
+	/// <param name="candidate">The run being reported.</param>
+	/// <param name="baseline">The run to compare against, or null for none.</param>
+	/// <param name="other">The suite's second arm, which the first arm is compared with for uplift, or null for none.</param>
+	/// <param name="otherName">The second arm's name.</param>
+	/// <param name="candidateName">The first arm's name, or null.</param>
+	/// <param name="costThreshold">How far a cost figure must move to count; <see cref="CostFall"/> when null.</param>
 	public static IReadOnlyList<AxisStatus> Evaluate(
 		IReadOnlyList<TrialPoint> candidate,
 		IReadOnlyList<TrialPoint>? baseline,
 		IReadOnlyList<TrialPoint>? other = null,
 		string? otherName = null,
-		string? candidateName = null
+		string? candidateName = null,
+		double? costThreshold = null
 	)
 	{
 		List<AxisStatus> found = [];
@@ -116,7 +123,7 @@ public static class AxisReport
 			Add(found, Activation(candidate, baseline));
 			Add(found, Outcome(candidate, baseline, reliable));
 			Add(found, reliable?.Status);
-			Add(found, Cost(candidate, baseline));
+			Add(found, Cost(candidate, baseline, costThreshold ?? CostFall));
 			Add(found, Versions(candidate, baseline));
 		}
 
@@ -384,7 +391,7 @@ public static class AxisReport
 		);
 	}
 
-	private static AxisStatus? Cost(IReadOnlyList<TrialPoint> candidate, IReadOnlyList<TrialPoint> baseline)
+	private static AxisStatus? Cost(IReadOnlyList<TrialPoint> candidate, IReadOnlyList<TrialPoint> baseline, double threshold)
 	{
 		var ids = Pairs(candidate, baseline).Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
 		List<AxisRow> rows = [];
@@ -401,7 +408,7 @@ public static class AxisReport
 					b.ToString(format, CultureInfo.InvariantCulture),
 					n.ToString(format, CultureInfo.InvariantCulture),
 					string.Create(CultureInfo.InvariantCulture, $"{(n - b) / b:+0%;-0%;0%}"),
-					n <= b * (1 - CostFall) ? Direction.Better : n >= b * (1 + CostFall) ? Direction.Worse : Direction.Same
+					n <= b * (1 - threshold) ? Direction.Better : n >= b * (1 + threshold) ? Direction.Worse : Direction.Same
 				)
 			);
 		}

@@ -195,10 +195,16 @@ public static class BaselineStore
 		public bool Pending => State != State.Unchanged;
 	}
 
+	/// <summary>A cost figure of one trial says little (a turn more or fewer is a large share of three): cost counts toward "changed" only when both the baseline and the run have this many trials of the scenario.</summary>
+	public const int MinCostTrials = 3;
+
+	/// <summary>And then only when it moved by this share, a wider band than the report's <see cref="AxisReport.CostFall"/>: what is asked is whether the baseline is still true, not whether the change is real.</summary>
+	public const double CostTolerance = 0.5;
+
 	/// <summary>
-	/// Compares a run with the accepted baseline scenario by scenario, with the thresholds the pull request report uses (a pass rate that
-	/// moved, a skill that now loads or not, a cost figure that moved by <see cref="AxisReport.CostFall"/>). A scenario that is in the baseline
-	/// and the suite but was not run (a partial run) is left alone.
+	/// Compares a run with the accepted baseline scenario by scenario: a pass rate that moved, a skill that now loads or not, and, with at
+	/// least <see cref="MinCostTrials"/> trials on both sides, a cost figure that moved by <see cref="CostTolerance"/>. A scenario that is in
+	/// the baseline and the suite but was not run (a partial run) is left alone.
 	/// </summary>
 	/// <param name="run">The run's trials by arm and scenario.</param>
 	/// <param name="accepted">The accepted baseline.</param>
@@ -218,9 +224,10 @@ public static class BaselineStore
 				continue;
 			}
 
+			var costCounts = now.Count >= MinCostTrials && before.Count >= MinCostTrials;
 			var moved = AxisReport
-				.Evaluate(now, before)
-				.Where(a => a.Axis is not ("Drift" or "Uplift"))
+				.Evaluate(now, before, costThreshold: CostTolerance)
+				.Where(a => a.Axis is not ("Drift" or "Uplift") && (costCounts || a.Axis != "Cost"))
 				.Select(a => a.OnlyMoved())
 				.OfType<AxisStatus>()
 				.ToList();

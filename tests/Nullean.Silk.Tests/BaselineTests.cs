@@ -127,19 +127,38 @@ public class BaselineTests
 		standing.Should().ContainSingle().Which.State.Should().Be(BaselineStore.State.Unchanged);
 	}
 
-	[Test]
-	public void Cost_moves_the_standing_at_ten_percent_and_not_below()
-	{
-		var accepted = Run(("a", [P("a", true, usage: new Usage(1000, 1000, null, 1.0, 10, null))]));
+	private static IReadOnlyList<TrialPoint> Trials(string id, double cost, int n = 3) =>
+		[.. Enumerable.Range(1, n).Select(i => P(id, true, i, new Usage(1000, 1000, null, cost, 10, null)))];
 
-		BaselineStore
-			.Compare(Run(("a", [P("a", true, usage: new Usage(1000, 1000, null, 1.04, 10, null))])), accepted, Both)[0]
-			.State
-			.Should()
-			.Be(BaselineStore.State.Unchanged);
-		var moved = BaselineStore.Compare(Run(("a", [P("a", true, usage: new Usage(1000, 1000, null, 0.5, 5, null))])), accepted, Both)[0];
+	[Test]
+	public void Cost_counts_only_with_three_trials_on_both_sides_and_then_only_beyond_a_wide_band()
+	{
+		var accepted = Run(("a", Trials("a", 1.0)));
+
+		// 20% dearer on three trials is inside the band; 60% is not
+		BaselineStore.Compare(Run(("a", Trials("a", 1.2))), accepted, Both)[0].State.Should().Be(BaselineStore.State.Unchanged);
+		var moved = BaselineStore.Compare(Run(("a", Trials("a", 1.6))), accepted, Both)[0];
 		moved.State.Should().Be(BaselineStore.State.Changed);
-		moved.Axes.Should().ContainSingle(a => a.Axis == "Cost");
+		moved.Axes.Should().ContainSingle(a => a.Axis == "Cost").Which.Direction.Should().Be(Direction.Worse);
+		BaselineStore
+			.Compare(Run(("a", Trials("a", 0.4))), accepted, Both)[0]
+			.Axes
+			.Should()
+			.ContainSingle(a => a.Axis == "Cost")
+			.Which
+			.Direction
+			.Should()
+			.Be(Direction.Better);
+	}
+
+	[Test]
+	public void The_cost_of_one_trial_never_moves_the_standing_however_far_it_moved()
+	{
+		var one = Run(("a", Trials("a", 1.0, 1)));
+
+		BaselineStore.Compare(Run(("a", Trials("a", 9.0, 1))), one, Both)[0].State.Should().Be(BaselineStore.State.Unchanged);
+		BaselineStore.Compare(Run(("a", Trials("a", 9.0, 3))), one, Both)[0].State.Should().Be(BaselineStore.State.Unchanged);
+		BaselineStore.Compare(Run(("a", Trials("a", 9.0, 1))), Run(("a", Trials("a", 1.0, 3))), Both)[0].State.Should().Be(BaselineStore.State.Unchanged);
 	}
 
 	[Test]
