@@ -314,7 +314,7 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
   transcripts. Only the agent is untrusted.
 - **A timed-out container is killed by name** (`docker kill`, best effort): killing the `docker run` client leaves the container
   running.
-- **`silk agents`** runs `<exe> --version` (10 s) and prints found/not found, version, transport and skills directory. A program
+- **`silk agents`** runs `<exe> --version` (10 s) and prints discovery/not found, version, transport and skills directory. A program
   whose `--version` exits non-zero counts as not found.
 - **`silk import-evals <skill-dir>`** reads `evals/evals.json` (skill_name, evals with id, prompt, expected_output, files,
   assertions: described by examples only on agentskills.io, there is no schema) and writes `evals/<skill>.silk.yaml`: arms

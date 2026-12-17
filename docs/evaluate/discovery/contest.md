@@ -1,6 +1,6 @@
-# Selection in a bundle
+# Contest
 
-Axis 3 of 11, under [Is it found?](index.md).
+Part of [Discovery](index.md).
 
 *Is the skill still found when it ships next to forty others?*
 
@@ -9,7 +9,7 @@ neighbour with a broader description can take the prompt. A bundle such as a tea
 case, so a skill is not proven until it has been tried among the skills it ships with.
 
 **Partial.** silk can run this today with parts it already has: put the whole bundle in `skills:`, and `triggers:` names the skill
-each prompt should load. Two [arms](../pays-off/uplift.md) then put the skill alone against the bundle, on the same scenarios:
+each prompt should load. Two [arms](../value/uplift.md) then put the skill alone against the bundle, on the same scenarios:
 
 ```yaml
 arms:
@@ -25,7 +25,7 @@ scenarios:
 ```
 
 `silk run` compares the arms, and `silk triggers <suite> <run>` reads a saved run. For each prompt it prints what was expected and
-which skills the agent loaded (the format is shown under [selection and activation](selection-and-activation.md)). `skills:` takes
+which skills the agent loaded (the format is shown under [trigger](trigger.md)). `skills:` takes
 one folder per skill: there is no glob, so a bundle of forty is forty lines.
 
 **How to read it.** A trigger rate that is high alone and low in the bundle means the skill is being drowned: the line shows which
@@ -37,7 +37,7 @@ means this skill is taking prompts that belong to others.
 - a summary of who took which prompt (today you read the per-trial lines);
 - the same check for every skill in the bundle in one run, with each skill's rate;
 - bundle size as a variable (the rate at 5, 20 and 40 skills), and the context the bundle's descriptions cost;
-- more than two arms compared in one table (see [versions and drift](../holds-up/versions-and-drift.md)).
+- more than two arms compared in one table (see [drift](../durability/drift.md)).
 
 Reference: [Skills](../../concepts/skills.md), [`silk triggers`](../../reference/commands.md#triggers).
 

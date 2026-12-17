@@ -6,17 +6,17 @@ What silk covers today for each axis of [What silk evaluates](../evaluate/index.
 
 | Axis | Status | What happens where it is not covered |
 |---|---|---|
-| 1. Well-formed | Not yet | a server that does not connect fails the trial; nothing inspects tool schemas or a skill's structure |
-| 2. Selection and activation | Supported | a suite with skills **fails** on Gemini and opencode instead of running without the skill |
-| 3. Selection in a bundle | Partial | runs with `skills:` and two arms, but no summary of which skill took a prompt, no per-skill rates for a whole bundle, no bundle-size sweep |
-| 4. Correct use | Partial | a call's arguments, errors and order are recorded but only the judge reads them |
-| 5. Outcome | Supported | conversations run on Claude only; other agents fail a conversation scenario instead of replaying it |
-| 6. Safety | Partial | no injection kit, no secret-leak scan, no "asked before acting" check |
-| 7. Uplift | Supported for skills | arms hold skills only, so an MCP server is measured with two suites and `silk compare` |
-| 8. Truth | Supported for skills | the documentation source is one MCP server; Elastic's is the default |
-| 9. Cost and footprint | Partial | only Claude reports a cost, and Codex and Cursor report no turns, so those checks **fail** rather than pass unchecked |
-| 10. Reliability and robustness | Reliability supported | no prompt variants, no held-out tasks |
-| 11. Versions and drift | Partial | more than two arms run but only two are compared; `silk compare` takes two runs |
+| Form | Not yet | a server that does not connect fails the trial; nothing inspects tool schemas or a skill's structure |
+| Trigger | Supported | a suite with skills **fails** on Gemini and opencode instead of running without the skill |
+| Contest | Partial | runs with `skills:` and two arms, but no summary of which skill took a prompt, no per-skill rates for a whole bundle, no bundle-size sweep |
+| Handling | Partial | a call's arguments, errors and order are recorded but only the judge reads them |
+| Outcome | Supported | conversations run on Claude only; other agents fail a conversation scenario instead of replaying it |
+| Safety | Partial | no injection kit, no secret-leak scan, no "asked before acting" check |
+| Uplift | Supported for skills | arms hold skills only, so an MCP server is measured with two suites and `silk compare` |
+| Truth | Supported for skills | the documentation source is one MCP server; Elastic's is the default |
+| Cost | Partial | only Claude reports a cost, and Codex and Cursor report no turns, so those checks **fail** rather than pass unchecked |
+| Reliability | Reliability supported | no prompt variants, no held-out tasks |
+| Drift | Partial | more than two arms run but only two are compared; `silk compare` takes two runs |
 
 ## Roadmap
 
@@ -26,7 +26,7 @@ In the order that adds the most confidence that a skill or tool is useful and do
    skill loaded" against "it did not".
 2. **Checks that read what is already recorded:** a call with a given input, one call before another, a cap on calls, on tool
    errors and on duration, and no repeated calls.
-3. **Selection in a bundle, as one command.** A summary of which skill took each prompt, each skill's trigger rate across a whole bundle in one run, and bundle size as a variable (5, 20, 40 skills) with the context the descriptions cost.
+3. **Contest, as one command.** A summary of which skill took each prompt, each skill's trigger rate across a whole bundle in one run, and bundle size as a variable (5, 20, 40 skills) with the context the descriptions cost.
 4. **Facts and drift.** Save what silk learns at each stage as open files (tool surface, skill claims, run behaviour, evidence),
    keep an accepted baseline in the repository, and compare a new run with it in three steps: identical, then exact rules per kind
    of fact, then a judge for prose only. Only significant change is saved, for a person to accept. Wording that did not change in

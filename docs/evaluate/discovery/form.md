@@ -1,6 +1,6 @@
-# Well-formed
+# Form
 
-Axis 1 of 11, under [Is it found?](index.md).
+Part of [Discovery](index.md).
 
 *Is the server, schema or skill valid before any agent runs?*
 

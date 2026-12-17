@@ -60,7 +60,7 @@ documentation MCP server (public, no credentials) reads a **copy** of the skill,
 without its `tests/` folder, and reports one finding per claim it checked: endpoints, parameters, commands, names, limits.
 
 silk does not take the agent's word: every `current` or `stale` verdict needs a verbatim quote that silk finds in what the documentation
-server returned, or it becomes `unverifiable`. How that works, step by step, is in [Docs freshness](../evaluate/pays-off/truth.md). Writes
+server returned, or it becomes `unverifiable`. How that works, step by step, is in [Docs freshness](../evaluate/value/truth.md). Writes
 `freshness.json`, `freshness.md` and `transcript.json` to `.silk/freshness/{skill}`. Exit 1 when a claim is `stale` (or the findings cannot
 be read), 3 when the agent run or the documentation server failed. One agent run; a long skill uses many tool calls.
 

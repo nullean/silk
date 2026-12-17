@@ -1,6 +1,6 @@
-# Selection and activation
+# Trigger
 
-Axis 2 of 11, under [Is it found?](index.md).
+Part of [Discovery](index.md).
 
 *Does the agent pick your tool or load your skill when it should, and stay out when it should not?*
 
@@ -48,7 +48,7 @@ The near-miss prompts are the ones worth having: a neighbouring product, a diffe
 proposes both kinds from a skill's `SKILL.md`, for a person to review.
 
 **How to read it.** A low trigger rate means the skill's description does not match how people ask. A high false-trigger rate means
-it matches too much. Run several [trials](../holds-up/reliability-and-robustness.md): one load proves little.
+it matches too much. Run several [trials](../durability/reliability.md): one load proves little.
 
 **Where it does not run.** A suite with skills **fails** on Gemini and opencode, which have no verified skills folder, instead of
 running without the skill. There is no train and validation split for tuning a description yet.
