@@ -99,10 +99,10 @@ keep="$work/keep"
 "$root/build/dogfood-keep.sh" "$run_dir" "$work/j.xml" "$keep"
 expect "the report folder holds the reports, results and axes of every arm and the JUnit file" "arm/report.md arm/results.json axes.json report.md results.json results.xml" \
   "$(cd "$keep/report" && find . -type f | sed 's|^\./||' | sort | tr '\n' ' ' | sed 's/ $//')"
-expect "the baseline keeps the arms layout" "arm/results.json arm/two.trial.json one.trial.json results.json" \
-  "$(cd "$keep/baseline" && find . -type f | sed 's|^\./||' | sort | tr '\n' ' ' | sed 's/ $//')"
-expect "a kept trial has the tool call without its result, and the usage" '{"transcript":{"toolCalls":[{"id":"1","server":"echo","name":"shout","input":{"t":"x"}}],"usage":{"costUsd":0.5}}}' \
-  "$(jq -c . "$keep/baseline/one.trial.json")"
+expect "the received folder keeps the arms layout" "arm/results.json arm/two.trial.json one.trial.json results.json" \
+  "$(cd "$keep/received" && find . -type f | sed 's|^\./||' | sort | tr '\n' ' ' | sed 's/ $//')"
+expect "a received trial has the tool call without its result, and the usage" '{"transcript":{"toolCalls":[{"id":"1","server":"echo","name":"shout","input":{"t":"x"}}],"usage":{"costUsd":0.5}}}' \
+  "$(jq -c . "$keep/received/one.trial.json")"
 if grep -rqE 'RAW|FINAL|RESULT-SECRET|eyJ' "$keep"; then fail "nothing from the raw output, the answer or a result is kept"; else pass "nothing from the raw output, the answer or a result is kept"; fi
 if "$root/build/dogfood-scrub.sh" "$keep" >/dev/null 2>&1; then pass "a clean folder passes the scrub"; else fail "a clean folder passes the scrub"; fi
 

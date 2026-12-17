@@ -38,6 +38,21 @@ an agent. Writes `report.regrade.md` and leaves the original report alone. Takes
 scenario on pass rate, with a paired randomization test. Exits 1 when `--max-regression` is given and the candidate's mean pass
 rate fell by more than that.
 
+## status and accept
+
+`silk status <suite>... [--run <folder>]` says which scenarios of a run differ from the **accepted baseline** kept beside each suite
+(`.baseline` in a suite folder, `name.silk.baseline` beside a suite file): `changed` (a pass rate, a skill's activation, or turns, tokens or
+cost moved, with the rows), `new` (no baseline yet) and `orphan` (a baseline for a scenario the suite no longer has). It exits 1 while any
+is pending and runs no agent. `--run` is a run folder (or a folder with one sub-folder per suite name); without it the newest run under
+`.silk/runs` is used.
+
+`silk accept <suite>... [<scenario>...] [--all] [--run <folder>]` writes the pending scenarios of the run as the baseline, to be committed
+with the change that moved them. A scenario is named by its key (`handling/shouts-once`, with an arm `uplift/with-skill/pineapple`), by any
+suffix from a `/` (`shouts-once`), or by a quoted glob (`'handling/*'`, `'**'`); quote it so the shell leaves it alone. `--all` accepts
+everything pending. A scenario that is not pending is never rewritten, and a pattern that matches nothing pending is an error. An orphan
+is deleted. A baseline holds, per trial, whether it passed, the skills loaded and the usage, never a transcript. `--baseline <folder>` on
+`run` and `grade` takes an accepted baseline as readily as a run folder.
+
 ## triggers
 
 `silk triggers <suite> <run-directory>`: from a saved run, show which skill each scenario activated against the skill it should

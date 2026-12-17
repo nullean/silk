@@ -199,6 +199,20 @@ public class PullRequestArtifactTests
 	}
 
 	[Test]
+	public async Task An_accepted_baseline_folder_is_a_baseline_like_any_run_folder()
+	{
+		using var job = new Job();
+		var accepted = Path.Combine(job.Directory.FullName, "accepted");
+		Nullean.Silk.Baselines.BaselineStore.Write(accepted, "pr-suite", null, "one", [new TrialPoint("one", 1, false, null, null, null)]);
+
+		var code = await job.Go(baseline: accepted);
+
+		code.Should().Be(0, job.Error.ToString());
+		job.Requests.Select(r => r.Method.Method).Should().Equal("GET", "PUT");
+		JsonDocument.Parse(job.Requests[1].Body!).RootElement.GetProperty("body").GetString().Should().Contain("<td>one</td>").And.Contain("+100 pts");
+	}
+
+	[Test]
 	public async Task A_baseline_trial_file_that_is_not_a_transcript_stops_the_run()
 	{
 		using var job = new Job();
