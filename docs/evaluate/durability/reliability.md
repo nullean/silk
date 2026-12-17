@@ -1,6 +1,6 @@
-# Reliability and robustness
+# Reliability
 
-Axis 10 of 11, under [Does it hold up?](index.md).
+Part of [Durability](index.md).
 
 *Does it work every time, and with differently worded prompts?*
 

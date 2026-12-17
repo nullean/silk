@@ -16,29 +16,29 @@ toc:
   - folder: evaluate
     children:
       - file: index.md
-      - folder: found
+      - folder: discovery
         children:
           - file: index.md
-          - file: well-formed.md
-          - file: selection-and-activation.md
-          - file: in-a-bundle.md
-      - folder: used-right
+          - file: form.md
+          - file: trigger.md
+          - file: contest.md
+      - folder: execution
         children:
           - file: index.md
-          - file: correct-use.md
+          - file: handling.md
           - file: outcome.md
           - file: safety.md
-      - folder: pays-off
+      - folder: value
         children:
           - file: index.md
           - file: uplift.md
           - file: truth.md
-          - file: cost-and-footprint.md
-      - folder: holds-up
+          - file: cost.md
+      - folder: durability
         children:
           - file: index.md
-          - file: reliability-and-robustness.md
-          - file: versions-and-drift.md
+          - file: reliability.md
+          - file: drift.md
   - folder: concepts
     children:
       - file: index.md

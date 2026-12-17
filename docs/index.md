@@ -11,10 +11,10 @@ silk answers four questions about a skill or an MCP server:
 
 | Question | What silk checks |
 |---|---|
-| **Is it found?** | The agent picks your tool or loads your skill when it should, and stays out when it should not. |
-| **Is it used right?** | The job got done: a command inspects the end state, a rubric covers the rest. It never called the tool it must not. |
-| **Does it pay off?** | The agent does better with it than without it. What the skill says still matches the documentation. It stays within a budget. |
-| **Does it hold up?** | It works on every run, not only the lucky one. A new version, agent or model is better, not only different. |
+| **Discovery** (is it found?) | The agent picks your tool or loads your skill when it should, and stays out when it should not. |
+| **Execution** (is it used right?) | The job got done: a command inspects the end state, a rubric covers the rest. It never called the tool it must not. |
+| **Value** (does it pay off?) | The agent does better with it than without it. What the skill says still matches the documentation. It stays within a budget. |
+| **Durability** (does it hold up?) | It works on every run, not only the lucky one. A new version, agent or model is better, not only different. |
 
 Every verdict has a source you can name: a [fact silk recorded](concepts/evidence.md), a command it ran, or a quote it checked.
 [What silk evaluates](evaluate/index.md) lists the eleven axes and says what each one rests on.
@@ -46,7 +46,7 @@ That is a real run of the example suite, against silk's own demo MCP server. New
 - **Tests skills.** Does the skill trigger when it should, stay quiet when it should not, and does it help? See
   [Skills](concepts/skills.md).
 - **Checks a skill is still true.** `silk freshness` compares what a skill says with the current documentation and shows the
-  sentence that proves a claim stale. See [Docs freshness](evaluate/pays-off/truth.md).
+  sentence that proves a claim stale. See [Docs freshness](evaluate/value/truth.md).
 - **Repeats and compares.** Run each scenario several times for pass@n and pass^n, then compare two runs with a paired
   randomization test. See [Trials and comparing](concepts/trials.md).
 - **Runs in a container.** Optionally, so the agent's files and network stay out of your machine. See
