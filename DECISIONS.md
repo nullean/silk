@@ -790,6 +790,7 @@ page, and keeps silk's violet accent.
 
 ## Axes and evidence framing
 
+- **Four questions, then eleven axes after a third pass.** A skill that loads alone can be drowned when it ships in a bundle (Elastic's skills repository loads about forty), so "selection in a bundle" became axis 3 under "Is it found?". It is Partial: the parts exist (`skills:`, `triggers:`, arms), the summary and the size sweep do not. The text below describes the first two passes.
 - **Four questions, ten axes, found from the question and not from the features.** The first list was built from what silk already
   does and missed uplift (does the skill help at all, against not having it). The second started from what decides whether a skill
   or an MCP server is worth shipping, was checked against the code, and cross-checked with outside sources (agentskills.io

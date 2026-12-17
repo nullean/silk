@@ -1,6 +1,6 @@
 # Reliability and robustness
 
-Axis 9 of 10, under [Does it hold up?](index.md).
+Axis 10 of 11, under [Does it hold up?](index.md).
 
 *Does it work every time, and with differently worded prompts?*
 
