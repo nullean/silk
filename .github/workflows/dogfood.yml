@@ -8,10 +8,10 @@ name: dogfood
 #   main, weekly   the suites run again and keep their run folder as the next baseline (artifact silk-baseline-<suite>). The weekly
 #                  run also catches the agent or the model drifting under unchanged code.
 #
-# Like live.yml it holds no API key: the job trades its GitHub OIDC token for a short-lived Anthropic token. The federation rule
-# in the Claude Console must accept this repository's pull_request subject (repo:nullean/silk:pull_request) as well as main's, or
-# a pull request's run cannot start an agent (a 401 on the token exchange). So a pull request's legs run only once the repository
-# variable DOGFOOD_PR is 'true': set it after widening the rule. They report and do not gate (see continue-on-error). Runs from a fork
+# Like live.yml it holds no API key: the job trades its GitHub OIDC token for a short-lived Anthropic token. The federation
+# in the Claude Console has one rule for main and one for pull requests (silk-pr: event_name pull_request on nullean/silk); a pull
+# request's run on main's rule gets a 401 on the token exchange. A pull request's legs run only once the repository variable
+# DOGFOOD_PR is 'true'. They report and do not gate (see continue-on-error). Runs from a fork
 # get no token and are skipped. ANTHROPIC_API_KEY must not be set here.
 on:
   pull_request:
@@ -71,7 +71,8 @@ jobs:
           - {suite: cost, baseline: true}
           - {suite: reliability, baseline: true}
     env:
-      ANTHROPIC_FEDERATION_RULE_ID: fdrl_01EBAV2PGPe22VcSMJHcorsC
+      # main and the weekly run use the rule for main; a pull request has a rule of its own (silk-pr: event_name pull_request)
+      ANTHROPIC_FEDERATION_RULE_ID: ${{ github.event_name == 'pull_request' && 'fdrl_01EoRSSsF7bDHwC2aoV7fDYa' || 'fdrl_01EBAV2PGPe22VcSMJHcorsC' }}
       ANTHROPIC_ORGANIZATION_ID: 93cdde6e-1dc9-4b36-80bb-dfbc75f2d1f8
       ANTHROPIC_SERVICE_ACCOUNT_ID: svac_0143zY2qAJLkrzuxidNPuAiw
       ANTHROPIC_WORKSPACE_ID: wrkspc_01WZ8HxwXEJAtJnabnphvLyG
