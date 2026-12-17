@@ -16,7 +16,7 @@ Or run it once without installing: `dotnet dnx Nullean.Silk.Cli --yes -- version
 ## GitHub Action
 
 ```yaml
-- uses: nullean/silk@v0.2
+- uses: nullean/silk@v0.7
   with:
     suite: suites/my-mcp.silk.yaml
     max-cost-usd: 5
