@@ -16,6 +16,10 @@ toc:
   - folder: evaluate
     children:
       - file: index.md
+      - file: found.md
+      - file: used-right.md
+      - file: pays-off.md
+      - file: holds-up.md
       - file: freshness.md
   - folder: concepts
     children:
