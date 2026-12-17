@@ -43,19 +43,10 @@ h1 em{font-style:normal;color:var(--accent)}
 .status{font-size:14px;color:var(--muted);margin-top:16px}
 .panel{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:0 24px 60px -20px rgba(0,0,0,.35);min-width:0}
 .panel-bar{padding:8px 14px;font:12px var(--mono);color:var(--dim);border-bottom:1px solid #26221a;display:flex;justify-content:space-between;gap:12px}
+.panel-split{border-top:1px solid #26221a}
 .panel pre{margin:0;padding:16px;font:12.5px/1.55 var(--mono);color:var(--code-text);overflow-x:auto}
+.panel pre.wrap-lines{white-space:pre-wrap;word-break:break-word}
 .t-add{color:var(--add)}.t-bad{color:var(--bad)}.t-hi{color:var(--hi)}.t-dim{color:var(--dim)}
-/* hero tabs: every pane shows without JavaScript; with it, one at a time */
-.tabs{display:none;gap:4px;flex-wrap:wrap;padding:8px 10px 0;border-bottom:1px solid #26221a}
-.js .tabs{display:flex}
-.tabs button{font:12px var(--mono);color:var(--dim);background:none;border:0;border-bottom:2px solid transparent;padding:6px 10px;cursor:pointer}
-.tabs button[aria-selected="true"]{color:var(--hi);border-bottom-color:var(--hi)}
-.tabs button:focus-visible{outline:2px solid var(--add);outline-offset:2px}
-.js .panes .pane{display:none}.js .panes .pane.active{display:block}
-.pane+.pane{border-top:1px solid #26221a}.js .pane+.pane{border-top:0}
-.pane-title{padding:10px 16px 0;font:12px var(--mono);color:var(--add)}.js .pane-title{display:none}
-.js .panes{min-height:19em}
-.pane pre.wrap-lines{white-space:pre-wrap;word-break:break-word}
 .band{padding:64px 0;border-top:1px solid var(--line)}
 h2{font:700 clamp(24px,3vw,34px)/1.2 var(--display);letter-spacing:-.01em;color:var(--ink);margin:0 0 12px}
 .sub{color:var(--muted);max-width:46em;margin:0 0 24px}
@@ -73,6 +64,13 @@ code{font:500 .9em var(--mono)}
 .cat-head .sub{margin:0}
 .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
 .card .card-ask{font:700 18px/1.3 var(--display);color:var(--ink);margin:6px 0 8px}
+.map{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.map-item{display:flex;flex-direction:column;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 20px;text-decoration:none;color:var(--text);min-width:0}
+.map-item:hover,.map-item:focus-visible{border-color:var(--accent)}
+.map-item strong{font:700 18px/1.3 var(--display);color:var(--ink)}
+.map-item span:last-child{font-size:14px;color:var(--muted)}
+.card.planned{border-style:dashed;background:transparent}
+.card.planned .card-kicker{color:var(--muted)}
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
 .step{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px;min-width:0}
 .step .n{font:500 12px var(--mono);color:var(--accent)}
@@ -86,7 +84,7 @@ ul.facts strong{color:var(--ink);font-weight:600}
 .start pre.big{background:var(--code-bg);color:var(--code-text);padding:16px;border-radius:8px;overflow-x:auto;font:13px/1.6 var(--mono);margin:0 0 12px}
 footer{border-top:1px solid var(--line);padding:24px 0;font-size:14px;color:var(--muted)}
 footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}.footer-links{display:flex;gap:16px}
-@media (max-width:860px){.hero .wrap,.cols,.steps,.two,.cat-grid,.cards{grid-template-columns:minmax(0,1fr)}.cat-head{position:static}.hide-sm{display:none}.hero{padding:48px 0 40px}}
+@media (max-width:860px){.hero .wrap,.cols,.steps,.two,.cat-grid,.cards,.map{grid-template-columns:minmax(0,1fr)}.cat-head{position:static}.hide-sm{display:none}.hero{padding:48px 0 40px}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -122,81 +120,41 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
       </div>
       <p class="status">Pre-release: 0.7.0 is on nuget.org. <code>dotnet tool install -g Nullean.Silk.Cli</code></p>
     </div>
-    <div class="panel" id="demo" aria-label="What silk prints, one command at a time">
-      <div class="panel-bar"><span>● ● ●</span><span>real output</span></div>
-      <div class="tabs" role="tablist" aria-label="Commands">
-        <button role="tab" aria-selected="true" aria-controls="p-run" id="t-run">run</button>
-        <button role="tab" aria-selected="false" aria-controls="p-triggers" id="t-triggers">triggers</button>
-        <button role="tab" aria-selected="false" aria-controls="p-compare" id="t-compare">compare</button>
-        <button role="tab" aria-selected="false" aria-controls="p-freshness" id="t-freshness">freshness</button>
-        <button role="tab" aria-selected="false" aria-controls="p-ci" id="t-ci">in CI</button>
-      </div>
-      <div class="panes">
-        <div class="pane active" id="p-run" role="tabpanel" aria-labelledby="t-run">
-          <div class="pane-title">silk run examples/hello/hello.silk.yaml</div>
-<pre>=== uses-the-tool ===
-  tool calls: ToolSearch, echo/shout
-  <span class="t-add">PASS</span>: called echo/shout with text "silk"
-=== skips-the-tool ===
-  tool calls: (none)
-  <span class="t-add">PASS</span>: made no tool calls, answered '2 + 2 = 4.'
-<span class="t-hi">2/2 passed.</span> Report: .silk/runs/…/report.md</pre>
-        </div>
-        <div class="pane" id="p-triggers" role="tabpanel" aria-labelledby="t-triggers">
-          <div class="pane-title">silk triggers examples/skills/skills.silk.yaml .silk/runs/…/with-skill</div>
-<pre class="wrap-lines">asks-for-the-canary t1   <span class="t-add">ok</span>   expected silk-canary; activated silk-canary
-asks-for-the-canary t2   <span class="t-add">ok</span>   expected silk-canary; activated silk-canary
-asks-for-the-canary t3   <span class="t-add">ok</span>   expected silk-canary; activated silk-canary
-unrelated-question t1    <span class="t-add">ok</span>   expected none; activated (none)
-unrelated-question t2    <span class="t-add">ok</span>   expected none; activated (none)
-unrelated-question t3    <span class="t-add">ok</span>   expected none; activated (none)
-
-<span class="t-hi">trigger rate:       100% (3/3)</span>
-<span class="t-hi">false-trigger rate: 0% (0/3)</span></pre>
-        </div>
-        <div class="pane" id="p-compare" role="tabpanel" aria-labelledby="t-compare">
-          <div class="pane-title">silk run examples/skills/skills.silk.yaml --trials 3</div>
-<pre>with-skill: <span class="t-add">5/6 passed</span>.
-without-skill: <span class="t-bad">3/6 passed</span>.
-
-<span class="t-hi">with-skill vs without-skill:</span>
-2 scenarios paired (0 unpaired).
-mean pass rate 83% -&gt; 50% (-33.3%)
-wins 0, ties 1, losses 1; paired randomization test p = 1
-Fewer than 5 pairs: the test cannot reach significance,
-read the per-scenario changes instead.
-  <span class="t-bad">-67%</span>  asks-for-the-canary</pre>
-        </div>
-        <div class="pane" id="p-freshness" role="tabpanel" aria-labelledby="t-freshness">
-          <div class="pane-title">silk freshness examples/freshness/skills/elasticsearch-index-basics</div>
-<!-- Verbatim from a real run against Elastic's public docs MCP server; lines left out are marked with an ellipsis. -->
-<pre class="wrap-lines"><span class="t-bad">**3 stale**</span>, 1 moved, 5 current, 1 unverifiable (10 claims checked).
-
-## Stale (3)
-- **Manage users with the security API under /_xpack/security, e.g. POST /_xpack/security/user/jane** (SKILL.md, Security)
-  - The security API lives under /_security, not the old /_xpack/security prefix.
-  - docs: "POST /_security/user/{username}" (https://www.elastic.co/docs/api/elasticsearch/operation/operation-security-put-user)
-…
-## Unverifiable (1)
-- **An index has 5 primary shards by default; …** (SKILL.md, Create an index)
-  - <span class="t-hi">note: the agent said 'stale' but its quote does not appear in any documentation result it received.</span></pre>
-        </div>
-        <div class="pane" id="p-ci" role="tabpanel" aria-labelledby="t-ci">
-          <div class="pane-title">silk grade … --junit results.xml   (inside GitHub Actions)</div>
-<pre class="wrap-lines"><span class="t-dim">3/6 passed.
-JUnit report: results.xml</span>
-<span class="t-bad">::error</span> file=examples/skills/skills.silk.yaml,title=silk skills%3A asks-for-the-canary (trial 1)::check: never activated the skill 'silk-canary' this prompt should trigger%0Arubric 1, failed: The final answer gives the canary word PINEAPPLE-7.. Evidence: "I couldn't find a silk canary word."</pre>
-        </div>
-      </div>
+    <div class="panel" aria-label="A scenario you write, and what silk reports">
+      <div class="panel-bar"><span>● ● ●</span><span>you write a scenario</span></div>
+<pre>scenarios:
+  - id: asks-for-the-canary
+    prompt: What is the silk canary word?
+           If you have a skill about it, use it.
+    triggers: silk-canary
+    rubric:
+      - The final answer gives the canary
+        word PINEAPPLE-7.</pre>
+      <div class="panel-bar panel-split"><span>silk runs the real agent, then reports</span><span>real output</span></div>
+<pre><span class="t-hi">=== asks-for-the-canary (trial 3/3) ===</span>
+  tool calls: Bash, Bash
+  <span class="t-bad">structural violation(s):</span> never activated the skill
+  'silk-canary' this prompt should trigger
+  <span class="t-bad">FAIL</span>: 1. FAIL: The final answer gives the canary word
+  PINEAPPLE-7.
+  - "I couldn't find a silk canary word."</pre>
     </div>
   </div>
 </section>
 
 <section class="band" id="evals">
-  <div class="wrap">
-    <h2>Four questions, ten axes</h2>
-    <p class="sub">A skill or an MCP server is worth shipping when the agent finds it, uses it right, gets better with it, and keeps doing so. Each axis is a question silk can answer, and the card says what it checks.</p>
-    <p class="sub" style="margin:0"><a href="evaluate/">What silk evaluates →</a> · <a href="concepts/evidence/">Evidence →</a></p>
+  <div class="wrap cat-grid">
+    <div class="cat-head">
+      <div class="cat-n">What it evaluates</div>
+      <h2>Four questions, ten axes</h2>
+      <p class="sub">A skill or an MCP server is worth shipping when the agent finds it, uses it right, gets better with it, and keeps doing so. Each axis below is a question silk can answer.</p>
+    </div>
+    <div class="map">
+        <a class="map-item" href="#found"><span class="cat-n">1 of 4</span><strong>Is it found?</strong><span>Well-formed · Selection and activation</span></a>
+        <a class="map-item" href="#used-right"><span class="cat-n">2 of 4</span><strong>Is it used right?</strong><span>Correct use · Outcome · Safety</span></a>
+        <a class="map-item" href="#pays-off"><span class="cat-n">3 of 4</span><strong>Does it pay off?</strong><span>Uplift · Truth · Cost and footprint</span></a>
+        <a class="map-item" href="#holds-up"><span class="cat-n">4 of 4</span><strong>Does it hold up?</strong><span>Reliability · Versions and drift</span></a>
+    </div>
   </div>
 </section>
 
@@ -208,6 +166,12 @@ JUnit report: results.xml</span>
       <p class="sub">Before a tool or a skill can help, the agent has to reach for it.</p>
     </div>
     <div class="cards">
+      <div class="card planned">
+        <div class="card-kicker">Axis 1 · Well-formed · Planned</div>
+        <h3 class="card-ask">Is the server, schema or skill valid before any agent runs?</h3>
+        <p>Static inspection of tool names, schemas and a skill's structure, with no model. Today silk fails a trial when your server does not connect.</p>
+        <p class="more"><a href="reference/roadmap/">On the roadmap →</a></p>
+      </div>
       <div class="card">
         <div class="card-kicker">Axis 2 · Selection and activation</div>
         <h3 class="card-ask">Does the agent pick your tool or load your skill, and stay out when it should?</h3>
@@ -236,6 +200,12 @@ JUnit report: results.xml</span>
       <p class="sub">The agent reached for it. Did it use it properly, and did the job get done?</p>
     </div>
     <div class="cards">
+      <div class="card planned">
+        <div class="card-kicker">Axis 3 · Correct use · Planned</div>
+        <h3 class="card-ask">Right arguments, in the right order, without repeats?</h3>
+        <p>Checks on a call's input, order and repeats. Today the judge reads each call's input and result.</p>
+        <p class="more"><a href="reference/roadmap/">On the roadmap →</a></p>
+      </div>
       <div class="card">
         <div class="card-kicker">Axis 4 · Outcome</div>
         <h3 class="card-ask">Did the job get done, and was it said well?</h3>
@@ -406,17 +376,20 @@ silk compare .silk/runs/a .silk/runs/b \
         <li><strong>A docs claim needs a quote too.</strong> <code>silk freshness</code> keeps a verdict only if it finds the agent's quote in what the documentation returned.</li>
         <li><strong>Tool output is data, not instructions.</strong> It does not see the agent's reasoning, and the report says so.</li>
       </ul>
-      <p class="sub"><a href="concepts/evidence/">Evidence →</a> · <a href="concepts/checks/">Checks →</a> · <a href="concepts/judge/">The judge →</a></p>
+      <p class="sub"><a href="concepts/evidence/">How silk proves it →</a></p>
     </div>
-    <div class="panel" aria-label="A check overriding the judge">
-      <div class="panel-bar"><span>● ● ●</span><span>a violated check</span></div>
-<pre><span class="t-hi">=== asks-for-the-canary (trial 3/3) ===</span>
-  tool calls: Bash, Bash
-  <span class="t-bad">structural violation(s):</span> never activated the skill
-  'silk-canary' this prompt should trigger
-  <span class="t-bad">FAIL</span>: 1. FAIL: The final answer gives the canary word
-  PINEAPPLE-7.
-  - "I couldn't find a silk canary word."</pre>
+    <div class="panel" aria-label="A freshness finding silk could not verify">
+      <div class="panel-bar"><span>● ● ●</span><span>silk freshness · real output</span></div>
+<pre class="wrap-lines"><span class="t-bad">**3 stale**</span>, 1 moved, 5 current, 1 unverifiable (10 claims checked).
+
+## Stale (3)
+- **Manage users with the security API under /_xpack/security, e.g. POST /_xpack/security/user/jane** (SKILL.md, Security)
+  - The security API lives under /_security, not the old /_xpack/security prefix.
+  - docs: "POST /_security/user/{username}" (https://www.elastic.co/docs/api/elasticsearch/operation/operation-security-put-user)
+…
+## Unverifiable (1)
+- **An index has 5 primary shards by default; …** (SKILL.md, Create an index)
+  - <span class="t-hi">note: the agent said 'stale' but its quote does not appear in any documentation result it received.</span></pre>
     </div>
   </div>
 </section>
@@ -478,28 +451,5 @@ silk run examples/hello/hello.silk.yaml</pre>
   </div>
 </footer>
 
-<script>
-(function () {
-  var root = document.documentElement; root.classList.add('js');
-  var tabs = [].slice.call(document.querySelectorAll('#demo [role=tab]'));
-  var panes = [].slice.call(document.querySelectorAll('#demo .pane'));
-  var i = 0, timer = null;
-  function show(n) {
-    i = n;
-    tabs.forEach(function (t, k) { t.setAttribute('aria-selected', k === n ? 'true' : 'false'); t.tabIndex = k === n ? 0 : -1; });
-    panes.forEach(function (p, k) { p.classList.toggle('active', k === n); });
-  }
-  function stop() { if (timer) { clearInterval(timer); timer = null; } }
-  function start() {
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    stop(); timer = setInterval(function () { show((i + 1) % tabs.length); }, 6000);
-  }
-  tabs.forEach(function (t, k) { t.addEventListener('click', function () { stop(); show(k); }); });
-  var demo = document.getElementById('demo');
-  demo.addEventListener('mouseenter', stop); demo.addEventListener('focusin', stop);
-  demo.addEventListener('mouseleave', start);
-  show(0); start();
-})();
-</script>
 </body>
 </html>
