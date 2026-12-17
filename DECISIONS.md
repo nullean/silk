@@ -819,3 +819,12 @@ page, and keeps silk's violet accent.
   quote was not in any docs result, so silk downgraded it: kept in the docs because it shows the proof rule better than a clean run.
   A skill about silk itself would only be `unverifiable`: the public docs server serves Elastic's documentation.
   Excerpts are verbatim; omitted lines are marked.
+
+## Who took the prompt
+
+- **`silk triggers` summarises takers, per skill, only when the suite has several skills.** A missed prompt is attributed to every
+  skill that loaded instead (or to "no skill loaded"), and a skill that loads for a prompt meant for another skill or for `none`
+  is counted as straying. Skills the agent has but the suite did not give are ignored, as the false-trigger rate already does.
+  It reads the saved run, so no agent is started and nothing changes in how a run is graded or in the exit code.
+- **No new check and no threshold yet.** The summary reports; whether a skill drowned is a judgement over trials, and a limit
+  would be a guess until there is a measured bundle to base one on.

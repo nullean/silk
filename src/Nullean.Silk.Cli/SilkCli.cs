@@ -513,6 +513,7 @@ internal sealed class SilkCli(
 
 		var skills = suite.SkillNames;
 		int expected = 0, triggered = 0, quiet = 0, falseTriggers = 0;
+		var takers = new TriggerTakers(skills);
 		foreach (var scenario in suite.Scenarios.Where(s => s.Triggers is not null))
 		{
 			var files = TrialFiles(directory, scenario.Id);
@@ -537,6 +538,7 @@ internal sealed class SilkCli(
 
 				var activated = Checking.SkillActivation.Detect(transcript, skills);
 				var none = string.Equals(scenario.Triggers, "none", StringComparison.OrdinalIgnoreCase);
+				takers.Add(scenario.Triggers!, [.. activated.Where(a => skills.Contains(a))]);
 				bool ok;
 				if (none)
 				{
@@ -561,6 +563,14 @@ internal sealed class SilkCli(
 		}
 
 		var stats = new TriggerStats(expected, triggered, quiet, falseTriggers);
+		if (takers.HasSeveralSkills)
+		{
+			output.WriteLine();
+			output.WriteLine("who took each prompt:");
+			foreach (var line in takers.Lines())
+				output.WriteLine($"  {line}");
+		}
+
 		output.WriteLine();
 		output.WriteLine(
 			$"trigger rate:       {(stats.TriggerRate is { } t ? $"{t:0%} ({triggered}/{expected})" : "n/a (no scenario should trigger a skill)")}"
