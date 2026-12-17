@@ -828,3 +828,18 @@ page, and keeps silk's violet accent.
   It reads the saved run, so no agent is started and nothing changes in how a run is graded or in the exit code.
 - **No new check and no threshold yet.** The summary reports; whether a skill drowned is a judgement over trials, and a limit
   would be a guess until there is a measured bundle to base one on.
+
+## Bundle sweep
+
+- **`bundle:` is sugar for arms, not a new run mode.** `skills:` is the skill under test, `bundle: {pool, sizes}` expands to an `alone`
+  arm and a `bundle-N` arm per size. Everything downstream (running, saved folders, `silk compare` of the first two arms, `--arm`)
+  already works on arms, so a sweep costs no new code path in the runner. A suite with both `arms:` and `bundle:` is an error,
+  because there would be two answers to "which arms".
+- **The pool is taken in the order listed, not sampled.** A random pick would make two runs of the same suite differ for a reason
+  that is not the skill. Order the pool by how likely a neighbour is to compete if the first N should be the worst case.
+- **Description size is an estimate and labelled so.** Four characters a token over each skill's name and description. Agents list
+  skills differently, some truncate, so a precise number would claim more than silk knows. It is there to show the cost grows with
+  the bundle, not to bill it.
+- **`silk triggers` exits 1 if any arm misses.** A skill drowned at size 40 is the finding, so it fails the command; use `--arm` runs
+  or read the table if a lower bar is wanted. There is no threshold option until a measured bundle shows what a sensible one is.
+

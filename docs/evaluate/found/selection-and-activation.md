@@ -49,11 +49,13 @@ drowned. It comes from a scripted run (a fake agent that always loads `ingest`),
 
 ```text
 who took each prompt:
-  esql    loaded for 0/1 of its prompts; taken by ingest (1)
-  ingest  loaded for 1/1 of its prompts; loaded for 1 prompt(s) meant for others
+  esql    loaded for 0/1 (0%) of its prompts; taken by ingest (1)
+  ingest  loaded for 1/1 (100%) of its prompts; loaded for 1 prompt(s) meant for others
 ```
 
 `esql` lost its prompt to `ingest`, so `ingest`'s description is the one to narrow or `esql`'s the one to sharpen.
+
+To try a skill among others, add `bundle:`; the sweep and its table are in [Skills](../../concepts/skills.md).
 
 The near-miss prompts are the ones worth having: a neighbouring product, a different task in the same area. `silk draft <skill>`
 proposes both kinds from a skill's `SKILL.md`, for a person to review.

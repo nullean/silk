@@ -193,12 +193,13 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
         <h3 class="card-ask">Is the skill still found when it ships next to forty others?</h3>
         <p>A skill that loads alone can be drowned in a bundle.</p>
         <ul>
-          <li><strong>The same prompts, twice:</strong> the skill alone, then the whole bundle, as two arms.</li>
-          <li><strong>The report names the neighbour</strong> that took the prompt.</li>
+          <li><strong>The same prompts at growing sizes:</strong> the skill alone, then among 5, 20, 40 others.</li>
+          <li><strong>The report names the neighbour</strong> that took each prompt, and gives a rate per size.</li>
         </ul>
-<pre>arms:
-  alone:  {skills: [skills/esql]}
-  bundle: {skills: [skills/esql, skills/ingest, …]}</pre>
+<pre>skills: [skills/esql]
+bundle:
+  pool: [skills/ingest, skills/security, …]
+  sizes: [5, 20, 40]</pre>
         <p class="more"><a href="evaluate/found/in-a-bundle/">Selection in a bundle →</a></p>
       </div>
     </div>

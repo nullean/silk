@@ -8,13 +8,14 @@ A skill that loads every time on its own can be drowned in a bundle. The agent s
 neighbour with a broader description can take the prompt. A bundle such as a team's whole skills repository makes that the normal
 case, so a skill is not proven until it has been tried among the skills it ships with.
 
-**Partial.** silk can run this today with parts it already has: put the whole bundle in `skills:`, and `triggers:` names the skill
-each prompt should load. Two [arms](../pays-off/uplift.md) then put the skill alone against the bundle, on the same scenarios:
+**Supported.** `skills:` names the skill under test, and `bundle:` lists the neighbours and the sizes to try. silk makes an arm `alone`
+and an arm `bundle-N` for each size, and runs the same prompts in each:
 
 ```yaml
-arms:
-  alone:  {skills: [skills/esql]}
-  bundle: {skills: [skills/esql, skills/ingest, skills/security, skills/observability]}   # list every skill the bundle ships
+skills: [skills/esql]                 # the skill under test
+bundle:
+  pool: [skills/ingest, skills/security, skills/observability, skills/fleet]   # the neighbours, in this order
+  sizes: [3, 5]                       # total skills, the skill under test included
 scenarios:
   - id: asks-for-esql
     prompt: Write a query that counts orders per customer.
@@ -24,22 +25,40 @@ scenarios:
     triggers: none                    # a neighbour's job, not this skill's
 ```
 
-`silk run` compares the arms, and `silk triggers <suite> <run>` reads a saved run. For each prompt it prints what was expected and
-which skills the agent loaded (the format is shown under [selection and activation](selection-and-activation.md)). `skills:` takes
-one folder per skill: there is no glob, so a bundle of forty is forty lines.
+`silk run` runs every arm into its own folder, then `silk triggers <suite> <run>` reports each one and a table by bundle:
 
-**How to read it.** A trigger rate that is high alone and low in the bundle means the skill is being drowned: the line shows which
-neighbour took the prompt, and that is the description to narrow or the one to rename. The false-trigger rate rising in the bundle
-means this skill is taking prompts that belong to others.
+```text
+by bundle:
+  arm           skills  trigger rate      false-trigger rate   descriptions
+  alone         1       100% (1/1)        0% (0/1)             about 10 tokens
+  bundle-3      3       0% (0/1)          0% (0/1)             about 30 tokens
+```
 
-**Not yet:**
+That table is from a scripted run (a fake agent that drops the skill at three skills), so it shows the format and not a real
+agent's behaviour. Per arm, the same report names who took each prompt:
 
-- a summary of who took which prompt (today you read the per-trial lines);
-- the same check for every skill in the bundle in one run, with each skill's rate;
-- bundle size as a variable (the rate at 5, 20 and 40 skills), and the context the bundle's descriptions cost;
-- more than two arms compared in one table (see [versions and drift](../holds-up/versions-and-drift.md)).
+```text
+who took each prompt:
+  esql  loaded for 0/1 (0%) of its prompts; taken by ingest (1)
+```
+
+**How to read it.** A trigger rate that is high alone and falls as the bundle grows means the skill is being drowned. The line
+below the arm names the neighbour that took the prompt: that is the description to narrow, or yours to sharpen. A false-trigger rate
+that rises means this skill takes prompts that belong to others. List more than one skill in `skills:` to get a rate for each within
+the same bundle. The descriptions column is an estimate (four characters a token over each skill's name and description), there to
+show that the cost grows with the bundle; agents list skills in their own ways. The command exits 1 if any arm misses.
+
+**Things to know.**
+
+- `skills:` and the pool take one folder per skill, with no glob, so a bundle of forty is forty lines.
+- The pool is taken in the order listed, not sampled, so two runs of one suite differ only because of the skill. Put the likeliest
+  competitors first if you want the early sizes to be the hard ones.
+- A suite has `arms:` or `bundle:`, not both.
+
+**Not yet:** `silk run` compares only the first two arms (`alone` and the smallest bundle), so the others are read from the
+`silk triggers` table; more than two arms in one comparison is on the [versions and drift](../holds-up/versions-and-drift.md) page.
+
+**Not verified.** No run against a real agent and a bundle of real size yet. The numbers above are from a scripted agent; whether a
+real agent drops a skill at 20 or at 40 is a measurement this page does not claim.
 
 Reference: [Skills](../../concepts/skills.md), [`silk triggers`](../../reference/commands.md#triggers).
-
-**Not verified.** The recipe uses only parts that are tested separately. It has not been run against a bundle of this size, so the
-cost and the trigger rates at that scale are unmeasured.

@@ -42,8 +42,11 @@ rate fell by more than that.
 `silk triggers <suite> <run-directory>`: from a saved run, show which skill each scenario activated against the skill it should
 trigger, with the trigger rate and the false-trigger rate. Exits 1 on a miss or a false trigger. Runs no agent.
 When the suite gives the agent more than one skill, it adds a **who took each prompt** block: for each skill, how many of its
-prompts it got, which skill took the rest (or that none loaded), and how many prompts it loaded for that were meant for another skill or
+prompts it got (and the rate), which skill took the rest (or that none loaded), and how many prompts it loaded for that were meant for another skill or
 for `none`.
+Given the run folder of a suite with arms or a [`bundle:`](../concepts/skills.md), it reports each arm and then a **by bundle** table:
+the arm, how many skills it held, the trigger rate, the false-trigger rate, and an estimate of the size of the skills' names and
+descriptions (four characters a token, not a measurement of any agent). It exits 1 if any arm misses or falsely triggers.
 
 ## draft
 

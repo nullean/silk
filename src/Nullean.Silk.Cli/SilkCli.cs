@@ -502,7 +502,7 @@ internal sealed class SilkCli(
 	/// </summary>
 	public int Triggers(string suitePath, string runDirectory)
 	{
-		if (!TryLoad(suitePath, out var suite, out _))
+		if (!TryLoad(suitePath, out var suite, out var suiteDirectory))
 			return ExitCode.Usage;
 		var directory = Path.GetFullPath(runDirectory, currentDirectory);
 		if (!Directory.Exists(directory))
@@ -511,7 +511,52 @@ internal sealed class SilkCli(
 			return ExitCode.Usage;
 		}
 
-		var skills = suite.SkillNames;
+		// A run of a suite with arms has a folder per arm; each is a bundle to report, and together they are a sweep.
+		var armRuns = (suite.Arms ?? new Dictionary<string, IReadOnlyList<string>>()).Where(a => Directory.Exists(Path.Combine(directory, a.Key))).ToList();
+		if (armRuns.Count == 0)
+		{
+			var single = ReadTriggers(suite, directory, suite.SkillNames);
+			return single is null ? ExitCode.Io : TriggerExit(single);
+		}
+
+		List<(string Arm, IReadOnlyList<string> Skills, TriggerRun Run)> runs = [];
+		foreach (var (arm, armSkills) in armRuns)
+		{
+			var names = armSkills.Select(Suite.SkillName).Distinct(StringComparer.Ordinal).ToList();
+			output.WriteLine($"##### {arm} ({names.Count} skill{(names.Count == 1 ? "" : "s")}) #####");
+			var run = ReadTriggers(suite, Path.Combine(directory, arm), names);
+			if (run is null)
+				return ExitCode.Io;
+			runs.Add((arm, armSkills, run));
+			output.WriteLine();
+		}
+
+		output.WriteLine("by bundle:");
+		output.WriteLine($"  {"arm",-14}{"skills",-8}{"trigger rate",-18}{"false-trigger rate",-21}descriptions");
+		foreach (var (arm, armSkills, run) in runs)
+		{
+			var tokens = SkillFootprint.EstimateTokens(armSkills.Select(k => Path.GetFullPath(k, suiteDirectory)));
+			output.WriteLine(
+				$"  {arm,-14}{armSkills.Count,-8}{Rate(run.Stats.TriggerRate, run.Stats.Triggered, run.Stats.ExpectedTrials),-18}{Rate(run.Stats.FalseTriggerRate, run.Stats.FalseTriggers, run.Stats.QuietTrials),-21}about {tokens} tokens"
+			);
+		}
+
+		output.WriteLine("(descriptions: an estimate from each skill's name and description at four characters a token, not a measurement of any agent)");
+		return runs.Select(r => TriggerExit(r.Run)).DefaultIfEmpty(ExitCode.Usage).Max();
+	}
+
+	private sealed record TriggerRun(TriggerStats Stats);
+
+	private static int TriggerExit(TriggerRun run) =>
+		run.Stats.ExpectedTrials + run.Stats.QuietTrials == 0
+			? ExitCode.Usage
+			: run.Stats.Triggered == run.Stats.ExpectedTrials && run.Stats.FalseTriggers == 0 ? ExitCode.Ok : ExitCode.Failed;
+
+	private static string Rate(double? rate, int count, int of) => rate is { } r ? $"{r:0%} ({count}/{of})" : "n/a";
+
+	/// <summary>Prints each saved trial of a run folder against what it should have triggered, then the rates. Null on an unreadable file.</summary>
+	private TriggerRun? ReadTriggers(Suite suite, string directory, IReadOnlyList<string> skills)
+	{
 		int expected = 0, triggered = 0, quiet = 0, falseTriggers = 0;
 		var takers = new TriggerTakers(skills);
 		foreach (var scenario in suite.Scenarios.Where(s => s.Triggers is not null))
@@ -533,7 +578,7 @@ internal sealed class SilkCli(
 				catch (Exception e) when (e is FormatException or IOException or System.Text.Json.JsonException)
 				{
 					error.WriteLine($"{file}: {e.Message}");
-					return ExitCode.Io;
+					return null;
 				}
 
 				var activated = Checking.SkillActivation.Detect(transcript, skills);
@@ -578,7 +623,7 @@ internal sealed class SilkCli(
 		output.WriteLine(
 			$"false-trigger rate: {(stats.FalseTriggerRate is { } f ? $"{f:0%} ({falseTriggers}/{quiet})" : "n/a (no scenario has triggers: none)")}"
 		);
-		return expected + quiet == 0 ? ExitCode.Usage : stats.Triggered == expected && stats.FalseTriggers == 0 ? ExitCode.Ok : ExitCode.Failed;
+		return new TriggerRun(stats);
 	}
 
 	/// <summary>
