@@ -214,11 +214,20 @@ bundle:
       <p class="sub">The agent reached for it. Did it use it properly, and did the job get done?</p>
     </div>
     <div class="cards">
-      <div class="card planned">
-        <div class="card-kicker">Axis 4 · Correct use · Planned</div>
+      <div class="card">
+        <div class="card-kicker">Axis 4 · Correct use</div>
         <h3 class="card-ask">Right arguments, in the right order, without repeats?</h3>
-        <p>Checks on a call's input, order and repeats. Today the judge reads each call's input and result.</p>
-        <p class="more"><a href="reference/roadmap/">On the roadmap →</a></p>
+        <p>Checks over what the agent actually called, with no judge.</p>
+        <ul>
+          <li><strong>The right input:</strong> <code>called</code> and <code>not_called</code> can match a call's arguments.</li>
+          <li><strong>Order and count:</strong> one call before another, a cap per tool, no repeated call.</li>
+          <li><strong>Errors and time:</strong> a limit on failed calls and on duration.</li>
+        </ul>
+<pre>checks:
+  - called_before: {first: es/get_mapping, then: es/execute_read}
+  - max_tool_errors: 1
+  - no_repeated_calls: true</pre>
+        <p class="more"><a href="evaluate/used-right/correct-use/">Correct use →</a></p>
       </div>
       <div class="card">
         <div class="card-kicker">Axis 5 · Outcome</div>
