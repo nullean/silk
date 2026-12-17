@@ -145,25 +145,48 @@ jobs:
           GITHUB_TOKEN: ${{ github.event_name == 'pull_request' && github.token || '' }}
         run: build/action-run.sh
 
-      - name: Keep the run folder
+      # The run folder holds the agent's raw output and every tool result, and an artifact of a public repository is public (GitHub masks
+      # secrets in logs, not in files). So only two small folders leave the job, and a scrub stops either when it holds a credential.
+      - name: Choose what to keep
         if: ${{ always() }}
+        run: build/dogfood-keep.sh .silk-ci/run .silk-ci/results.xml .silk-ci/keep
+
+      - name: Check that nothing secret is kept
+        id: scrub
+        if: ${{ always() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SCRUB_SECRETS: GITHUB_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN
+        run: build/dogfood-scrub.sh .silk-ci/keep "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+
+      # What a person reads: the report, the results and the JUnit file. No transcripts.
+      - name: Keep the report
+        if: ${{ always() && steps.scrub.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: silk-results-${{ matrix.suite }}
-          path: |
-            .silk-ci/results.xml
-            .silk-ci/run
+          path: .silk-ci/keep/report
           retention-days: 14
           if-no-files-found: warn
 
-      # On main and on the weekly run this is the next pull request's baseline.
+      # On main and on the weekly run this is the next pull request's baseline: the results, and per trial the tool calls and the usage.
       - name: Keep the baseline
-        if: ${{ always() && github.event_name != 'pull_request' }}
+        if: ${{ always() && github.event_name != 'pull_request' && steps.scrub.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: silk-baseline-${{ matrix.suite }}
+          path: .silk-ci/keep/baseline
+          retention-days: 30 # main and the weekly run refresh it at least every week
+          if-no-files-found: ignore
+
+      # The full run folder, for debugging a failed scenario, only where the artifact is not public.
+      - name: Keep the transcripts (private repositories only)
+        if: ${{ always() && github.event.repository.private }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: silk-transcripts-${{ matrix.suite }}
           path: .silk-ci/run
-          retention-days: 90
+          retention-days: 3
           if-no-files-found: ignore
 
       - name: Fail when silk failed

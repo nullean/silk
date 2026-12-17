@@ -27,9 +27,14 @@ credentials beyond the agent's own.
 - **A pull request** (once the repository variable `DOGFOOD_PR` is `true`; the Claude Console has a federation rule for pull requests, `silk-pr`) that touches `src/`, `evals/`, `examples/skills/`, the action or the workflow runs every suite and compares each
   with the last run on main. silk publishes **what got better** to the pull request as a pull request artifact named `silk-<suite>`;
   when nothing got better in a suite, there is none.
-- **A push to main** that touches the same paths runs them again and keeps each run folder as the next baseline
-  (`silk-baseline-<suite>`, 90 days).
+- **A push to main** that touches the same paths runs them again and keeps each run as the next baseline
+  (`silk-baseline-<suite>`, 30 days; the results and, per trial, the tool calls and the usage).
 - **Every Monday**, whether or not anything changed: the agent and the model move under unchanged code.
+
+What a run uploads is small on purpose: a public repository's artifacts are public. `silk-results-<suite>` is the report, the
+results and the JUnit file (14 days), and the baseline is described above. The full run folder, with the raw agent output and the
+tool results, is uploaded as `silk-transcripts-<suite>` (3 days) only when the repository is private. A scrub step fails the leg
+before any upload when a file to be kept holds a token or the value of one of the job's secrets.
 
 Run one by hand: `silk run evals/trigger` (this spends real agent calls; it is not part of `mise run test`). The offline test
 `EvalsTests` checks that every suite loads and that the workflow runs all of them.
