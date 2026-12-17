@@ -1,6 +1,6 @@
 # Truth: docs freshness
 
-Axis 7 of 10, under [Does it pay off?](index.md).
+Axis 8 of 11, under [Does it pay off?](index.md).
 
 silk tells you when a skill says something the documentation no longer says, and shows the sentence that proves it.
 

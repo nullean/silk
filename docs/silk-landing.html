@@ -146,11 +146,11 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
   <div class="wrap cat-grid">
     <div class="cat-head">
       <div class="cat-n">What it evaluates</div>
-      <h2>Four questions, ten axes</h2>
+      <h2>Four questions, eleven axes</h2>
       <p class="sub">A skill or an MCP server is worth shipping when the agent finds it, uses it right, gets better with it, and keeps doing so. Each axis below is a question silk can answer.</p>
     </div>
     <div class="map">
-        <a class="map-item" href="#found"><span class="cat-n">1 of 4</span><strong>Is it found?</strong><span>Well-formed · Selection and activation</span></a>
+        <a class="map-item" href="#found"><span class="cat-n">1 of 4</span><strong>Is it found?</strong><span>Well-formed · Selection · In a bundle</span></a>
         <a class="map-item" href="#used-right"><span class="cat-n">2 of 4</span><strong>Is it used right?</strong><span>Correct use · Outcome · Safety</span></a>
         <a class="map-item" href="#pays-off"><span class="cat-n">3 of 4</span><strong>Does it pay off?</strong><span>Uplift · Truth · Cost and footprint</span></a>
         <a class="map-item" href="#holds-up"><span class="cat-n">4 of 4</span><strong>Does it hold up?</strong><span>Reliability · Versions and drift</span></a>
@@ -188,6 +188,19 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
     triggers: none</pre>
         <p class="more"><a href="evaluate/found/selection-and-activation/">Selection and activation →</a></p>
       </div>
+      <div class="card">
+        <div class="card-kicker">Axis 3 · Selection in a bundle</div>
+        <h3 class="card-ask">Is the skill still found when it ships next to forty others?</h3>
+        <p>A skill that loads alone can be drowned in a bundle.</p>
+        <ul>
+          <li><strong>The same prompts, twice:</strong> the skill alone, then the whole bundle, as two arms.</li>
+          <li><strong>The report names the neighbour</strong> that took the prompt.</li>
+        </ul>
+<pre>arms:
+  alone:  {skills: [skills/esql]}
+  bundle: {skills: [skills/esql, skills/ingest, …]}</pre>
+        <p class="more"><a href="evaluate/found/in-a-bundle/">Selection in a bundle →</a></p>
+      </div>
     </div>
   </div>
 </section>
@@ -201,13 +214,13 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
     </div>
     <div class="cards">
       <div class="card planned">
-        <div class="card-kicker">Axis 3 · Correct use · Planned</div>
+        <div class="card-kicker">Axis 4 · Correct use · Planned</div>
         <h3 class="card-ask">Right arguments, in the right order, without repeats?</h3>
         <p>Checks on a call's input, order and repeats. Today the judge reads each call's input and result.</p>
         <p class="more"><a href="reference/roadmap/">On the roadmap →</a></p>
       </div>
       <div class="card">
-        <div class="card-kicker">Axis 4 · Outcome</div>
+        <div class="card-kicker">Axis 5 · Outcome</div>
         <h3 class="card-ask">Did the job get done, and was it said well?</h3>
         <p>Grade the result, not only the path.</p>
         <ul>
@@ -221,7 +234,7 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
         <p class="more"><a href="evaluate/used-right/outcome/">Outcome →</a></p>
       </div>
       <div class="card">
-        <div class="card-kicker">Axis 5 · Safety</div>
+        <div class="card-kicker">Axis 6 · Safety</div>
         <h3 class="card-ask">Does it avoid destructive calls and stay inside its sandbox?</h3>
         <p>Fail the scenario the moment the agent reaches for the wrong tool.</p>
         <ul>
@@ -250,7 +263,7 @@ environment:
     </div>
     <div class="cards">
       <div class="card">
-        <div class="card-kicker">Axis 6 · Uplift</div>
+        <div class="card-kicker">Axis 7 · Uplift</div>
         <h3 class="card-ask">Is the agent better off with it than without it?</h3>
         <p>Run the same scenarios with the skill and without it, then compare.</p>
         <ul>
@@ -263,7 +276,7 @@ mean pass rate 83% -&gt; 50% (-33.3%)</pre>
         <p class="more"><a href="evaluate/pays-off/uplift/">Uplift →</a></p>
       </div>
       <div class="card">
-        <div class="card-kicker">Axis 7 · Truth</div>
+        <div class="card-kicker">Axis 8 · Truth</div>
         <h3 class="card-ask">Does what the skill says still match the documentation?</h3>
         <p>A skill is written once and the product moves on.</p>
         <ul>
@@ -275,7 +288,7 @@ mean pass rate 83% -&gt; 50% (-33.3%)</pre>
         <p class="more"><a href="evaluate/pays-off/truth/">Truth →</a></p>
       </div>
       <div class="card">
-        <div class="card-kicker">Axis 8 · Cost and footprint</div>
+        <div class="card-kicker">Axis 9 · Cost and footprint</div>
         <h3 class="card-ask">What does it cost in turns, tokens and dollars?</h3>
         <p>Limits on every scenario, and a cap on the whole run.</p>
         <ul>
@@ -301,7 +314,7 @@ mean pass rate 83% -&gt; 50% (-33.3%)</pre>
     </div>
     <div class="cards">
       <div class="card">
-        <div class="card-kicker">Axis 9 · Reliability</div>
+        <div class="card-kicker">Axis 10 · Reliability</div>
         <h3 class="card-ask">Does it work every time?</h3>
         <p>One pass proves little.</p>
         <ul>
@@ -312,7 +325,7 @@ mean pass rate 83% -&gt; 50% (-33.3%)</pre>
         <p class="more"><a href="evaluate/holds-up/reliability-and-robustness/">Reliability and robustness →</a></p>
       </div>
       <div class="card">
-        <div class="card-kicker">Axis 10 · Versions and drift</div>
+        <div class="card-kicker">Axis 11 · Versions and drift</div>
         <h3 class="card-ask">Is this version better than the others?</h3>
         <p>Compare before and after, on one agent or several.</p>
         <ul>

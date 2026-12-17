@@ -1,6 +1,6 @@
 # Uplift
 
-Axis 6 of 10, under [Does it pay off?](index.md).
+Axis 7 of 11, under [Does it pay off?](index.md).
 
 *Is the agent better off with it than without it?*
 

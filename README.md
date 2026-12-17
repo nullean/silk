@@ -14,7 +14,7 @@ from a written rubric. A deterministic check always overrides a lenient judge.
 | **Does it hold up?** | reliability (`--trials`, pass@n and pass^n), versions (`silk compare` between two runs) |
 
 Every verdict has a source: a fact silk recorded, a command it ran, or a quote it checked in what the documentation returned.
-The [docs](https://silk.nullean.net/evaluate/) list all ten axes, what each rests on, and what is not covered yet.
+The [docs](https://silk.nullean.net/evaluate/) list all eleven axes, what each rests on, and what is not covered yet.
 
 ## Install
 
