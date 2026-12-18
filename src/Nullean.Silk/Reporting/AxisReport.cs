@@ -83,6 +83,12 @@ public static class AxisReport
 	/// <summary>A cost or footprint figure must move by at least this share to count: agent runs vary from one run to the next, and a smaller move is noise.</summary>
 	public const double CostFall = 0.10;
 
+	/// <summary>
+	/// A cost figure must also move by this much in absolute terms (a turn, 500 tokens, two tenths of a cent per trial) before it counts:
+	/// 10% of a few hundred tokens is noise, and a report that calls noise "worse" teaches people to skip it.
+	/// </summary>
+	public const double MinTurns = 1, MinTokens = 500, MinDollars = 0.002;
+
 	private const double Eps = 1e-9;
 
 	private static readonly string[] Order = ["Trigger", "Outcome", "Uplift", "Cost", "Reliability", "Drift"];
@@ -400,7 +406,7 @@ public static class AxisReport
 		var ids = Pairs(candidate, baseline).Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
 		List<AxisRow> rows = [];
 
-		void Measure(string label, Func<Usage, double?> pick, string format)
+		void Measure(string label, Func<Usage, double?> pick, string format, double floor)
 		{
 			var before = Mean(baseline, ids, pick);
 			var now = Mean(candidate, ids, pick);
@@ -412,15 +418,17 @@ public static class AxisReport
 					b.ToString(format, CultureInfo.InvariantCulture),
 					n.ToString(format, CultureInfo.InvariantCulture),
 					string.Create(CultureInfo.InvariantCulture, $"{(n - b) / b:+0%;-0%;0%}"),
-					n <= b * (1 - threshold) ? Direction.Better : n >= b * (1 + threshold) ? Direction.Worse : Direction.Same,
+					Math.Abs(n - b) < floor
+						? Direction.Same
+						: n <= b * (1 - threshold) ? Direction.Better : n >= b * (1 + threshold) ? Direction.Worse : Direction.Same,
 					Delta: (n - b) / b
 				)
 			);
 		}
 
-		Measure("Turns", u => u.Turns, "0.#");
-		Measure("Tokens", u => u.InputTokens is null && u.OutputTokens is null ? null : (u.InputTokens ?? 0) + (u.OutputTokens ?? 0), "0");
-		Measure("Cost", u => u.CostUsd, "$0.0000");
+		Measure("Turns", u => u.Turns, "0.#", MinTurns);
+		Measure("Tokens", u => u.InputTokens is null && u.OutputTokens is null ? null : (u.InputTokens ?? 0) + (u.OutputTokens ?? 0), "0", MinTokens);
+		Measure("Cost", u => u.CostUsd, "$0.0000", MinDollars);
 		return rows.Count == 0
 			? null
 			: Make(

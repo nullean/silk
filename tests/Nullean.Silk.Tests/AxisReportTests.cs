@@ -46,9 +46,9 @@ public class AxisReportTests
 	[Test]
 	public void A_rise_in_cost_of_ten_percent_or_more_is_listed_as_worse_and_a_smaller_one_is_noise()
 	{
-		var before = new[] { P("a", true, usage: U(10, 1000, 1000, 1.00)) };
+		var before = new[] { P("a", true, usage: U(10, 4000, 1000, 1.00)) };
 
-		var found = AxisReport.Changes([P("a", true, usage: U(12, 1300, 1100, 1.20))], before);
+		var found = AxisReport.Changes([P("a", true, usage: U(12, 4900, 1100, 1.20))], before);
 
 		Axes(found).Should().Equal("Cost");
 		found[0]
@@ -56,7 +56,20 @@ public class AxisReportTests
 			.Select(r => (r.Name, r.Direction, r.Change))
 			.Should()
 			.Equal(("Turns per trial", Direction.Worse, "+20%"), ("Tokens per trial", Direction.Worse, "+20%"), ("Cost per trial", Direction.Worse, "+20%"));
-		AxisReport.Changes([P("a", true, usage: U(10, 1040, 1000, 1.04))], before).Should().BeEmpty();
+		AxisReport.Changes([P("a", true, usage: U(10, 4040, 1000, 1.04))], before).Should().BeEmpty();
+	}
+
+	[Test]
+	public void A_cost_that_moved_by_a_large_share_of_a_small_figure_is_noise_below_the_absolute_floor()
+	{
+		// tokens and dollars triple, but by under 500 tokens and $0.002, and the turns are the same
+		var before = new[] { P("a", true, usage: U(1, 100, 100, 0.001)) };
+
+		AxisReport.Changes([P("a", true, usage: U(1, 300, 300, 0.002))], before).Should().BeEmpty();
+		// the same share of larger figures is a finding, and a fall counts the same way
+		var bigBefore = new[] { P("a", true, usage: U(4, 1000, 1000, 0.01)) };
+		AxisReport.Changes([P("a", true, usage: U(8, 2000, 2000, 0.02))], bigBefore)[0].Rows.Should().OnlyContain(r => r.Direction == Direction.Worse);
+		AxisReport.Changes([P("a", true, usage: U(2, 500, 500, 0.005))], bigBefore)[0].Rows.Should().OnlyContain(r => r.Direction == Direction.Better);
 	}
 
 	[Test]

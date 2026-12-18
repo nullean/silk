@@ -910,3 +910,8 @@ page, and keeps silk's violet accent.
 - **A scenario's name links to its file at the run's commit** (`<server>/<repo>/blob/<sha>/<path>`), because the prompt, checks and rubric sit in that one file and the sha makes the link survive later edits. Only when `GITHUB_WORKSPACE` is known and the file is inside it, and only as an https URL (the page has a content policy that forbids anything else loading; a link is a navigation, not a request). Skill and measure rows are not scenarios and are not linked.
 - **The comment marks direction with 🟢 🔴 🟡 ⚪**, not arrows: GitHub draws ⬆️ ⬇️ as blue boxes whatever the direction, and a green or red circle reads at a glance and renders the same everywhere.
 - **The footer says "Read how silk defines these axes"** and links the docs' evaluate page, which is where a reader of a table of axes needs to go next.
+
+## Flaky scenarios and a floor under cost
+
+- **A cost figure counts only when it moves by 10% and by an absolute floor** (`AxisReport.MinTurns` 1, `MinTokens` 500, `MinDollars` 0.002 per trial). The demo pull requests showed Cost "worse" on all three, including the one that changed nothing about cost: 10% of a figure in the hundreds is a few tokens of run-to-run variation.
+- **The canary scenarios say "do not search files".** The uplift control (no skill) passed 2 of 3 trials because the agent runs in a checkout where the canary word can be found by searching it; a control that can still find the answer is not a control. The differently-phrased trigger scenario now names the skill's job closely enough that loading it is the sensible move, so it measures discovery of a paraphrase rather than a coin flip.
