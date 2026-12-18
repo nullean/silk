@@ -15,8 +15,15 @@ case "$arch" in amd64 | arm64) ;; *) echo "linux-packages: arch must be amd64 or
 [ -f "$binary" ] || { echo "linux-packages: no binary at $binary" >&2; exit 1; }
 
 mkdir -p "$out"
+out="$(cd "$out" && pwd)"
+# nfpm does not expand variables in contents.src, so it runs from a directory holding the binary as ./silk.
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+cp "$binary" "$work/silk"
+chmod +x "$work/silk"
+cd "$work"
 for packager in deb rpm; do
-  NFPM_VERSION="$version" NFPM_ARCH="$arch" NFPM_BINARY="$(cd "$(dirname "$binary")" && pwd)/$(basename "$binary")" \
+  NFPM_VERSION="$version" NFPM_ARCH="$arch" \
     nfpm package --config "$root/packaging/linux/nfpm.yaml" --packager "$packager" --target "$out/"
 done
 ls -la "$out"
