@@ -1313,6 +1313,33 @@ internal sealed partial class SilkCli(
 	/// <summary>The name the documentation server is given to the agent, which the evidence check keys on.</summary>
 	public const string DocsServerName = "elastic-docs";
 
+	/// <summary>Serves a documentation source as an MCP server on the given streams; see <see cref="DocsMcpServer"/>.</summary>
+	/// <param name="sourceFile">The source file.</param>
+	/// <param name="input">The requests.</param>
+	/// <param name="responses">The responses.</param>
+	/// <param name="cancellationToken">Stops serving.</param>
+	public async Task<int> DocsMcpAsync(string sourceFile, TextReader input, TextWriter responses, CancellationToken cancellationToken)
+	{
+		Freshness.DocsSource source;
+		try
+		{
+			source = Freshness.DocsSource.Parse(File.ReadAllText(Path.GetFullPath(sourceFile, currentDirectory)));
+		}
+		catch (Exception e) when (e is FormatException or IOException or UnauthorizedAccessException)
+		{
+			error.WriteLine($"{sourceFile}: {e.Message}");
+			return ExitCode.Usage;
+		}
+
+		using var http = new HttpClient(createLinkHandler?.Invoke() ?? new SocketsHttpHandler { AllowAutoRedirect = true })
+		{
+			Timeout = TimeSpan.FromSeconds(30)
+		};
+		http.DefaultRequestHeaders.UserAgent.ParseAdd("silk-docs-source");
+		await DocsMcpServer.RunAsync(input, responses, source, http, environment, cancellationToken).ConfigureAwait(false);
+		return ExitCode.Ok;
+	}
+
 	/// <summary>
 	/// Checks skills' claims against the current documentation: for each skill an agent with the docs MCP server reads a copy of it and
 	/// reports findings, and silk verifies every quote against what the docs tools returned. Exit 1 when a claim is stale and not
@@ -1333,9 +1360,27 @@ internal sealed partial class SilkCli(
 		string? sarifFile = null,
 		bool sarifUnverifiable = false,
 		string checkLinks = "elastic",
-		string? patchFile = null
+		string? patchFile = null,
+		string? docsSourceFile = null
 	)
 	{
+		Freshness.DocsSource? docsSource = null;
+		if (docsSourceFile is not null)
+		{
+			var sourcePath = Path.GetFullPath(docsSourceFile, currentDirectory);
+			try
+			{
+				docsSource = Freshness.DocsSource.Parse(File.ReadAllText(sourcePath));
+			}
+			catch (Exception e) when (e is FormatException or IOException or UnauthorizedAccessException)
+			{
+				error.WriteLine($"--docs-source {docsSourceFile}: {e.Message}");
+				return ExitCode.Usage;
+			}
+
+			docsSourceFile = sourcePath;
+		}
+
 		if (checkLinks is not ("elastic" or "all" or "none"))
 		{
 			error.WriteLine($"--check-links '{checkLinks}' is not elastic, all or none.");
@@ -1446,7 +1491,8 @@ internal sealed partial class SilkCli(
 					includeLink,
 					o,
 					e,
-					cancellationToken
+					cancellationToken,
+					docsSource is null ? null : (docsSource, docsSourceFile!)
 				).ConfigureAwait(false);
 				results[index] = new Freshness.SkillFreshness(names[index], code, findings, skill);
 				lock (write)
@@ -1571,7 +1617,8 @@ internal sealed partial class SilkCli(
 		Func<Uri, bool> includeLink,
 		TextWriter o,
 		TextWriter e,
-		CancellationToken cancellationToken
+		CancellationToken cancellationToken,
+		(Freshness.DocsSource Source, string File)? custom = null
 	)
 	{
 		var workspace = Path.Combine(Path.GetTempPath(), "silk-fresh-" + Guid.NewGuid().ToString("N")[..8]);
@@ -1580,7 +1627,7 @@ internal sealed partial class SilkCli(
 		{
 			CopySkill(skill, copy);
 			var links = Freshness.SourceLinks.Extract(skill, includeLink);
-			var cited = Freshness.SourceLinks.Extract(skill, Freshness.SourceLinks.IsElastic).Select(l => l.Url).ToList();
+			var cited = custom is null ? Freshness.SourceLinks.Extract(skill, Freshness.SourceLinks.IsElastic).Select(l => l.Url).ToList() : [];
 			IReadOnlyList<Freshness.FreshnessFinding> linkFindings = [];
 			if (http is not null && links.Count > 0)
 			{
@@ -1590,11 +1637,31 @@ internal sealed partial class SilkCli(
 				);
 			}
 
-			var server = new ResolvedMcpServer(DocsServerName, "http", docsUrl, null, [], new Dictionary<string, string>(), new Dictionary<string, string>());
-			o.WriteLine($"checking {name} against {docsUrl} with {agent.Name}...");
+			// a source that is not an MCP server is served by silk itself, started as a stdio server, so its answers are tool results like any other
+			var serverName = custom is null ? DocsServerName : DocsMcpServer.ServerName;
+			var server = custom is null
+				? new ResolvedMcpServer(DocsServerName, "http", docsUrl, null, [], new Dictionary<string, string>(), new Dictionary<string, string>())
+				: new ResolvedMcpServer(
+					serverName,
+					"stdio",
+					null,
+					Environment.ProcessPath ?? "silk",
+					["docs-mcp", custom.Value.File],
+					new Dictionary<string, string>(),
+					new Dictionary<string, string>()
+				);
+			var prompt = custom is { } c
+				? new Freshness.DocsPrompt(
+					serverName,
+					$"the documentation source '{c.Source.Name}'",
+					c.Source is Freshness.OpenApiSource ? "search the operations of its API and read one" : "search it",
+					$"{c.Source.Name}"
+				)
+				: null;
+			o.WriteLine($"checking {name} against {(custom is null ? docsUrl : custom.Value.File)} with {agent.Name}...");
 			var transcript = await agent.RunAsync(
 				new TrialSpec(
-					Freshness.FreshnessCheck.BuildPrompt(name, "skill/" + name, context, cited),
+					Freshness.FreshnessCheck.BuildPrompt(name, "skill/" + name, context, cited, prompt),
 					workspace,
 					[server],
 					maxTurns,
@@ -1623,7 +1690,7 @@ internal sealed partial class SilkCli(
 				skill,
 				Freshness.FreshnessCheck.ApplyAccepted(
 					name,
-					[.. Freshness.FreshnessCheck.Evaluate(transcript.FinalAnswer, transcript.ToolCalls, DocsServerName), .. linkFindings],
+					[.. Freshness.FreshnessCheck.Evaluate(transcript.FinalAnswer, transcript.ToolCalls, serverName), .. linkFindings],
 					accepted
 				)
 			);

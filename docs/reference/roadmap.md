@@ -13,7 +13,7 @@ What silk covers today for each axis of [What silk evaluates](../evaluate/index.
 | Outcome | Supported for Claude, Codex and Cursor | conversations on ACP agents (Copilot, Gemini, opencode) fail instead of replaying: `session/load` is not verified against a real agent (Copilot's quota was spent, Gemini and opencode are not set up) |
 | Safety | Supported | |
 | Uplift | Supported | |
-| Truth | Supported for skills | the documentation source is one MCP server; Elastic's is the default |
+| Truth | Supported | |
 | Cost | Supported | |
 | Reliability | Supported | |
 | Drift | Supported | |
@@ -22,14 +22,10 @@ What silk covers today for each axis of [What silk evaluates](../evaluate/index.
 
 In the order that adds the most confidence that a skill or tool is useful and does what you expect.
 
-4. **Freshness with more kinds of source.** A config file names where claims are checked: a documentation MCP server (today),
-   a read-only JSON endpoint such as a docs search API, or an OpenAPI document that silk looks up without a model. Elastic's
-   documentation stays the shipped example. The rule does not change: a verdict needs a quote found in what a declared source
-   returned.
-6. **Freshness of an MCP server:** the same check, with claims taken from the server's tool descriptions.
-9. **Trust in the eval:** judge calibration, a sample for human review, and a check that a suite fails against a deliberately
+1. **Freshness of an MCP server:** the same check, with claims taken from the server's tool descriptions.
+2. **Trust in the eval:** judge calibration, a sample for human review, and a check that a suite fails against a deliberately
     broken skill.
-10. **`silk draft` for MCP servers**, and parity across agents (conversations beyond Claude,
+3. **`silk draft` for MCP servers**, and parity across agents (conversations beyond Claude,
     skills on Gemini and opencode).
 
 ## Not planned
@@ -40,7 +36,7 @@ In the order that adds the most confidence that a skill or tool is useful and do
 
 ## Facts and drift
 
-The baseline idea in item 2, in more detail:
+The baseline idea behind drift, in more detail:
 
 - A **fact** is a small JSON record with a kind, a subject, a stable key and a value. Kinds follow the stages: the tool surface, a
   skill's claims, a run's behaviour, and the evidence behind a verdict.

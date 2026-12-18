@@ -1116,3 +1116,19 @@ page, and keeps silk's violet accent.
 - **ACP agents are not done.** Copilot's `initialize` says `loadSession: true`, so `session/load` after a fresh process is the way; the replay of history during the load would have to be cut from the turn's transcript.
   This was written and then removed: Copilot's quota was spent when the live run was tried (the answer was a quota error), and Gemini and opencode are not set up, so none of it could be captured. Shipping it
   unverified would make `SupportsConversations` a claim silk had not checked. The roadmap says so; it is the same live step as Trigger on Gemini and opencode.
+
+## Documentation sources beyond an MCP server
+
+- **A source that is not an MCP server is served by silk as one.** `silk docs-mcp <file>` is a stdio server over an OpenAPI document or a JSON search endpoint, and `silk freshness --docs-source` starts it as the
+  server `docs-source`. The alternative, giving the agent a fetch tool or the file, would make the evidence the agent's own reading. Going through a tool call keeps the rule as it was: a verdict needs a quote found in
+  a successful result of the declared source's tools, and nothing else counts.
+- **No model reads the OpenAPI document.** Search and lookup are plain code over the JSON: every query word must appear in an operation's id, path, summary, description or tags; ten results at most. The ranking weights
+  (id and path over text) are a heuristic; one mutant that swapped them survived because in the Petstore document every tagged operation also matches in its text, and it is not worth a synthetic document to pin.
+- **JSON only.** A YAML OpenAPI document is refused with a message saying to convert it; a YAML reader is a dependency (and AOT cost) for a file a one-line conversion produces.
+- **A search endpoint's evidence is its response.** A quote must be in the body the tool returned (cut at `max_chars`, with the cut stated), so a claim that needs a page the endpoint only links to is `unverifiable`.
+  This was seen live with MDN's search, not argued: one claim was current from a snippet, one was unverifiable.
+- **A secret in a header is an `env:` reference,** resolved when the server runs; a missing variable is an error result that names the variable, never a value.
+- **Cited-page reading is Elastic's.** With `--docs-source` the pages a skill cites are not read first; the prompt names the source, its tools and its subject instead of Elastic.
+- **Evidence:** the OpenAPI document is the Swagger Petstore's as published, the search response is MDN's, and the two transcripts are real `silk freshness` runs on Claude (haiku; $0.0059 and $0.0064) reduced to the
+  documentation tool calls and the answer. Problem cases are named changes of those in the tests. 24 mutants of the parser, tools, command and prompt were run; all but the weights one are killed after tests were
+  added for a swagger-only document, query escaping, the ten-result cap, an empty query, a failed request, a relative source path, and the default prompt's tool sentence.
