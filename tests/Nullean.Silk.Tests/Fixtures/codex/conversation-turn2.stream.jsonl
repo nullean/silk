@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a28b07-f5e9-7962-93b2-6ee171eda6c5"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"PINEAPPLE"}}
+{"type":"turn.completed","usage":{"input_tokens":46228,"cached_input_tokens":20224,"cache_write_input_tokens":0,"output_tokens":12,"reasoning_output_tokens":0}}

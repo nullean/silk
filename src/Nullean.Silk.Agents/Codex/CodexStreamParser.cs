@@ -38,6 +38,7 @@ public static partial class CodexStreamParser
 		var completed = false;
 		long input = 0, cached = 0, output = 0;
 		double? estimate = null;
+		string? threadId = null;
 
 		foreach (var line in stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries))
 		{
@@ -54,6 +55,9 @@ public static partial class CodexStreamParser
 			var type = Str(node?["type"]);
 			switch (type)
 			{
+				case "thread.started":
+					threadId ??= Str(node?["thread_id"]);
+					break;
 				case "item.started" or "item.completed":
 					if (node?["item"] is JsonObject item)
 						ReadItem(item, type == "item.completed", calls, order, warnings, ref finalAnswer);
@@ -91,7 +95,7 @@ public static partial class CodexStreamParser
 		var usageResult = completed
 			? new Usage(input, output, cached, estimate, turns, wallClock, estimate is null ? null : model, estimate is not null)
 			: null;
-		return new Transcript(stdout, toolCalls, finalAnswer, failure is not null, failure, usageResult, mcpErrors, warnings);
+		return new Transcript(stdout, toolCalls, finalAnswer, failure is not null, failure, usageResult, mcpErrors, warnings, SessionId: threadId);
 	}
 
 	private static void ReadItem(

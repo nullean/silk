@@ -21,6 +21,9 @@ public sealed class CursorRunner(string executable = "cursor-agent") : IAgentRun
 	/// <inheritdoc />
 	public string? SkillsDirectory => ".cursor/skills";
 
+	/// <summary>A conversation continues a chat with <c>--resume &lt;session id&gt;</c>; Cursor reports the id on every event.</summary>
+	public bool SupportsConversations => true;
+
 	/// <summary>
 	/// <c>--force</c> lets the agent run its own tools without asking (as Claude's bypassPermissions does), <c>--approve-mcps</c> approves
 	/// the suite's servers, and <c>--trust</c> trusts the temporary workspace.
@@ -55,6 +58,8 @@ public sealed class CursorRunner(string executable = "cursor-agent") : IAgentRun
 			List<string> arguments = ["-p", "--output-format", "stream-json", "--force", "--approve-mcps", "--trust", "--workspace", spec.WorkingDirectory,];
 			if (spec.Model is { } model)
 				arguments.AddRange(["--model", model]);
+			if (spec.ResumeSessionId is { } session)
+				arguments.AddRange(["--resume", session]);
 			arguments.Add(spec.Prompt);
 			var result = await ProcessRunner.RunAsync(
 				executable,

@@ -162,7 +162,7 @@ public static class ConversationDriver
 	)
 	{
 		if (!agent.SupportsConversations)
-			return Transcript.Failed($"the agent '{agent.Name}' cannot continue a session, which a conversation needs; use claude.");
+			return Transcript.Failed($"the agent '{agent.Name}' cannot continue a session, which a conversation needs; use claude, codex or cursor.");
 		if (trial.Sandbox is not null)
 			return Transcript.Failed("conversations do not run in the Docker sandbox yet: the session would not outlive the first container.");
 
@@ -215,7 +215,9 @@ public static class ConversationDriver
 			}
 
 			log.WriteLine($"  turn {n}: user says: {JudgeFormat.Trim(message.ReplaceLineEndings(" "), 120)}");
-			var run = await agent.RunAsync(trial with { Prompt = message, ResumeSessionId = sessionId }, cancellationToken).ConfigureAwait(false);
+			var run = await agent.RunAsync(trial with { Prompt = message, ResumeSessionId = sessionId, KeepSession = true }, cancellationToken).ConfigureAwait(
+				false
+			);
 			turns.Add(new Turn(message, run.FinalAnswer, run.ToolCalls));
 			calls.AddRange(run.ToolCalls);
 			raw.Add(run.RawOutput);

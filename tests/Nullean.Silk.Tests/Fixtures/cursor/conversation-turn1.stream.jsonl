@@ -1,0 +1,4 @@
+{"type":"system","subtype":"init","apiKeySource":"login","cwd":"/work","session_id":"8c129f5a-9be7-4bc4-91f6-032cc370879b","model":"GPT-5.6 Sol 272K Medium","permissionMode":"default"}
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"Remember the secret word PINEAPPLE. Reply only: ok"}]},"session_id":"8c129f5a-9be7-4bc4-91f6-032cc370879b"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"ok"}]},"session_id":"8c129f5a-9be7-4bc4-91f6-032cc370879b"}
+{"type":"result","subtype":"success","duration_ms":1659,"duration_api_ms":1659,"is_error":false,"result":"ok","session_id":"8c129f5a-9be7-4bc4-91f6-032cc370879b","request_id":"f06538fa-be03-4871-97ed-c6450f1b673f","usage":{"inputTokens":3,"outputTokens":5,"cacheReadTokens":0,"cacheWriteTokens":13877}}
