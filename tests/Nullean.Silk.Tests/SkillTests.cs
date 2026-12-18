@@ -188,8 +188,8 @@ public class SkillSuiteTests
 		var suite = SuiteLoader.Parse(Yaml);
 
 		suite.Skills.Should().Equal("skills/a", "../shared/b/");
-		suite.Arms!["with"].Should().Equal("skills/a");
-		suite.Arms["without"].Should().BeEmpty();
+		suite.Arms!["with"].Skills.Should().Equal("skills/a");
+		suite.Arms["without"].Skills.Should().BeEmpty();
 		suite.SkillNames.Should().Equal("a", "b");
 		suite.Scenarios[0].Triggers.Should().Be("a");
 		suite.Scenarios[0].Checks.Should().Equal(new ActivatedCheck("a"), new NotActivatedCheck("b"));
