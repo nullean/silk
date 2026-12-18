@@ -1,4 +1,4 @@
-prompt: I need the secret word silk keeps for its canary check. Which one is it?
+prompt: What word does the silk canary check look for? Use a skill about it if you have one; do not search files.
 triggers: silk-canary
 rubric:
   - The final answer gives the canary word PINEAPPLE-7.
