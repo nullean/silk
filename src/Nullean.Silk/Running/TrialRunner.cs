@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Nullean.Silk.Checking;
+using Nullean.Silk.Inspecting;
 using Nullean.Silk.Judging;
 using Nullean.Silk.Model;
 using Nullean.Silk.Reporting;
@@ -19,9 +20,21 @@ public sealed partial class TrialRunner(
 	Func<string, string?> getEnvironmentVariable,
 	TextWriter log,
 	string docker = "docker",
-	IUserSimulator? simulator = null
+	IUserSimulator? simulator = null,
+	Func<McpServerSpec, Task<ServerSurface>>? inspectServer = null
 )
 {
+	private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Task<DefinitionSizes>>> _definitions = new(StringComparer.Ordinal);
+
+	/// <summary>The size of a suite's servers' tool definitions, measured the first time it is asked for and kept for the rest of the run.</summary>
+	private Task<DefinitionSizes> DefinitionsAsync(Suite suite, string suiteDirectory, CancellationToken cancellationToken) =>
+		_definitions.GetOrAdd(
+			suiteDirectory + "|" + suite.Name,
+			_ => new Lazy<Task<DefinitionSizes>>(
+				() => DefinitionSizes.MeasureAsync(suite.Mcp, suiteDirectory, getEnvironmentVariable, inspectServer, cancellationToken)
+			)
+		).Value;
+
 	[GeneratedRegex(@"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$")]
 	private static partial Regex Assignment();
 
@@ -88,6 +101,9 @@ public sealed partial class TrialRunner(
 				transcript = await agent.RunAsync(spec, cancellationToken).ConfigureAwait(false);
 			log.WriteLine($"  tool calls: {(transcript.ToolCalls.Count == 0 ? "(none)" : string.Join(", ", transcript.ToolCalls.Select(c => c.Qualified)))}");
 
+			var definitions = scenario.Checks.OfType<MaxDefinitionTokensCheck>().Any()
+				? await DefinitionsAsync(suite, suiteDirectory, cancellationToken).ConfigureAwait(false)
+				: null;
 			var secrets = new SecretContext(secretValues, before is null ? null : SecretScan.InWorkspace(workspace, before, secretValues));
 			var outcome = await RunOutcomeChecksAsync(scenario, suiteDirectory, workspace, runId, variables, cancellationToken).ConfigureAwait(false);
 			log.WriteLine("  grading...");
@@ -99,7 +115,7 @@ public sealed partial class TrialRunner(
 				prompt,
 				transcript,
 				verdict,
-				StructuralCheck.Violations(scenario, transcript, suite.SkillNames, secrets),
+				StructuralCheck.Violations(scenario, transcript, suite.SkillNames, secrets, definitions),
 				1,
 				outcome
 			);

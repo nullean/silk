@@ -70,6 +70,7 @@ public sealed class CodexRunner(string executable = "codex") : IAgentRunner
 
 		try
 		{
+			var clock = System.Diagnostics.Stopwatch.StartNew();
 			var result = await ProcessRunner.RunAsync(
 				executable,
 				arguments,
@@ -79,7 +80,7 @@ public sealed class CodexRunner(string executable = "codex") : IAgentRunner
 				cancellationToken,
 				spec.Sandbox
 			).ConfigureAwait(false);
-			var transcript = CodexStreamParser.Parse(result.StdOut, result.ExitCode, result.StdErr);
+			var transcript = CodexStreamParser.Parse(result.StdOut, result.ExitCode, result.StdErr, spec.Model, clock.Elapsed);
 			return result.TimedOut
 				? transcript with { RunFailed = true, FailureReason = string.Create(CultureInfo.InvariantCulture, $"timed out after {spec.Timeout}") }
 				: transcript;

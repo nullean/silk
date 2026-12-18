@@ -26,6 +26,8 @@ public static class TranscriptJson
 					["outputTokens"] = u.OutputTokens,
 					["cachedTokens"] = u.CachedTokens,
 					["costUsd"] = u.CostUsd,
+					["costEstimated"] = u.CostEstimated ? true : null,
+					["model"] = u.Model,
 					["turns"] = u.Turns,
 					["durationMs"] = u.Duration?.TotalMilliseconds,
 				}
@@ -97,7 +99,9 @@ public static class TranscriptJson
 					u["cachedTokens"]?.GetValue<long>(),
 					u["costUsd"]?.GetValue<double>(),
 					u["turns"]?.GetValue<int>(),
-					u["durationMs"]?.GetValue<double>() is { } ms ? TimeSpan.FromMilliseconds(ms) : null
+					u["durationMs"]?.GetValue<double>() is { } ms ? TimeSpan.FromMilliseconds(ms) : null,
+					u["model"]?.GetValue<string>(),
+					u["costEstimated"]?.GetValue<bool>() ?? false
 				)
 				: null;
 			return new Transcript(

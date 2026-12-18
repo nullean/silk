@@ -139,6 +139,47 @@ public class CodexRunnerTests
 	}
 
 	[Test]
+	public async Task The_runner_prices_the_run_for_the_model_it_asked_for_and_measures_the_duration_codex_does_not_report()
+	{
+		if (OperatingSystem.IsWindows())
+			return; // the fake is a POSIX script
+
+		var fake = Directory.CreateTempSubdirectory("silk-fake-codex-");
+		var work = Directory.CreateTempSubdirectory("silk-work-");
+		try
+		{
+			var script = Path.Combine(fake.FullName, "codex");
+			File.WriteAllText(script, FakeCodex);
+			File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+			File.WriteAllText(Path.Combine(fake.FullName, "stream.jsonl"), Samples.Fixture("codex/priced-model.stream.jsonl"));
+			File.WriteAllText(Path.Combine(fake.FullName, "stderr.txt"), "");
+			var spec = new TrialSpec(
+				"p",
+				work.FullName,
+				[],
+				3,
+				TimeSpan.FromSeconds(30),
+				new Dictionary<string, string> { ["SILK_FAKE_DIR"] = fake.FullName },
+				Model: "gpt-5.6-sol"
+			);
+
+			var priced = await new CodexRunner(script).RunAsync(spec, CancellationToken.None);
+			File.ReadAllLines(Path.Combine(fake.FullName, "args.txt")).Should().Contain(["--model", "gpt-5.6-sol"]);
+			var unnamed = await new CodexRunner(script).RunAsync(spec with { Model = null }, CancellationToken.None);
+
+			priced.Usage!.CostUsd.Should().BeApproximately(0.073731, 1e-9);
+			priced.Usage.CostEstimated.Should().BeTrue();
+			priced.Usage.Duration.Should().BeGreaterThan(TimeSpan.Zero).And.BeLessThan(TimeSpan.FromSeconds(30));
+			unnamed.Usage!.CostUsd.Should().BeNull();
+		}
+		finally
+		{
+			fake.Delete(true);
+			work.Delete(true);
+		}
+	}
+
+	[Test]
 	public async Task A_missing_codex_binary_and_an_unusable_server_are_failed_transcripts_not_exceptions()
 	{
 		var work = Directory.CreateTempSubdirectory("silk-work-");

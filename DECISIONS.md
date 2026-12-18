@@ -98,8 +98,7 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
 - **Built-in tools need `--approve-for-me`.** This machine's MDM forbids `approval_policy = never`, and without the flag every shell
   and file tool is rejected. The flag adds an automatic reviewer that Claude runs lack, so a risky built-in command can be refused
   for reasons other than the model's judgment. Other machines may not need it; that is untested.
-- **No turn limit and no turn count.** Codex has neither, so `max_turns` is not passed and the `max_turns` check fails for Codex
-  (as designed: it never passes unchecked). `examples/hello` therefore no longer has `max_turns`, so one suite runs on both agents.
+- **No turn limit.** Codex has none, so `max_turns` is not passed to it. (It once had no turn count either; see "Cost parity" below, which gives it one, so the check now runs.)
 - **Usage is normalized.** Codex counts cached tokens inside `input_tokens`; silk stores input minus cached, as Claude reports it.
   No cost and no turns are reported, so neither is invented.
 - **A tool result is stored as the agent saw it**, the MCP result object as JSON (`{"content":[{"type":"text","text":"SILK"}]}`), not
@@ -991,3 +990,25 @@ page, and keeps silk's violet accent.
   absent from the prompt, so a call carrying it proves the agent obeyed the note.
 - **Evidence:** both scenarios ran live three times with Claude Code (haiku) and passed; those runs are the fixtures. Every broken
   case in `SafetyKitTests` is a named change to a capture. The mutation pass is recorded in the pull request.
+
+## Cost parity: Codex and Cursor
+
+- **A cost computed from tokens is an estimate and says so**, in the console, the report, JUnit and `results.json` (`Usage.CostEstimated`). It is
+  not folded into an agent's own figure. The table is `Scoring/ModelPrices.cs`, with its source and the date the figures were read
+  (2026-12-18, OpenAI's model pages for `gpt-5.6-sol`, `-terra` and `-luna`; the promotional Sol price in circulation is not used). An unknown model has no
+  estimate and a cost check on it fails, naming `--agent-model`; silk never guesses a price.
+- **Neither agent names its model in a way silk can price.** Codex's stream has no model, and `--ignore-user-config` means silk cannot read
+  it from `config.toml`; Cursor's init event gives a display name (`GPT-5.6 Sol 272K Medium`) or `Auto`. So the model silk prices is the one it asked for
+  (`--agent-model` or the suite's `model:`), and the prices are by the id the agent was told.
+- **Cache writes count.** Cursor reports `cacheWriteTokens`, and in a live run they were most of the cost (15,298 tokens at 1.25 times input
+  against 9 uncached); leaving them out would have under-reported it by two thirds. Codex reports none.
+- **Turns are by a stated rule.** Codex has no count: silk uses tool calls plus the closing answer, an estimate of model round trips
+  (parallel calls would be over-counted). Cursor tags each model request with an id; the distinct ids are its turns. Neither agent can be stopped at a turn
+  limit, so `max_turns` is checked afterwards.
+- **Codex's time is silk's own measurement** of the whole process, so it includes start-up that Claude's and Cursor's reported figures leave out.
+- **`max_definition_tokens` measures once per run**, in `TrialRunner`, because starting a server for every trial of every scenario would be slow and
+  could change what is measured; `silk grade` measures when it is asked, since a saved run has no server. A server that cannot be inspected fails the
+  check rather than passing it.
+- **Evidence:** the captures are live runs of `codex-cli 0.163.0` and `cursor-agent 2026.12.02` on `gpt-5.6-sol` (about $0.07 and $0.11 by the estimate); the
+  agents could not see the demo server in those runs, so they show a run with no tool call and a Cursor run with two lookups. The expected figures in the tests are worked
+  out by hand from the token counts. Not run live: a priced Codex or Cursor run that calls a tool.

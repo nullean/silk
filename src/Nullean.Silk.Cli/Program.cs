@@ -71,7 +71,7 @@ namespace Nullean.Silk.Cli
 		/// <param name="judgeModel">The model for an API judge. Defaults to claude-sonnet-5-5 for anthropic; required for openai.</param>
 		/// <param name="judgeCache">Remember verdicts in this folder, so grading the same thing again is free.</param>
 		/// <param name="trials">Run every scenario this many times (default: the suite's trials, or 1). Reports pass@n and pass^n per scenario.</param>
-		/// <param name="maxCostUsd">Stop running trials once their reported cost passes this many US dollars and exit 1. Only agents that report a cost (Claude) count.</param>
+		/// <param name="maxCostUsd">Stop running trials once their reported cost passes this many US dollars and exit 1. Claude reports a cost; Codex and Cursor count only when --agent-model names a model silk has a price for, and the figure is an estimate.</param>
 		/// <param name="arm">Run only this arm of the suite's arms (named sets of skills). Without it, every arm runs into its own folder and the first two are compared.</param>
 		/// <param name="agentModel">The model the agent under test uses, overriding the suite's model. Supported for claude, codex and cursor; an agent that cannot select a model fails the trial instead of running another one.</param>
 		/// <param name="prArtifact">Also publish the report to the pull request as a pull request artifact (GitHub's public preview). Needs a same-repository pull_request job, GITHUB_TOKEN in the environment and pull-requests: write. A refusal or a GitHub error is a warning and never changes the exit code.</param>
