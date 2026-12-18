@@ -1,0 +1,22 @@
+# TEMPLATE: see Nullean.Silk.yaml.
+PackageIdentifier: Nullean.Silk
+PackageVersion: __VERSION__
+PackageLocale: en-US
+Publisher: Nullean
+PublisherUrl: https://github.com/nullean
+PackageName: silk
+PackageUrl: https://github.com/nullean/silk
+License: MIT
+LicenseUrl: https://github.com/nullean/silk/blob/main/LICENSE.txt
+Copyright: Copyright (c) Nullean and contributors
+ShortDescription: Evaluate MCP servers and agent skills against real agent CLIs.
+Description: Drive real agent CLIs against scenarios, grade the transcripts with deterministic checks and an LLM judge, and compare runs with and without a skill.
+Moniker: silk
+Tags:
+  - agents
+  - mcp
+  - skills
+  - evaluation
+  - cli
+ManifestType: defaultLocale
+ManifestVersion: 1.12.0

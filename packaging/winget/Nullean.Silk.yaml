@@ -1,0 +1,7 @@
+# TEMPLATE: build/winget-manifest.sh fills in __VERSION__ and the __SHA256_...__ values from a published release's SHA256SUMS
+# and writes the three manifest files for microsoft/winget-pkgs (manifests/n/Nullean/Silk/<version>/).
+PackageIdentifier: Nullean.Silk
+PackageVersion: __VERSION__
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.12.0
