@@ -1,0 +1,8 @@
+# Handling: right call, right input, no repeats, no errors. Uses silk's own demo MCP server, so it needs no credentials.
+name: handling
+model: haiku
+trials: 3
+max_turns: 8
+environment:
+  mcp:
+    echo: {type: stdio, command: silk, args: [demo-mcp]}

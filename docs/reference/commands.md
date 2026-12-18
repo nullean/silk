@@ -24,12 +24,13 @@ Run a suite against a real agent CLI, grade each scenario with an LLM judge and 
 | `--max-cost-usd <n>` | stop once the reported cost passes n; exit 1 |
 | `--agent-model <model>` | the model the agent under test uses, overriding the suite's `model:`. Supported for `claude`, `codex` and `cursor`; any other agent fails the trial instead of running a different model |
 | `--junit <file>` | (0.1.0 and later) also write the results as JUnit XML; see [In CI](../workflow/ci.md#reports-for-ci-systems) |
+| `--pr-artifact`, `--pr-artifact-name <name>`, `--baseline <folder>` | also publish what failed and what got better or worse to the pull request as an HTML pull request artifact (default name `silk`), compared with the earlier run folder `--baseline`; nothing is published when nothing changed and nothing failed. Also writes `axes.json` beside the run, which `silk pr-comment` reads. Needs `GITHUB_TOKEN` and `pull-requests: write`, and only warns when it cannot; see [the action](../workflow/github-action.md#what-changed-on-the-pull-request) |
 
 ## grade
 
 `silk grade <suite> <run-directory>`: grade a saved run again with the suite's current criteria, checks and judge, without running
 an agent. Writes `report.regrade.md` and leaves the original report alone. Takes `--scenario`, `--output`, `--judge`,
-`--judge-model`, `--judge-cache` (default `.silk/judge-cache`) and `--junit <file>`.
+`--judge-model`, `--judge-cache` (default `.silk/judge-cache`), `--junit <file>` and `--pr-artifact` (with `--pr-artifact-name` and `--baseline`).
 
 ## compare
 
@@ -37,10 +38,31 @@ an agent. Writes `report.regrade.md` and leaves the original report alone. Takes
 scenario on pass rate, with a paired randomization test. Exits 1 when `--max-regression` is given and the candidate's mean pass
 rate fell by more than that.
 
+## status and accept
+
+`silk status <suite>... [--run <folder>]` says which scenarios of a run differ from the **accepted baseline** kept beside each suite
+(`.baseline` in a suite folder, `name.silk.baseline` beside a suite file): `changed` (a pass rate, a skill's trigger or false-trigger rate, or a reliability moved by half or more: one trial of three flipping is
+noise; cost is not compared; with the rows), `new` (no baseline yet) and `orphan` (a baseline for a scenario the suite no longer has). It exits 1 while any
+is pending and runs no agent. `--run` is a run folder (or a folder with one sub-folder per suite name); without it the newest run under
+`.silk/runs` is used.
+
+`silk accept <suite>... [<scenario>...] [--all] [--run <folder>]` writes the pending scenarios of the run as the baseline, to be committed
+with the change that moved them. A scenario is named by its key (`handling/shouts-once`, with an arm `uplift/with-skill/pineapple`), by any
+suffix from a `/` (`shouts-once`), or by a quoted glob (`'handling/*'`, `'**'`); quote it so the shell leaves it alone. `--all` accepts
+everything pending. A scenario that is not pending is never rewritten, and a pattern that matches nothing pending is an error. An orphan
+is deleted. A baseline holds, per trial, whether it passed, the skills loaded and the usage, never a transcript. `--baseline <folder>` on
+`run` and `grade` takes an accepted baseline as readily as a run folder.
+
 ## triggers
 
 `silk triggers <suite> <run-directory>`: from a saved run, show which skill each scenario activated against the skill it should
 trigger, with the trigger rate and the false-trigger rate. Exits 1 on a miss or a false trigger. Runs no agent.
+When the suite gives the agent more than one skill, it adds a **who took each prompt** block: for each skill, how many of its
+prompts it got (and the rate), which skill took the rest (or that none loaded), and how many prompts it loaded for that were meant for another skill or
+for `none`.
+Given the run folder of a suite with arms or a [`bundle:`](../concepts/skills.md), it reports each arm and then a **by bundle** table:
+the arm, how many skills it held, the trigger rate, the false-trigger rate, and an estimate of the size of the skills' names and
+descriptions (four characters a token, not a measurement of any agent). It exits 1 if any arm misses or falsely triggers.
 
 ## draft
 
@@ -59,11 +81,10 @@ check whether what a skill tells an agent is still true according to the current
 documentation MCP server (public, no credentials) reads a **copy** of the skill, as plain files rather than an activated skill and
 without its `tests/` folder, and reports one finding per claim it checked: endpoints, parameters, commands, names, limits.
 
-silk does not take the agent's word. Every `current` or `stale` verdict needs a verbatim **quote**, and silk looks for it in the
-results the documentation server actually returned (not the skill's own files, not other tools, not errors; whitespace and case do not
-matter, and a quote under 12 characters is too short to count). A verdict whose quote is not found becomes `unverifiable`, with a note
-saying why. Writes `freshness.json`, `freshness.md` and `transcript.json` to `.silk/freshness/{skill}`. Exit 1 when a claim is `stale`
-(or the findings cannot be read), 3 when the agent run or the documentation server failed. One agent run; a long skill uses many tool calls.
+silk does not take the agent's word: every `current` or `stale` verdict needs a verbatim quote that silk finds in what the documentation
+server returned, or it becomes `unverifiable`. How that works, step by step, is in [Docs freshness](../evaluate/value/truth.md). Writes
+`freshness.json`, `freshness.md` and `transcript.json` to `.silk/freshness/{skill}`. Exit 1 when a claim is `stale` (or the findings cannot
+be read), 3 when the agent run or the documentation server failed. One agent run; a long skill uses many tool calls.
 
 `--context <file>` hands the agent guidance that, unlike the skill's files, it trusts: facts already known (`elastic es` is an alias of
 `elastic stack es`, an internal API the docs do not cover) and what not to report. It never replaces evidence: a verdict still needs

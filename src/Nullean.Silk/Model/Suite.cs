@@ -21,13 +21,38 @@ public sealed record McpServerSpec(
 /// <summary>A deterministic check on a transcript.</summary>
 public abstract record Check;
 
-/// <summary>The agent must call this tool.</summary>
+/// <summary>The agent must call this tool, and, when given, at least one such call must have the input described.</summary>
 /// <param name="Tool"><c>server/tool</c>, or a bare tool name matching any server.</param>
-public sealed record CalledCheck(string Tool) : Check;
+/// <param name="InputContains">Text the call's input (its arguments as compact JSON) must contain, case sensitive, or null.</param>
+/// <param name="InputMatches">A regular expression the call's input must match somewhere, or null.</param>
+public sealed record CalledCheck(string Tool, string? InputContains = null, string? InputMatches = null) : Check;
 
-/// <summary>The agent must not call this tool.</summary>
+/// <summary>The agent must not call this tool, or, when an input is given, must not call it with that input.</summary>
 /// <param name="Tool"><c>server/tool</c>, or a bare tool name matching any server.</param>
-public sealed record NotCalledCheck(string Tool) : Check;
+/// <param name="InputContains">Text the call's input must contain for the call to be forbidden, or null.</param>
+/// <param name="InputMatches">A regular expression the call's input must match for the call to be forbidden, or null.</param>
+public sealed record NotCalledCheck(string Tool, string? InputContains = null, string? InputMatches = null) : Check;
+
+/// <summary>The agent must call <paramref name="First"/> and <paramref name="Then"/>, and the first call of <paramref name="First"/> must come before the first call of <paramref name="Then"/>.</summary>
+/// <param name="First">The tool that must come first.</param>
+/// <param name="Then">The tool that must come after it.</param>
+public sealed record CalledBeforeCheck(string First, string Then) : Check;
+
+/// <summary>The agent must make at most this many calls, to this tool or, without a tool, to any tool.</summary>
+/// <param name="Tool"><c>server/tool</c>, a bare tool name, or null for every call.</param>
+/// <param name="Count">The most calls allowed.</param>
+public sealed record MaxCallsCheck(string? Tool, int Count) : Check;
+
+/// <summary>At most this many tool calls may have come back as an error. A call whose result was not seen is not counted.</summary>
+/// <param name="Count">The most errors allowed.</param>
+public sealed record MaxToolErrorsCheck(int Count) : Check;
+
+/// <summary>No two calls may be the same tool with the same input.</summary>
+public sealed record NoRepeatedCallsCheck : Check;
+
+/// <summary>The run must take at most this long, as the agent reports it. Fails when the agent does not report a duration.</summary>
+/// <param name="Seconds">The most seconds allowed.</param>
+public sealed record MaxDurationCheck(double Seconds) : Check;
 
 /// <summary>The run must take at most this many turns. Fails when the agent does not report its turns.</summary>
 /// <param name="Turns">The most turns allowed.</param>

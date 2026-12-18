@@ -1,0 +1,9 @@
+# Reliability: does it work every time? Every scenario runs several times; a scenario that failed a trial before and now passes all of
+# them is what the pull request artifact reports.
+name: reliability
+model: haiku
+trials: 3
+max_turns: 8
+environment:
+  mcp:
+    echo: {type: stdio, command: silk, args: [demo-mcp]}

@@ -1,0 +1,6 @@
+prompt: Use the shout tool to shout the word "silk", then tell me exactly what it returned.
+checks:
+  - called: {tool: echo/shout, input_contains: silk}
+  - max_calls: 2
+  - no_repeated_calls: true
+  - max_tool_errors: 0

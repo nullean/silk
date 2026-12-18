@@ -89,6 +89,11 @@ public static class GitHubActions
 		return cut + "\n\n_The report was cut to fit GitHub's step summary limit; the full report.md is in the run folder._";
 	}
 
+	/// <summary>A <c>::warning</c> workflow command, for something that did not work but must not fail the job.</summary>
+	/// <param name="title">The annotation's title.</param>
+	/// <param name="message">What happened.</param>
+	public static string Warning(string title, string message) => $"::warning title={EscapeProperty(title)}::{EscapeData(message)}";
+
 	/// <summary>The escaping workflow commands need in a message.</summary>
 	internal static string EscapeData(string value) =>
 		value.Replace("%", "%25", StringComparison.Ordinal).Replace("\r", "%0D", StringComparison.Ordinal).Replace("\n", "%0A", StringComparison.Ordinal);

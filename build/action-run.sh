@@ -14,6 +14,7 @@ if [ -n "${ARM:-}" ]; then args+=(--arm "$ARM"); fi
 if [ -n "${SCENARIO:-}" ]; then args+=(--scenario "$SCENARIO"); fi
 if [ -n "${JUDGE:-}" ]; then args+=(--judge "$JUDGE"); fi
 if [ -n "${MAX_COST_USD:-}" ]; then args+=(--max-cost-usd "$MAX_COST_USD"); fi
+if [ "${PR_ARTIFACT:-false}" = "true" ]; then args+=(--pr-artifact --pr-artifact-name "${PR_ARTIFACT_NAME:-silk}"); if [ -n "${BASELINE:-}" ]; then args+=(--baseline "$BASELINE"); fi; fi
 if [ -n "${EXTRA_ARGS:-}" ]; then
   read -r -a extra <<< "$EXTRA_ARGS"
   args+=("${extra[@]}")

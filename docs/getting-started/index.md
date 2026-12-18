@@ -7,6 +7,8 @@ dotnet tool install -g Nullean.Silk.Cli
 silk version
 ```
 
+Without .NET, use npm. `npx @nullean/silk version` runs it once, and `npm install -g @nullean/silk` installs it. The package runs the same native binary.
+
 To run the example you need the repository's `examples/hello` suite, the `claude` CLI, logged in, and, to build from source, the .NET 11 SDK
 (`mise install` reads it from `global.json`). Nothing else: the
 example runs silk's own demo MCP server, which has one tool, `shout`.
@@ -41,5 +43,5 @@ Copy `examples/hello/hello.silk.yaml`, point `environment.mcp` at your server an
 [suite file](../reference/suite-file.md) page lists every key.
 
 :::{note}
-silk is pre-release. `0.2.0` is on nuget.org.
+silk is pre-release. `0.7.0` is on nuget.org.
 :::

@@ -29,10 +29,12 @@ permissions:
 # compiles on macOS):
 #   pull requests     build, test and pack the libraries on linux and windows
 #   main              that, the native AOT pack for the other RIDs on a matching runner, the root and portable 'any'
-#                     tool packages, and an install-and-run smoke test on linux and windows
+#                     tool packages, the npm packages, and an install-and-run smoke test of the tool and of the npm
+#                     launcher on linux and windows
 #   manual            as main
 #   releases          no tests: main-green waits for main's run on the released commit and fails unless it passed; then
-#                     the libraries are packed on linux, the tool packages on every RID, and the release job publishes
+#                     the libraries are packed on linux, the tool packages on every RID, the npm packages, and the
+#                     release job publishes to nuget.org and npm
 
 jobs:
   # A release ships a commit main has already proven: wait for main's push run of ci.yml on the released commit and stop
@@ -171,6 +173,9 @@ jobs:
           BINARY=$(find .artifacts/bin/Nullean.Silk.Cli -path "*release_${{ matrix.rid }}/native/silk${EXT}" -type f | head -1)
           [[ -n "$BINARY" ]] || { echo "no native binary found"; exit 1; }
           ls -la "$BINARY"
+          # The npm packages carry the same binary, so keep it apart from the .nupkg.
+          mkdir -p .artifacts/native-binary
+          cp "$BINARY" ".artifacts/native-binary/silk${EXT}"
 
       # The standalone archive every non-NuGet channel installs from (Homebrew, winget, deb/rpm): the bare native binary,
       # silk-<version>-<rid>.tar.gz (.zip on Windows and macOS). The tag is the version, as the nupkg check in the release
@@ -264,6 +269,13 @@ jobs:
           path: .artifacts/archives/*
           if-no-files-found: error
           retention-days: 1
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: binary-cli-${{ matrix.rid }}
+          path: .artifacts/native-binary/*
+          if-no-files-found: error
+          retention-days: 1 # only npm-pack in this same run reads them
 
   # A plain pack emits the root package, the portable 'any' fallback and managed per-RID packages. Only the first two
   # are kept: the real per-RID packages are the AOT ones above.
@@ -360,6 +372,104 @@ jobs:
           "$GITHUB_WORKSPACE/build/smoke-cli.sh" "$temp/tool/$silk"
           "$GITHUB_WORKSPACE/build/smoke-cli.sh" dotnet dnx "Nullean.Silk.Cli@$root" --add-source "$feed" --yes
 
+  # Packs the npm packages from the native binaries the aot-pack jobs built: @nullean/silk-<platform> for each, and
+  # @nullean/silk, which launches the right one. The version is the root tool package's, so npm and NuGet always agree.
+  # osx-arm64 builds only on a release, so a push packs four platforms and a release packs five; the launcher of a push
+  # run lists only the four, and those tarballs are never published.
+  npm-pack:
+    needs: [aot-pack, tool-pack]
+    if: ${{ !cancelled() && needs.aot-pack.result == 'success' && needs.tool-pack.result == 'success' }}
+    runs-on: ubuntu-latest
+    name: Pack the npm packages
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+        with:
+          cache: false # this workflow publishes what these jobs build; never restore a cache a PR could have written
+        env:
+          MISE_JOBS: "1" # dotnet versions share one DOTNET_ROOT; installing them in parallel races
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: binary-cli-*
+          path: binaries
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nupkg-cli-root
+          path: root
+
+      - name: Read the version from the root package
+        id: version
+        shell: bash
+        run: |
+          # shellcheck disable=SC2012 # the folder holds one .nupkg, named by package id and version
+          version="$(ls root | sed -n 's/^Nullean\.Silk\.Cli\.\([0-9][^/]*\)\.nupkg$/\1/p')"
+          [ -n "$version" ] || { echo "no root package"; exit 1; }
+          echo "version $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: nullean/.github/actions/npm-pack@6cc1a2323158b7d8ee4447d816c3fb0fa2b585ca # v1.8.0
+        with:
+          tool: silk
+          binary: silk
+          version: ${{ steps.version.outputs.version }}
+          description: "silk evaluates MCP servers and agent skills: it drives real agent CLIs against scenarios and grades what they did, as a native binary."
+          artifacts-path: binaries
+          output-path: .artifacts/npm
+          require-all: ${{ github.event_name == 'release' }}
+          readme: npm/silk/README.md
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-packages
+          path: .artifacts/npm/*.tgz
+          if-no-files-found: error
+          retention-days: 1 # only the release job in this same run reads them
+
+  # Installs the packed npm packages the way a user does and runs the CLI smoke test through the launcher. Not on a
+  # release, which relies on main's run of it. Linux and windows only, as tool-smoke: a macOS leg would add a macOS job to
+  # every push, and the darwin package is packed only on a release, which runs no smoke test. The release's darwin
+  # package is checked by hand (DECISIONS.md).
+  npm-smoke:
+    if: ${{ !cancelled() && github.event_name != 'release' && needs.npm-pack.result == 'success' }}
+    needs: [npm-pack]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    name: npm smoke test (${{ matrix.os }})
+    timeout-minutes: 15
+
+    steps:
+      # The smoke script reads examples/hello from the checkout.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+        with:
+          cache: false # this workflow publishes what these jobs build; never restore a cache a PR could have written
+        env:
+          MISE_JOBS: "1" # dotnet versions share one DOTNET_ROOT; installing them in parallel races
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-packages
+          path: ${{ runner.temp }}/npm
+
+      - uses: nullean/.github/actions/npm-smoke@6cc1a2323158b7d8ee4447d816c3fb0fa2b585ca # v1.8.0
+        with:
+          tool: silk
+          packages-path: ${{ runner.temp }}/npm
+          smoke-script: build/smoke-cli.sh
+
   # Publishing to nuget.org: publishing the release-drafter draft releases, and the packages go out only once main-green has
   # seen main's run on the released commit pass. Pushing a tag on its own publishes nothing. A failed run can be re-run:
   # pushing is skipped for packages already there.
@@ -367,7 +477,7 @@ jobs:
   # no environment (naming one would not match the policy) and there is no long-lived key.
   release:
     if: github.event_name == 'release'
-    needs: [main-green, build, aot-pack, tool-pack, zizmor]
+    needs: [main-green, build, aot-pack, tool-pack, npm-pack, zizmor]
     runs-on: ubuntu-latest
     name: Publish to nuget.org
     timeout-minutes: 20
@@ -399,6 +509,11 @@ jobs:
           path: archives
           merge-multiple: true
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-packages
+          path: npm
+
       - name: Check every package has the tag's version
         shell: bash
         run: |
@@ -407,6 +522,12 @@ jobs:
           for package in packages/*.nupkg; do
             case "$(basename "$package")" in
               *".$version.nupkg") ;;
+              *) echo "::error::$(basename "$package") does not have version $version"; exit 1 ;;
+            esac
+          done
+          for package in npm/*.tgz; do
+            case "$(basename "$package")" in
+              *"-$version.tgz") ;;
               *) echo "::error::$(basename "$package") does not have version $version"; exit 1 ;;
             esac
           done
@@ -432,6 +553,16 @@ jobs:
             [ "$package" = "$root" ] || push "$package"
           done
           push "$root"
+
+      # npm trusted publishing: the workflow's OIDC token is exchanged for a short-lived one, so there is no npm token. The
+      # platform packages go first and the launcher last. A re-run skips a version that npm already has. Off until the
+      # owner has created the six packages and their trusted publishers, then set the repository variable NPM_PUBLISH to
+      # true. Without that, a release would push to nuget.org and then fail here.
+      - uses: nullean/.github/actions/npm-publish@6cc1a2323158b7d8ee4447d816c3fb0fa2b585ca # v1.8.0
+        with:
+          tool: silk
+          packages-path: npm
+          enabled: ${{ vars.NPM_PUBLISH == 'true' }}
 
       # The release and its notes already exist: publishing the draft created them. Attach the packages, as releases
       # always had them; after the push, so an attached package is always on nuget.org. A re-run replaces them.

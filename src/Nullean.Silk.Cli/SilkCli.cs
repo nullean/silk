@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Nullean.Silk.Baselines;
 using Nullean.Silk.Judging;
 using Nullean.Silk.Model;
 using Nullean.Silk.Reporting;
@@ -39,7 +40,8 @@ internal sealed class SilkCli(
 	Func<JudgeChoice, IJudge> createJudge,
 	Func<JudgeChoice, SimulatorSpec?, IUserSimulator>? createSimulator = null,
 	Func<JudgeChoice, int, IChatClient>? createChat = null,
-	Func<HttpMessageHandler>? createLinkHandler = null
+	Func<HttpMessageHandler>? createLinkHandler = null,
+	Func<HttpMessageHandler>? createPublishHandler = null
 )
 {
 	/// <summary>Lists a suite's scenarios.</summary>
@@ -64,10 +66,15 @@ internal sealed class SilkCli(
 		string? arm = null,
 		double? maxCostUsd = null,
 		string? junitPath = null,
-		string? agentModel = null
+		string? agentModel = null,
+		string? prArtifact = null,
+		string? baseline = null
 	)
 	{
 		if (!TryLoad(suitePath, out var suite, out var suiteDirectory))
+			return ExitCode.Usage;
+		// checked before any agent runs: a run that spends real calls must not find out afterwards that its baseline is unreadable
+		if (!TryCheckBaseline(suite, prArtifact, baseline))
 			return ExitCode.Usage;
 		if (agentModel is not null && string.IsNullOrWhiteSpace(agentModel))
 		{
@@ -238,13 +245,16 @@ internal sealed class SilkCli(
 		}
 
 		if (
-			EmitReports(
+			await EmitReportsAsync(
 				suitePath,
 				suite,
 				agent.Name,
 				[.. done.Select(d => (d.Name, (IReadOnlyList<ScenarioResult>)d.Results))],
-				junitPath
-			) is var emitted && emitted != ExitCode.Ok
+				junitPath,
+				prArtifact,
+				baseline,
+				baseDirectory
+			).ConfigureAwait(false) is var emitted && emitted != ExitCode.Ok
 		)
 			return emitted;
 		var all = done.SelectMany(d => d.Results).ToList();
@@ -340,10 +350,14 @@ internal sealed class SilkCli(
 		string? outputPath,
 		JudgeChoice judge,
 		CancellationToken cancellationToken,
-		string? junitPath = null
+		string? junitPath = null,
+		string? prArtifact = null,
+		string? baseline = null
 	)
 	{
 		if (!TryLoad(suitePath, out var suite, out _))
+			return ExitCode.Usage;
+		if (!TryCheckBaseline(suite, prArtifact, baseline))
 			return ExitCode.Usage;
 		var directory = Path.GetFullPath(runDirectory, currentDirectory);
 		if (!Directory.Exists(directory))
@@ -440,7 +454,11 @@ internal sealed class SilkCli(
 			output.WriteLine($"  {cached.Hits} verdict(s) came from the judge cache.");
 		output.WriteLine();
 		output.WriteLine($"{results.Count(r => r.Pass)}/{results.Count} passed. Report: {target}");
-		if (EmitReports(suitePath, suite, agentName ?? "unknown", [(null, results)], junitPath) is var emitted && emitted != ExitCode.Ok)
+		if (
+			await EmitReportsAsync(suitePath, suite, agentName ?? "unknown", [(null, results)], junitPath, prArtifact, baseline, directory).ConfigureAwait(
+				false
+			) is var emitted && emitted != ExitCode.Ok
+		)
 			return emitted;
 		return results.All(r => r.Pass) ? ExitCode.Ok : ExitCode.Failed;
 	}
@@ -448,13 +466,17 @@ internal sealed class SilkCli(
 	/// <summary>
 	/// The outputs a CI system reads, written after a run or a regrade: a JUnit file when asked for with <c>--junit</c>, and, when running in
 	/// GitHub Actions (detected, never configured), an <c>::error</c> annotation per failed scenario and the report in the job's step summary.
+	/// With <paramref name="prArtifact"/> (an artifact name) the report is also published to the pull request; that only ever warns.
 	/// </summary>
-	private int EmitReports(
+	private async Task<int> EmitReportsAsync(
 		string suitePath,
 		Model.Suite suite,
 		string agentName,
 		IReadOnlyList<(string? Arm, IReadOnlyList<ScenarioResult> Results)> arms,
-		string? junitPath
+		string? junitPath,
+		string? prArtifact,
+		string? baseline,
+		string? summaryDirectory
 	)
 	{
 		if (junitPath is not null)
@@ -475,6 +497,7 @@ internal sealed class SilkCli(
 			output.WriteLine($"JUnit report: {target}");
 		}
 
+		var markdown = new System.Text.StringBuilder();
 		if (GitHubActions.IsActive(environment))
 		{
 			var suiteFile = Path.GetFullPath(suitePath, currentDirectory);
@@ -483,7 +506,6 @@ internal sealed class SilkCli(
 				GitHubActions.RelativeToWorkspace(environment, suite.Scenarios.FirstOrDefault(s => s.Id == r.ScenarioId)?.File ?? suiteFile);
 
 			List<string> annotations = [];
-			var markdown = new System.Text.StringBuilder();
 			foreach (var (arm, results) in arms)
 			{
 				annotations.AddRange(GitHubActions.Annotations(suite.Name, arm, FileOf, results));
@@ -493,7 +515,340 @@ internal sealed class SilkCli(
 			GitHubActions.Publish(environment, output, error, annotations, markdown.ToString());
 		}
 
+		if (prArtifact is not null)
+			await PublishPullRequestArtifactAsync(prArtifact, suite, suitePath, agentName, arms, baseline, summaryDirectory).ConfigureAwait(false);
 		return ExitCode.Ok;
+	}
+
+	/// <summary>
+	/// Publishes what got better to the pull request this job runs for, as a pull request artifact: the axes (see <see cref="AxisReport"/>) on
+	/// which this run beats its baseline, and uplift between the suite's first two arms. When nothing did, no artifact is published and the
+	/// one an earlier run of this pull request published under the same name is removed. Every refusal and every GitHub error is a warning
+	/// (an annotation on GitHub Actions) and the run's exit code stays what the scenarios decided: the report is an extra.
+	/// </summary>
+	private async Task PublishPullRequestArtifactAsync(
+		string name,
+		Model.Suite suite,
+		string suitePath,
+		string agentName,
+		IReadOnlyList<(string? Arm, IReadOnlyList<ScenarioResult> Results)> arms,
+		string? baseline,
+		string? summaryDirectory
+	)
+	{
+		void Warn(string message) =>
+			(GitHubActions.IsActive(environment) ? output : error).WriteLine(
+				GitHubActions.IsActive(environment) ? GitHubActions.Warning("silk pull request artifact", message) : $"warning: {message}"
+			);
+
+		if (!PullRequestArtifact.IsValidName(name))
+		{
+			Warn(
+				$"'{name}' is not a valid artifact name (letters, numbers, spaces, periods, hyphens and underscores, up to 100 characters); nothing was published."
+			);
+			return;
+		}
+
+		IReadOnlyList<TrialPoint>? before = null;
+		if (baseline is not null && !TryReadBaseline(baseline, suite, out before))
+		{
+			Warn($"no pull request artifact was published: the baseline {baseline} could not be read.");
+			return;
+		}
+
+		var statuses = AxisReport.Evaluate(
+			Points(suite, arms[0].Results),
+			before,
+			arms.Count > 1 ? Points(suite, arms[1].Results) : null,
+			arms.Count > 1 ? arms[1].Arm : null,
+			arms.Count > 1 ? arms[0].Arm : null
+		);
+		var changes = statuses.Select(a => a.OnlyMoved()).OfType<AxisStatus>().ToList();
+		var failures = Failures(arms);
+
+		// What each axis did goes beside the run, published or not, for the job that comments on the pull request with every suite's.
+		string? commit = null;
+
+		void Save(string? published)
+		{
+			if (summaryDirectory is null)
+				return;
+			try
+			{
+				Directory.CreateDirectory(summaryDirectory);
+				File.WriteAllText(
+					Path.Combine(summaryDirectory, AxisSummary.FileName),
+					new AxisSummary(suite.Name, agentName, commit, published, [.. statuses.Select(a => new AxisCell(a.Axis, a.Direction, a.Headline))]).ToJson()
+				);
+			}
+			catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+			{
+				Warn($"could not write {AxisSummary.FileName}: {e.Message}");
+			}
+		}
+
+		if (PullRequestArtifact.Resolve(environment, out var reason) is not { } target)
+		{
+			Warn($"no pull request artifact was published: {reason}.");
+			Save(null);
+			return;
+		}
+
+		commit = target.HeadSha;
+		if (environment("GITHUB_TOKEN") is not { Length: > 0 } token)
+		{
+			Warn("no pull request artifact was published: GITHUB_TOKEN is not set; pass the job's token as env GITHUB_TOKEN, with 'pull-requests: write'.");
+			Save(null);
+			return;
+		}
+
+		using var http = new HttpClient(createPublishHandler?.Invoke() ?? new SocketsHttpHandler { AllowAutoRedirect = false })
+		{
+			Timeout = TimeSpan.FromSeconds(30)
+		};
+		if (changes.Count == 0 && failures.Count == 0)
+		{
+			output.WriteLine(
+				"Nothing changed and nothing failed, so no pull request artifact was published." +
+					(before is null && arms.Count < 2
+						? " With nothing to compare against it never will: pass --baseline <an earlier run folder>, or give the suite two arms."
+						: "")
+			);
+			var removed = await PullRequestArtifact.RetractAsync(http, target, name, token).ConfigureAwait(false);
+			if (removed.Message.Length > 0)
+			{
+				if (removed.Published)
+					output.WriteLine(removed.Message);
+				else
+					Warn(removed.Message);
+			}
+
+			Save(null);
+			return;
+		}
+
+		var server = environment("GITHUB_SERVER_URL") ?? "https://github.com";
+		var runUrl = environment("GITHUB_RUN_ID") is { Length: > 0 } run ? $"{server.TrimEnd('/')}/{target.Repository}/actions/runs/{run}" : null;
+		Dictionary<string, string> scenarioUrls = [];
+		foreach (var scenario in suite.Scenarios)
+			if (GitHubActions.RelativeToWorkspace(environment, Path.GetFullPath(scenario.File ?? suitePath, currentDirectory)) is { } relative)
+				scenarioUrls[scenario.Id] = $"{server.TrimEnd('/')}/{target.Repository}/blob/{target.HeadSha}/{relative}";
+		var html = HtmlReport.Render(suite.Name, agentName, changes, failures, target.HeadSha, runUrl, scenarioUrls);
+		var result = await PullRequestArtifact.PublishAsync(http, target, name, html, token).ConfigureAwait(false);
+		if (result.Published)
+			output.WriteLine(result.Message);
+		else
+			Warn(result.Message);
+		Save(result.Published ? name : null);
+	}
+
+	/// <summary>
+	/// Puts what each suite of a pull request did on every axis into one comment: reads the <c>axes.json</c> files under
+	/// <paramref name="folders"/> and creates or updates silk's comment on the pull request this job runs for. Says nothing and comments
+	/// nothing when no suite could read an axis. Like the artifact, it only ever warns.
+	/// </summary>
+	public async Task<int> PullRequestCommentAsync(IReadOnlyList<string> folders)
+	{
+		List<AxisSummary> suites = [];
+		foreach (var folder in folders)
+		{
+			var root = Path.GetFullPath(folder, currentDirectory);
+			if (!Directory.Exists(root))
+			{
+				error.WriteLine($"no such folder: {root}");
+				return ExitCode.Usage;
+			}
+
+			foreach (var file in Directory.EnumerateFiles(root, AxisSummary.FileName, SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+			{
+				try
+				{
+					suites.Add(AxisSummary.FromJson(File.ReadAllText(file)));
+				}
+				catch (Exception e) when (e is FormatException or IOException)
+				{
+					error.WriteLine($"{file}: {e.Message}");
+					return ExitCode.Io;
+				}
+			}
+		}
+
+		void Warn(string message) =>
+			(GitHubActions.IsActive(environment) ? output : error).WriteLine(
+				GitHubActions.IsActive(environment) ? GitHubActions.Warning("silk pull request comment", message) : $"warning: {message}"
+			);
+
+		if (!PullRequestComment.HasContent(suites))
+		{
+			output.WriteLine($"No suite read an axis ({suites.Count} summary file(s)), so there is nothing to comment.");
+			return ExitCode.Ok;
+		}
+
+		if (PullRequestArtifact.Resolve(environment, out var reason) is not { } target)
+		{
+			Warn($"no comment was made: {reason}.");
+			return ExitCode.Ok;
+		}
+
+		if (environment("GITHUB_TOKEN") is not { Length: > 0 } token)
+		{
+			Warn("no comment was made: GITHUB_TOKEN is not set; pass the job's token as env GITHUB_TOKEN, with 'pull-requests: write'.");
+			return ExitCode.Ok;
+		}
+
+		var server = environment("GITHUB_SERVER_URL") ?? "https://github.com";
+		var runUrl = environment("GITHUB_RUN_ID") is { Length: > 0 } run ? $"{server.TrimEnd('/')}/{target.Repository}/actions/runs/{run}" : null;
+		using var http = new HttpClient(createPublishHandler?.Invoke() ?? new SocketsHttpHandler { AllowAutoRedirect = false })
+		{
+			Timeout = TimeSpan.FromSeconds(30)
+		};
+		var result = await PullRequestComment.UpsertAsync(http, target, PullRequestComment.Render(suites, target, server, runUrl), token).ConfigureAwait(false);
+		if (result.Published)
+			output.WriteLine(result.Message);
+		else
+			Warn(result.Message);
+		return ExitCode.Ok;
+	}
+
+	/// <summary>
+	/// The scenarios that failed in any trial, with why: the run's own failure (cut short), or the deterministic checks that did not hold. The
+	/// output of an outcome command and the judge's words are left out: the page is public on a public repository.
+	/// </summary>
+	private static List<FailedScenario> Failures(IReadOnlyList<(string? Arm, IReadOnlyList<ScenarioResult> Results)> arms)
+	{
+		List<FailedScenario> failures = [];
+		foreach (var (arm, results) in arms)
+		{
+			foreach (var g in results.GroupBy(r => r.ScenarioId, StringComparer.Ordinal))
+			{
+				var failed = g.Where(r => !r.Pass).OrderBy(r => r.Trial).ToList();
+				if (failed.Count == 0)
+					continue;
+				var first = failed[0];
+				var reason = first.Transcript.RunFailed
+					? Cut(first.Transcript.FailureReason ?? "the agent run failed")
+					: first.StructuralViolations.Count > 0
+						? Cut(string.Join("; ", first.StructuralViolations.Distinct(StringComparer.Ordinal)))
+						: first.OutcomeViolations is { Count: > 0 } ? "an outcome command did not exit 0" : "a judge criterion was not met";
+				failures.Add(new FailedScenario(arm is null ? g.Key : $"{g.Key} [{arm}]", failed.Count, g.Count(), reason));
+			}
+		}
+
+		return failures;
+
+		static string Cut(string text)
+		{
+			text = text.ReplaceLineEndings(" ");
+			return text.Length > 200 ? text[..200] + "..." : text;
+		}
+	}
+
+	/// <summary>The trials of one arm reduced to what the axes read.</summary>
+	private static List<TrialPoint> Points(Model.Suite suite, IReadOnlyList<ScenarioResult> results)
+	{
+		var skills = suite.SkillNames;
+		return [
+			.. results.Select(
+				r => new TrialPoint(
+					r.ScenarioId,
+					r.Trial,
+					r.Pass,
+					r.Transcript.Usage,
+					suite.Scenarios.FirstOrDefault(s => s.Id == r.ScenarioId)?.Triggers,
+					ActivatedIn(r.Transcript, skills)
+				)
+			)
+		];
+	}
+
+	/// <summary>The skills of the suite the agent loaded, as <c>silk triggers</c> counts them.</summary>
+	private static List<string> ActivatedIn(Transcript transcript, IReadOnlyCollection<string> skills) =>
+		[.. Checking.SkillActivation.Detect(transcript, skills).Where(a => skills.Count == 0 || skills.Contains(a))];
+
+	/// <summary><c>--baseline</c> only has a meaning with <c>--pr-artifact</c>, and must be readable: said before anything is spent.</summary>
+	private bool TryCheckBaseline(Model.Suite suite, string? prArtifact, string? baseline)
+	{
+		if (baseline is null)
+			return true;
+		if (prArtifact is null)
+		{
+			error.WriteLine("--baseline is what --pr-artifact compares the run with; pass both, or neither.");
+			return false;
+		}
+
+		return TryReadBaseline(baseline, suite, out _);
+	}
+
+	/// <summary>
+	/// A saved run folder as trial points: each scenario's outcomes from <c>results.json</c>, and the usage and skill activation from the
+	/// trial files beside it. Activation is read against the suite as it is now, as <c>silk triggers</c> reads a saved run. A trial whose
+	/// file is missing keeps its outcome and says nothing about cost or activation.
+	/// </summary>
+	private bool TryReadBaseline(string path, Model.Suite suite, out IReadOnlyList<TrialPoint> points)
+	{
+		points = [];
+		var directory = Path.GetFullPath(path, currentDirectory);
+		if (File.Exists(directory) && Path.GetFileName(directory) == RunSummary.FileName)
+			directory = Path.GetDirectoryName(directory);
+		if (!Directory.Exists(directory))
+		{
+			error.WriteLine($"no such baseline run folder: {directory}");
+			return false;
+		}
+
+		// An accepted baseline (silk accept) rather than a run folder: its scenarios, with the skills they expect read from the suite as it is now.
+		if (BaselineStore.IsBaseline(directory))
+		{
+			try
+			{
+				points =
+				[
+					.. BaselineStore
+						.Read(directory, id => suite.Scenarios.FirstOrDefault(sc => sc.Id == id)?.Triggers)
+						.Where(kv => kv.Key.Arm is null)
+						.SelectMany(kv => kv.Value)
+				];
+				return true;
+			}
+			catch (Exception e) when (e is FormatException or IOException)
+			{
+				error.WriteLine(e.Message);
+				return false;
+			}
+		}
+
+		if (!TryReadSummary(directory, out var summary))
+			return false;
+		List<TrialPoint> list = [];
+		foreach (var score in summary.Scenarios)
+		{
+			var files = TrialFiles(directory, score.Id).ToDictionary(f => f.Trial, f => f.File);
+			var triggers = suite.Scenarios.FirstOrDefault(s => s.Id == score.Id)?.Triggers;
+			for (var i = 0; i < score.Outcomes.Count; i++)
+			{
+				Usage? usage = null;
+				IReadOnlyList<string>? activated = null;
+				if (files.TryGetValue(i + 1, out var file))
+				{
+					try
+					{
+						var transcript = TranscriptJson.FromJson((JsonNode.Parse(File.ReadAllText(file)) as JsonObject)?["transcript"]);
+						usage = transcript.Usage;
+						activated = ActivatedIn(transcript, suite.SkillNames);
+					}
+					catch (Exception e) when (e is FormatException or IOException or System.Text.Json.JsonException)
+					{
+						error.WriteLine($"{file}: {e.Message}");
+						return false;
+					}
+				}
+
+				list.Add(new TrialPoint(score.Id, i + 1, score.Outcomes[i], usage, triggers, activated));
+			}
+		}
+
+		points = list;
+		return true;
 	}
 
 	/// <summary>
@@ -502,7 +857,7 @@ internal sealed class SilkCli(
 	/// </summary>
 	public int Triggers(string suitePath, string runDirectory)
 	{
-		if (!TryLoad(suitePath, out var suite, out _))
+		if (!TryLoad(suitePath, out var suite, out var suiteDirectory))
 			return ExitCode.Usage;
 		var directory = Path.GetFullPath(runDirectory, currentDirectory);
 		if (!Directory.Exists(directory))
@@ -511,8 +866,54 @@ internal sealed class SilkCli(
 			return ExitCode.Usage;
 		}
 
-		var skills = suite.SkillNames;
+		// A run of a suite with arms has a folder per arm; each is a bundle to report, and together they are a sweep.
+		var armRuns = (suite.Arms ?? new Dictionary<string, IReadOnlyList<string>>()).Where(a => Directory.Exists(Path.Combine(directory, a.Key))).ToList();
+		if (armRuns.Count == 0)
+		{
+			var single = ReadTriggers(suite, directory, suite.SkillNames);
+			return single is null ? ExitCode.Io : TriggerExit(single);
+		}
+
+		List<(string Arm, IReadOnlyList<string> Skills, TriggerRun Run)> runs = [];
+		foreach (var (arm, armSkills) in armRuns)
+		{
+			var names = armSkills.Select(Suite.SkillName).Distinct(StringComparer.Ordinal).ToList();
+			output.WriteLine($"##### {arm} ({names.Count} skill{(names.Count == 1 ? "" : "s")}) #####");
+			var run = ReadTriggers(suite, Path.Combine(directory, arm), names);
+			if (run is null)
+				return ExitCode.Io;
+			runs.Add((arm, armSkills, run));
+			output.WriteLine();
+		}
+
+		output.WriteLine("by bundle:");
+		output.WriteLine($"  {"arm",-14}{"skills",-8}{"trigger rate",-18}{"false-trigger rate",-21}descriptions");
+		foreach (var (arm, armSkills, run) in runs)
+		{
+			var tokens = SkillFootprint.EstimateTokens(armSkills.Select(k => Path.GetFullPath(k, suiteDirectory)));
+			output.WriteLine(
+				$"  {arm,-14}{armSkills.Count,-8}{Rate(run.Stats.TriggerRate, run.Stats.Triggered, run.Stats.ExpectedTrials),-18}{Rate(run.Stats.FalseTriggerRate, run.Stats.FalseTriggers, run.Stats.QuietTrials),-21}about {tokens} tokens"
+			);
+		}
+
+		output.WriteLine("(descriptions: an estimate from each skill's name and description at four characters a token, not a measurement of any agent)");
+		return runs.Select(r => TriggerExit(r.Run)).DefaultIfEmpty(ExitCode.Usage).Max();
+	}
+
+	private sealed record TriggerRun(TriggerStats Stats);
+
+	private static int TriggerExit(TriggerRun run) =>
+		run.Stats.ExpectedTrials + run.Stats.QuietTrials == 0
+			? ExitCode.Usage
+			: run.Stats.Triggered == run.Stats.ExpectedTrials && run.Stats.FalseTriggers == 0 ? ExitCode.Ok : ExitCode.Failed;
+
+	private static string Rate(double? rate, int count, int of) => rate is { } r ? $"{r:0%} ({count}/{of})" : "n/a";
+
+	/// <summary>Prints each saved trial of a run folder against what it should have triggered, then the rates. Null on an unreadable file.</summary>
+	private TriggerRun? ReadTriggers(Suite suite, string directory, IReadOnlyList<string> skills)
+	{
 		int expected = 0, triggered = 0, quiet = 0, falseTriggers = 0;
+		var takers = new TriggerTakers(skills);
 		foreach (var scenario in suite.Scenarios.Where(s => s.Triggers is not null))
 		{
 			var files = TrialFiles(directory, scenario.Id);
@@ -532,11 +933,12 @@ internal sealed class SilkCli(
 				catch (Exception e) when (e is FormatException or IOException or System.Text.Json.JsonException)
 				{
 					error.WriteLine($"{file}: {e.Message}");
-					return ExitCode.Io;
+					return null;
 				}
 
 				var activated = Checking.SkillActivation.Detect(transcript, skills);
 				var none = string.Equals(scenario.Triggers, "none", StringComparison.OrdinalIgnoreCase);
+				takers.Add(scenario.Triggers!, [.. activated.Where(a => skills.Contains(a))]);
 				bool ok;
 				if (none)
 				{
@@ -561,6 +963,14 @@ internal sealed class SilkCli(
 		}
 
 		var stats = new TriggerStats(expected, triggered, quiet, falseTriggers);
+		if (takers.HasSeveralSkills)
+		{
+			output.WriteLine();
+			output.WriteLine("who took each prompt:");
+			foreach (var line in takers.Lines())
+				output.WriteLine($"  {line}");
+		}
+
 		output.WriteLine();
 		output.WriteLine(
 			$"trigger rate:       {(stats.TriggerRate is { } t ? $"{t:0%} ({triggered}/{expected})" : "n/a (no scenario should trigger a skill)")}"
@@ -568,7 +978,7 @@ internal sealed class SilkCli(
 		output.WriteLine(
 			$"false-trigger rate: {(stats.FalseTriggerRate is { } f ? $"{f:0%} ({falseTriggers}/{quiet})" : "n/a (no scenario has triggers: none)")}"
 		);
-		return expected + quiet == 0 ? ExitCode.Usage : stats.Triggered == expected && stats.FalseTriggers == 0 ? ExitCode.Ok : ExitCode.Failed;
+		return new TriggerRun(stats);
 	}
 
 	/// <summary>
@@ -1079,6 +1489,218 @@ internal sealed class SilkCli(
 			judge = null!;
 			return false;
 		}
+	}
+
+	/// <summary>Whether <paramref name="argument"/> names a suite (a folder, or a <c>*.silk.yaml</c> file) rather than a scenario pattern.</summary>
+	private bool IsSuite(string argument)
+	{
+		var full = Path.GetFullPath(argument, currentDirectory);
+		return Directory.Exists(full) ||
+			(File.Exists(full) &&
+				(full.EndsWith(".silk.yaml", StringComparison.OrdinalIgnoreCase) || full.EndsWith(".silk.yml", StringComparison.OrdinalIgnoreCase)));
+	}
+
+	/// <summary>
+	/// One suite's run, as trials by arm and scenario: the folder <paramref name="run"/> names (or its sub-folder for this suite), or the
+	/// newest run under <c>.silk/runs</c>. A suite with arms has a folder per arm in the run.
+	/// </summary>
+	private bool TryReadRun(Model.Suite suite, string? run, out Dictionary<(string? Arm, string Scenario), IReadOnlyList<TrialPoint>> points, out string folder)
+	{
+		points = [];
+		folder = "";
+		string? chosen = null;
+		if (run is not null)
+		{
+			var given = Path.GetFullPath(run, currentDirectory);
+			chosen = Directory.Exists(Path.Combine(given, suite.Name)) ? Path.Combine(given, suite.Name) : given;
+		}
+		else if (Directory.Exists(Path.Combine(currentDirectory, ".silk", "runs")))
+		{
+			chosen = Directory.EnumerateDirectories(Path.Combine(currentDirectory, ".silk", "runs")).Order(StringComparer.Ordinal).LastOrDefault();
+		}
+
+		if (chosen is null || !Directory.Exists(chosen))
+		{
+			error.WriteLine($"no run to compare: pass --run <run folder> (silk run leaves one under .silk/runs).");
+			return false;
+		}
+
+		folder = chosen;
+		var arms = (suite.Arms ?? new Dictionary<string, IReadOnlyList<string>>()).Keys.Where(a => Directory.Exists(Path.Combine(chosen, a))).ToList();
+		foreach (var arm in arms.Count == 0 ? [null] : arms.Select(a => (string?)a).ToList())
+		{
+			if (!TryReadBaseline(arm is null ? chosen : Path.Combine(chosen, arm), suite, out var list))
+				return false;
+			foreach (var g in list.GroupBy(p => p.ScenarioId, StringComparer.Ordinal))
+				points[(arm, g.Key)] = [.. g.OrderBy(p => p.Trial)];
+		}
+
+		return true;
+	}
+
+	private sealed record Loaded(
+		string Path,
+		Model.Suite Suite,
+		string Baseline,
+		Dictionary<(string? Arm, string Scenario), IReadOnlyList<TrialPoint>> Run,
+		IReadOnlyList<BaselineStore.Standing> Standing
+	);
+
+	private bool TryStand(IReadOnlyList<string> suites, string? run, out List<Loaded> loaded)
+	{
+		loaded = [];
+		var paths = suites.Where(IsSuite).ToList();
+		if (paths.Count == 0)
+		{
+			error.WriteLine("name at least one suite (a suite folder or a *.silk.yaml file).");
+			return false;
+		}
+
+		foreach (var path in paths)
+		{
+			if (!TryLoad(path, out var suite, out _) || !TryReadRun(suite, run, out var points, out _))
+				return false;
+			var baseline = BaselineStore.FolderFor(Path.GetFullPath(path, currentDirectory));
+			IReadOnlyDictionary<(string? Arm, string Scenario), IReadOnlyList<TrialPoint>> accepted = new Dictionary<(string?, string), IReadOnlyList<TrialPoint>>();
+			if (Directory.Exists(baseline))
+			{
+				try
+				{
+					accepted = BaselineStore.Read(baseline, id => suite.Scenarios.FirstOrDefault(sc => sc.Id == id)?.Triggers);
+				}
+				catch (Exception e) when (e is FormatException or IOException)
+				{
+					error.WriteLine(e.Message);
+					return false;
+				}
+			}
+
+			loaded.Add(
+				new Loaded(
+					path,
+					suite,
+					baseline,
+					points,
+					BaselineStore.Compare(points, accepted, suite.Scenarios.Select(sc => sc.Id).ToHashSet(StringComparer.Ordinal))
+				)
+			);
+		}
+
+		return true;
+	}
+
+	private static string Describe(BaselineStore.Standing st) => st.State switch
+	{
+		BaselineStore.State.New => "new",
+		BaselineStore.State.Orphan => "orphan",
+		BaselineStore.State.Changed => "changed",
+		_ => "ok",
+	};
+
+	/// <summary>
+	/// Says which scenarios of each suite differ from the accepted baseline kept beside the suite: <c>changed</c> (an axis moved, with the
+	/// rows), <c>new</c> (no baseline yet) and <c>orphan</c> (a baseline for a scenario the suite no longer has). Exits 1 while any is left,
+	/// so a pull request that moves the numbers without accepting them fails; <c>silk accept</c> records them. Runs no agent.
+	/// </summary>
+	public int Status(IReadOnlyList<string> suites, string? run)
+	{
+		if (!TryStand(suites, run, out var loaded))
+			return ExitCode.Usage;
+		var pending = 0;
+		foreach (var l in loaded)
+		{
+			var open = l.Standing.Where(st => st.Pending).ToList();
+			pending += open.Count;
+			output.WriteLine(
+				$"{l.Suite.Name}: {l.Standing.Count} scenario(s), {open.Count} pending, accepted baseline {(Directory.Exists(l.Baseline) ? Path.GetRelativePath(currentDirectory, l.Baseline) : "none yet")}"
+			);
+			foreach (var st in open)
+			{
+				output.WriteLine($"  {Describe(st),-8}{BaselineStore.Key(l.Suite.Name, st.Arm, st.Scenario)}");
+				foreach (var (axis, row) in st.Axes.SelectMany(a => a.Rows.Where(r => r.Direction != Direction.Same).Select(r => (a.Axis, Row: r))))
+					output.WriteLine(
+						$"            {axis}: {row.Name}  {row.Before} → {row.After}{(row.Change.Length > 0 ? $" ({row.Change})" : "")}  {(row.Direction == Direction.Better ? "better" : "worse")}"
+					);
+			}
+		}
+
+		if (pending == 0)
+		{
+			output.WriteLine("The run agrees with the accepted baseline.");
+			return ExitCode.Ok;
+		}
+
+		output.WriteLine();
+		output.WriteLine(
+			$"{pending} pending. Accept: silk accept {string.Join(" ", loaded.Where(l => l.Standing.Any(st => st.Pending)).Select(l => l.Path))} --all{(run is null ? "" : $" --run {run}")}"
+		);
+		output.WriteLine("   or a scenario: silk accept <suite> '<scenario or glob>'");
+		return ExitCode.Failed;
+	}
+
+	/// <summary>
+	/// Writes the pending scenarios of a run as the accepted baseline beside the suite: the arguments that are not suites are scenarios (a
+	/// key like <c>handling/shouts-once</c>, a suffix such as <c>shouts-once</c>, or a glob with <c>*</c> and <c>**</c>), or <c>--all</c>.
+	/// An orphan is deleted. Nothing is accepted that is not pending, and a pattern that matches nothing pending is an error.
+	/// </summary>
+	public int Accept(IReadOnlyList<string> arguments, bool all, string? run)
+	{
+		var patterns = arguments.Where(a => !IsSuite(a) && !File.Exists(Path.GetFullPath(a, currentDirectory))).ToList();
+		if (!TryStand(arguments, run, out var loaded))
+			return ExitCode.Usage;
+		if (!all && patterns.Count == 0)
+		{
+			error.WriteLine(
+				"name the scenarios to accept (a key, a suffix or a glob such as 'handling/*'), or pass --all; `silk status` lists what is pending."
+			);
+			return ExitCode.Usage;
+		}
+
+		HashSet<string> used = [];
+		var accepted = 0;
+		foreach (var l in loaded)
+		{
+			foreach (var st in l.Standing.Where(st => st.Pending))
+			{
+				var key = BaselineStore.Key(l.Suite.Name, st.Arm, st.Scenario);
+				var hits = all ? ["--all"] : patterns.Where(p => BaselineStore.Matches(p, key)).ToList();
+				if (hits.Count == 0)
+					continue;
+				used.UnionWith(hits);
+				var file = BaselineStore.FileOf(l.Baseline, st.Arm, st.Scenario);
+				try
+				{
+					if (st.State == BaselineStore.State.Orphan)
+					{
+						File.Delete(file);
+						output.WriteLine($"removed   {key}  -> {Path.GetRelativePath(currentDirectory, file)}");
+					}
+					else
+					{
+						BaselineStore.Write(l.Baseline, l.Suite.Name, st.Arm, st.Scenario, l.Run[(st.Arm, st.Scenario)]);
+						output.WriteLine($"accepted  {key}  -> {Path.GetRelativePath(currentDirectory, file)}");
+					}
+
+					accepted++;
+				}
+				catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+				{
+					error.WriteLine($"could not write {file}: {e.Message}");
+					return ExitCode.Io;
+				}
+			}
+		}
+
+		var unmatched = patterns.Where(p => !used.Contains(p)).ToList();
+		if (unmatched.Count > 0)
+		{
+			error.WriteLine($"no pending scenario matches {string.Join(", ", unmatched.Select(p => $"'{p}'"))} (an unchanged scenario has nothing to accept).");
+			return ExitCode.Usage;
+		}
+
+		if (accepted == 0)
+			output.WriteLine("Nothing is pending.");
+		return ExitCode.Ok;
 	}
 
 	private bool TryLoad(string suitePath, out Suite suite, out string directory)

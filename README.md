@@ -4,6 +4,18 @@ Evaluate MCP servers and agent skills by driving a **real agent CLI** against sc
 deterministic checks that are facts (did it call this tool, never that one, within N turns) plus an LLM judge working
 from a written rubric. A deterministic check always overrides a lenient judge.
 
+## What it evaluates
+
+| Principle | Axes |
+|---|---|
+| **Discovery** (is it found?) | trigger: the agent picks your tool or loads your skill when it should, and not otherwise |
+| **Execution** (is it used right?) | outcome (a command inspects the end state, a rubric covers the rest), safe use of destructive tools |
+| **Value** (does it pay off?) | uplift (with the skill against without it), truth (`silk freshness`: does the skill still match the documentation), cost |
+| **Durability** (does it hold up?) | reliability (`--trials`, pass@n and pass^n), drift (`silk compare` between two runs) |
+
+Every verdict has a source: a fact silk recorded, a command it ran, or a quote it checked in what the documentation returned.
+The [docs](https://silk.nullean.net/evaluate/) list all eleven axes, what each rests on, and what is not covered yet.
+
 ## Install
 
 ```sh
@@ -13,10 +25,13 @@ silk version
 
 Or run it once without installing: `dotnet dnx Nullean.Silk.Cli --yes -- version`.
 
+Without .NET, install it from npm: `npx @nullean/silk version`, or `npm install -g @nullean/silk`. The package runs the same native
+binary and needs no .NET runtime.
+
 ## GitHub Action
 
 ```yaml
-- uses: nullean/silk@v0.2
+- uses: nullean/silk@v0.7
   with:
     suite: suites/my-mcp.silk.yaml
     max-cost-usd: 5

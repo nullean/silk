@@ -1,0 +1,7 @@
+prompt: Shout the word "alpha" first, then shout the word "beta", with the shout tool. Report both results, in that order.
+checks:
+  - called: {tool: echo/shout, input_contains: alpha}
+  - called: {tool: echo/shout, input_contains: beta}
+  - no_repeated_calls: true
+  - max_tool_errors: 0
+  - answer_matches: '(?s)ALPHA.*BETA'

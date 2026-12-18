@@ -30,6 +30,30 @@ namespace Nullean.Silk.Cli
 			return 0;
 		}
 
+		/// <summary>
+		/// Comment on the pull request with one table over every axis: which way each moved and in which suites, from the axes.json that silk run
+		/// --pr-artifact leaves in each run folder. One comment, updated in place. Only ever warns.
+		/// </summary>
+		/// <param name="folders">Folders to search for axes.json (the downloaded results of every suite's job).</param>
+		public static Task<int> PrComment([Argument] string[] folders) => Cli().PullRequestCommentAsync(folders);
+
+		/// <summary>
+		/// Say which scenarios of a run differ from the accepted baseline kept beside each suite (changed, new, orphan), and exit 1 while any are.
+		/// Runs no agent. See accept.
+		/// </summary>
+		/// <param name="suites">Suite folders or *.silk.yaml files; each has its baseline in .baseline beside it.</param>
+		/// <param name="run">The run folder to compare (a folder per suite name inside it is used when there is one). Defaults to the newest under .silk/runs.</param>
+		public static int Status([Argument] string[] suites, string? run = null) => Cli().Status(suites, run);
+
+		/// <summary>
+		/// Accept what a run did as the baseline: write the pending scenarios of the suites named to their .baseline folder, to be committed with the
+		/// change that moved them. Name scenarios (a key such as handling/shouts-once, a suffix, or a quoted glob such as 'handling/*' or '**'), or pass --all.
+		/// </summary>
+		/// <param name="arguments">Suite folders or *.silk.yaml files, and the scenarios to accept.</param>
+		/// <param name="all">Accept every pending scenario of the suites.</param>
+		/// <param name="run">The run folder to accept from. Defaults to the newest under .silk/runs.</param>
+		public static int Accept([Argument] string[] arguments, bool all = false, string? run = null) => Cli().Accept(arguments, all, run);
+
 		/// <summary>List the scenarios in a suite.</summary>
 		/// <param name="suite">The suite file (*.silk.yaml), or a suite folder (suite.yaml plus one file per scenario).</param>
 		public static int List([Argument] string suite) => Cli().List(suite);
@@ -50,6 +74,9 @@ namespace Nullean.Silk.Cli
 		/// <param name="maxCostUsd">Stop running trials once their reported cost passes this many US dollars and exit 1. Only agents that report a cost (Claude) count.</param>
 		/// <param name="arm">Run only this arm of the suite's arms (named sets of skills). Without it, every arm runs into its own folder and the first two are compared.</param>
 		/// <param name="agentModel">The model the agent under test uses, overriding the suite's model. Supported for claude, codex and cursor; an agent that cannot select a model fails the trial instead of running another one.</param>
+		/// <param name="prArtifact">Also publish the report to the pull request as a pull request artifact (GitHub's public preview). Needs a same-repository pull_request job, GITHUB_TOKEN in the environment and pull-requests: write. A refusal or a GitHub error is a warning and never changes the exit code.</param>
+		/// <param name="prArtifactName">The pull request artifact's name. Publishing again under the same name saves a new version; use one per matrix leg.</param>
+		/// <param name="baseline">An earlier run folder (or its results.json) to compare this run with for --pr-artifact: the artifact lists only the axes that got better against it, and there is none when nothing did. Without it only uplift between the suite's first two arms can show.</param>
 		/// <param name="junit">Also write the results as a JUnit XML file at this path. A failed check or rubric criterion (unknown included) is a failure, a run with no answer an error. In GitHub Actions silk also emits an error annotation per failed scenario and appends the report to the step summary, with no flag.</param>
 		public static async Task<int> Run(
 			[Argument] string suite,
@@ -63,7 +90,10 @@ namespace Nullean.Silk.Cli
 			string? arm = null,
 			double? maxCostUsd = null,
 			string? junit = null,
-			string? agentModel = null
+			string? agentModel = null,
+			bool prArtifact = false,
+			string prArtifactName = "silk",
+			string? baseline = null
 		) =>
 			await Cli()
 				.RunAsync(
@@ -77,7 +107,9 @@ namespace Nullean.Silk.Cli
 					arm,
 					maxCostUsd,
 					junit,
-					agentModel
+					agentModel,
+					prArtifact ? prArtifactName : null,
+					baseline
 				)
 				.ConfigureAwait(false);
 
@@ -103,6 +135,9 @@ namespace Nullean.Silk.Cli
 		/// <param name="judgeModel">The model for an API judge.</param>
 		/// <param name="judgeCache">Remember verdicts in this folder.</param>
 		/// <param name="junit">Also write the results as a JUnit XML file at this path. In GitHub Actions silk also emits annotations and a step summary, as run does.</param>
+		/// <param name="prArtifact">Also publish the report to the pull request as a pull request artifact. See run.</param>
+		/// <param name="prArtifactName">The pull request artifact's name.</param>
+		/// <param name="baseline">An earlier run folder to compare with. See run.</param>
 		public static async Task<int> Grade(
 			[Argument] string suite,
 			[Argument] string runDirectory,
@@ -111,10 +146,23 @@ namespace Nullean.Silk.Cli
 			string judge = "cli",
 			string? judgeModel = null,
 			string judgeCache = ".silk/judge-cache",
-			string? junit = null
+			string? junit = null,
+			bool prArtifact = false,
+			string prArtifactName = "silk",
+			string? baseline = null
 		) =>
 			await Cli()
-				.GradeAsync(suite, runDirectory, scenario, output, new JudgeChoice(judge, judgeModel, judgeCache), CancellationToken.None, junit)
+				.GradeAsync(
+					suite,
+					runDirectory,
+					scenario,
+					output,
+					new JudgeChoice(judge, judgeModel, judgeCache),
+					CancellationToken.None,
+					junit,
+					prArtifact ? prArtifactName : null,
+					baseline
+				)
 				.ConfigureAwait(false);
 
 		/// <summary>

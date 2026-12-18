@@ -13,6 +13,32 @@ toc:
   - folder: getting-started
     children:
       - file: index.md
+  - folder: evaluate
+    children:
+      - file: index.md
+      - folder: discovery
+        children:
+          - file: index.md
+          - file: form.md
+          - file: trigger.md
+          - file: contest.md
+      - folder: execution
+        children:
+          - file: index.md
+          - file: handling.md
+          - file: outcome.md
+          - file: safety.md
+      - folder: value
+        children:
+          - file: index.md
+          - file: uplift.md
+          - file: truth.md
+          - file: cost.md
+      - folder: durability
+        children:
+          - file: index.md
+          - file: reliability.md
+          - file: drift.md
   - folder: concepts
     children:
       - file: index.md
@@ -22,6 +48,7 @@ toc:
       - file: judge.md
       - file: skills.md
       - file: trials.md
+      - file: evidence.md
   - folder: workflow
     children:
       - file: index.md
@@ -33,3 +60,4 @@ toc:
       - file: index.md
       - file: commands.md
       - file: suite-file.md
+      - file: roadmap.md

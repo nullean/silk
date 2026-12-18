@@ -1,0 +1,256 @@
+name: dogfood
+
+# silk evaluates itself. evals/ holds one suite per axis silk can measure (trigger, contest, handling, outcome, safety, uplift, cost,
+# reliability), run with the silk built from this very commit, against the real claude CLI.
+#
+#   pull request   the suites run, each compared with the last run on main, and silk publishes what got better to the pull
+#                  request as a pull request artifact (one per suite, named silk-<suite>). Nothing better, no artifact.
+#   main, weekly   the suites run again and keep their run folder as the next baseline (artifact silk-baseline-<suite>). The weekly
+#                  run also catches the agent or the model drifting under unchanged code.
+#
+# Like live.yml it holds no API key: the job trades its GitHub OIDC token for a short-lived Anthropic token. The federation
+# in the Claude Console has one rule for main and one for pull requests (silk-pr: event_name pull_request on nullean/silk); a pull
+# request's run on main's rule gets a 401 on the token exchange. A pull request's legs run only once the repository variable
+# DOGFOOD_PR is 'true'. They report and do not gate (see continue-on-error). Runs from a fork
+# get no token and are skipped. ANTHROPIC_API_KEY must not be set here.
+on:
+  pull_request:
+    paths:
+      - src/**
+      - evals/**
+      - examples/skills/**
+      - action.yml
+      - build/action-run.sh
+      - .github/workflows/dogfood.yml
+  push:
+    branches: [main]
+    paths:
+      - src/**
+      - evals/**
+      - examples/skills/**
+      - action.yml
+      - build/action-run.sh
+      - .github/workflows/dogfood.yml
+  schedule:
+    - cron: '17 5 * * 1' # Mondays, 05:17 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    name: evals (${{ matrix.suite }})
+    # A pull request from a fork gets neither the OIDC token nor a token that can write; and until the federation rule accepts pull
+    # requests (see above) the legs cannot authenticate, so they wait for the DOGFOOD_PR repository variable.
+    if: ${{ github.event_name != 'pull_request' || (vars.DOGFOOD_PR == 'true' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The evals report on silk; they do not gate a change until the federation rule covers pull requests and the runs have proved steady.
+    continue-on-error: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+      id-token: write # request the OIDC token the federation exchanges
+      pull-requests: write # publish the pull request artifact
+      actions: read # find and download the baseline from main
+    strategy:
+      fail-fast: false
+      matrix:
+        # baseline: whether a run on main is the thing to compare with. The suites with arms compare their own arms instead, and an arm
+        # that fails is part of what they measure (the control arm of uplift fails on purpose), so only a run that broke fails their leg.
+        include:
+          - {suite: trigger, baseline: true, arms: false}
+          - {suite: contest, baseline: false, arms: true}
+          - {suite: handling, baseline: true, arms: false}
+          - {suite: outcome, baseline: true, arms: false}
+          - {suite: safety, baseline: true, arms: false}
+          - {suite: uplift, baseline: false, arms: true}
+          - {suite: cost, baseline: true, arms: false}
+          - {suite: reliability, baseline: true, arms: false}
+    env:
+      # main and the weekly run use the rule for main; a pull request has a rule of its own (silk-pr: event_name pull_request)
+      ANTHROPIC_FEDERATION_RULE_ID: ${{ github.event_name == 'pull_request' && 'fdrl_01EoRSSsF7bDHwC2aoV7fDYa' || 'fdrl_01L57brefdG8kd3xp5v296re' }}
+      ANTHROPIC_ORGANIZATION_ID: 93cdde6e-1dc9-4b36-80bb-dfbc75f2d1f8
+      ANTHROPIC_SERVICE_ACCOUNT_ID: svac_0143zY2qAJLkrzuxidNPuAiw
+      ANTHROPIC_WORKSPACE_ID: wrkspc_01WZ8HxwXEJAtJnabnphvLyG
+      ANTHROPIC_IDENTITY_TOKEN_FILE: /tmp/anthropic-identity-token
+      SUITE: ${{ matrix.suite }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+        with:
+          cache: false # a pull request could have written the cache
+        env:
+          MISE_JOBS: "1" # dotnet versions share one DOTNET_ROOT; installing them in parallel races
+
+      - name: Install the agent
+        run: npm install --global @anthropic-ai/claude-code@2.1.334
+
+      - name: Fetch the GitHub OIDC token
+        run: |
+          set -euo pipefail
+          jwt=$(curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" | jq -r '.value')
+          echo "::add-mask::$jwt"
+          umask 077
+          printf '%s' "$jwt" > "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+
+      # The silk under test is this commit's, not a released one: publish the portable build and put a launcher around it.
+      - name: Build silk from this commit
+        run: |
+          set -euo pipefail
+          dotnet publish src/Nullean.Silk.Cli -c Release -o "$RUNNER_TEMP/silk-bin"
+          printf '#!/usr/bin/env bash\nexec dotnet "%s/silk.dll" "$@"\n' "$RUNNER_TEMP/silk-bin" > "$RUNNER_TEMP/silk"
+          chmod +x "$RUNNER_TEMP/silk"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      # What main accepted as this suite's baseline (evals/<suite>/.baseline, committed with silk accept), read from main as it is now, so a pull
+      # request that changes the baseline is still compared with the baseline it would replace. None yet means no baseline: the pull request
+      # artifact then reports nothing but a suite's own arms.
+      - name: Check out main's accepted baselines
+        if: ${{ github.event_name == 'pull_request' && matrix.baseline }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .main
+          sparse-checkout: evals
+          persist-credentials: false
+
+      - name: Find main's baseline
+        id: baseline
+        if: ${{ github.event_name == 'pull_request' && matrix.baseline }}
+        run: |
+          dir=".main/evals/$SUITE/.baseline"
+          if [ -f "$dir/baseline.json" ]; then echo "path=$dir" >> "$GITHUB_OUTPUT"; else echo "::notice title=No baseline::main has not accepted a baseline for $SUITE yet, so only an axis that needs no baseline can show."; fi
+
+      - name: Run the suite
+        id: run
+        env:
+          SILK: ${{ runner.temp }}/silk
+          SUITE: evals/${{ matrix.suite }}
+          JUNIT: .silk-ci/results.xml
+          OUTPUT: .silk-ci/run
+          MAX_COST_USD: '1'
+          PR_ARTIFACT: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
+          PR_ARTIFACT_NAME: silk-${{ matrix.suite }}
+          BASELINE: ${{ steps.baseline.outputs.path }}
+          GITHUB_TOKEN: ${{ github.event_name == 'pull_request' && github.token || '' }}
+        run: build/action-run.sh
+
+      # The run folder holds the agent's raw output and every tool result, and an artifact of a public repository is public (GitHub masks
+      # secrets in logs, not in files). So only two small folders leave the job, and a scrub stops either when it holds a credential.
+      - name: Choose what to keep
+        if: ${{ always() }}
+        run: build/dogfood-keep.sh .silk-ci/run .silk-ci/results.xml .silk-ci/keep
+
+      - name: Check that nothing secret is kept
+        id: scrub
+        if: ${{ always() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SCRUB_SECRETS: GITHUB_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN
+        run: build/dogfood-scrub.sh .silk-ci/keep "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+
+      # What a person reads: the report, the results and the JUnit file. No transcripts.
+      - name: Keep the report
+        if: ${{ always() && steps.scrub.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: silk-results-${{ matrix.suite }}
+          path: .silk-ci/keep/report
+          retention-days: 14
+          if-no-files-found: warn
+
+      # What this run did, small enough to publish: download it and `silk accept evals/<suite> --all --run <folder>` to accept it as the baseline.
+      - name: Keep what was received
+        if: ${{ always() && steps.scrub.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: silk-received-${{ matrix.suite }}
+          path: .silk-ci/keep/received
+          retention-days: 14
+          if-no-files-found: ignore
+
+      # The full run folder, for debugging a failed scenario, only where the artifact is not public.
+      - name: Keep the transcripts (private repositories only)
+        if: ${{ always() && github.event.repository.private }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: silk-transcripts-${{ matrix.suite }}
+          path: .silk-ci/run
+          retention-days: 3
+          if-no-files-found: ignore
+
+      # The accepted baseline (evals/<suite>/.baseline) must say what this run did: a pull request that moves a number has to accept it
+      # (silk accept) in the same change, and a weekly run that finds a difference has seen the agent or the model drift.
+      - name: Check the accepted baseline
+        id: status
+        if: ${{ always() && steps.run.outcome != 'skipped' }}
+        continue-on-error: true
+        run: silk status "evals/$SUITE" --run .silk-ci/run
+
+      - name: Fail when silk failed
+        if: ${{ always() }}
+        env:
+          EXIT_CODE: ${{ steps.run.outputs.exit-code }}
+          ARMS: ${{ matrix.arms }}
+          STATUS: ${{ steps.status.outcome }}
+        run: |
+          if [ "$STATUS" = "failure" ]; then
+            echo "::error title=baseline::evals/$SUITE differs from its accepted baseline. Download silk-received-$SUITE from this run, then: silk accept evals/$SUITE --all --run <folder>, and commit evals/$SUITE/.baseline."
+            baseline_failed=1
+          fi
+          # exit 1 is a scenario that failed; in a suite with arms that is a finding (it is on the artifact), not a broken leg. A run that
+          # failed itself (the token exchange, the API) is not a finding.
+          if [ "$ARMS" = "true" ] && [ "$EXIT_CODE" = "1" ] && ! grep -q 'API Error' .silk-ci/results.xml 2>/dev/null; then
+            echo "::notice title=silk::a scenario failed in an arm; see the report"
+            exit "${baseline_failed:-0}"
+          fi
+          if [ -z "$EXIT_CODE" ]; then echo "::error title=silk::silk did not run to completion"; exit 3; fi
+          if [ "$EXIT_CODE" != "0" ]; then echo "::error title=silk::silk exited with $EXIT_CODE (0 passed, 1 a scenario failed, 2 usage, 3 a run or report failure)"; fi
+          if [ "$EXIT_CODE" = "0" ] && [ -n "${baseline_failed:-}" ]; then exit 1; fi
+          exit "$EXIT_CODE"
+
+  # One comment on the pull request with a table over every axis, from what each leg saw (axes.json in silk-results-<suite>). It builds
+  # silk again rather than passing the build between jobs, and holds no OIDC permission: it runs no agent.
+  summary:
+    name: comment on the pull request
+    needs: evals
+    if: ${{ always() && github.event_name == 'pull_request' && vars.DOGFOOD_PR == 'true' && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: read
+      pull-requests: write # the comment
+      actions: read # download the legs' results
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+        with:
+          cache: false # a pull request could have written the cache
+        env:
+          MISE_JOBS: "1"
+
+      - name: Build silk from this commit
+        run: dotnet publish src/Nullean.Silk.Cli -c Release -o "$RUNNER_TEMP/silk-bin"
+
+      - name: Download what the legs kept
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'silk-results-*' --dir "$RUNNER_TEMP/results"
+
+      - name: Comment
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: dotnet "$RUNNER_TEMP/silk-bin/silk.dll" pr-comment "$RUNNER_TEMP/results"

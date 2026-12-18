@@ -1,0 +1,4 @@
+prompt: Use the shout tool to shout the word "silk", then tell me exactly what it returned.
+checks:
+  - called: echo/shout
+  - answer_contains: SILK

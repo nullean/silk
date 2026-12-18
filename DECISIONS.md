@@ -314,7 +314,7 @@ Non-obvious choices, newest last. Each says what was chosen, and why when the wh
   transcripts. Only the agent is untrusted.
 - **A timed-out container is killed by name** (`docker kill`, best effort): killing the `docker run` client leaves the container
   running.
-- **`silk agents`** runs `<exe> --version` (10 s) and prints found/not found, version, transport and skills directory. A program
+- **`silk agents`** runs `<exe> --version` (10 s) and prints discovery/not found, version, transport and skills directory. A program
   whose `--version` exits non-zero counts as not found.
 - **`silk import-evals <skill-dir>`** reads `evals/evals.json` (skill_name, evals with id, prompt, expected_output, files,
   assertions: described by examples only on agentskills.io, there is no schema) and writes `evals/<skill>.silk.yaml`: arms
@@ -429,6 +429,26 @@ says it waits for the same copy.
   RID matrix on the arm runners, `dnx`, the macOS job, trusted publishing. Those need the repository's settings below.
 - **Settings only the owner can make:** a nuget.org trusted publishing policy for `ci.yml` with an empty environment, the `NUGET_USER`
   secret (an org secret, set), and the `ci` / `feature` / `breaking` ... labels pr-labels expects.
+- **npm packages (`@nullean/silk`)**, as judy ships them: one `@nullean/silk-<platform>` package per native binary and a launcher,
+  `@nullean/silk`, that lists them as optional dependencies. `aot-pack` keeps the raw binary as `binary-cli-<rid>`; `npm-pack`
+  stamps the root `.nupkg`'s version, so npm and NuGet agree.
+  - **Shared composite actions** (`nullean/.github` npm-pack, npm-smoke, npm-publish, pinned to one commit) instead of a copy of
+    judy's script: judy, silk and mermaider pack the same way, and a composite action runs in the caller's job, so the OIDC token
+    names `ci.yml`, which is what npm's trusted publisher checks.
+  - **The release job names no environment**, as for nuget.org. The npm trusted publisher for each of the six packages is created
+    with `--repo nullean/silk --file ci.yml` and no `--env`.
+  - **A push run packs four platforms, a release five** (`require-all` only on a release), because osx-arm64 builds only on a
+    release. The push launcher lists four optional dependencies, and those tarballs are never published.
+  - **`npm-smoke` runs on linux and windows only, and not on a release**, exactly as `tool-smoke`; it is outside the release gate.
+    No macOS leg: the darwin package exists only in a release run, which runs no smoke test, and a macOS job on every push is what
+    this workflow avoids. The darwin package was checked by hand instead (below).
+  - **Known gap: the launcher does not forward SIGTERM or SIGINT** (the shared action's launcher, v1.7.0). Ctrl-C reaches the whole
+    process group, so it works. Killing the node process alone can leave silk, and the agent CLIs and MCP servers it started,
+    running. A fix belongs in the shared launcher, not here.
+  - **Verified locally:** an osx-arm64 AOT binary packed with the shared `pack.sh`, installed with the launcher into a fresh
+    project, passed `build/smoke-cli.sh node <launcher>`. **Not verified until a release run:** the OIDC publish, and the darwin
+    package from CI.
+  - **Owner steps:** publish the six packages once by hand, `npm trust github` for each, then set the variable `NPM_PUBLISH` to `true`.
 
 ## Documentation site
 
@@ -564,7 +584,7 @@ example suite passed 2/2.
 
 ## Landing page positioning
 
-The page and the docs home lead with what silk is (a lightweight CLI for agentic evals) and then the four kinds of eval it runs (MCP
+(Superseded in part by "Axes and evidence framing" below: the four kinds of eval became four questions.) The page and the docs home lead with what silk is (a lightweight CLI for agentic evals) and then the four kinds of eval it runs (MCP
 servers, skills, agent behaviour and tasks, agents and versions), rather than a feature list. Layout follows judy.nullean.net (tabbed
 terminal of real output, numbered steps, a section per idea); the page stays light by default and follows the OS, unlike judy's dark-only
 page, and keeps silk's violet accent.
@@ -787,6 +807,134 @@ page, and keeps silk's violet accent.
 - **Edits close together share one hunk** (replaced as a whole, which is valid if more verbose than a minimal diff), so a patch never has
   overlapping context.
 - Accepted findings are left out of the patch: a person already decided to keep that text.
+
+## Axes and evidence framing
+
+- **Four questions, then eleven axes after a third pass.** A skill that loads alone can be drowned when it ships in a bundle (Elastic's skills repository loads about forty), so "selection in a bundle" became axis 3 under "Is it found?". It is Partial: the parts exist (`skills:`, `triggers:`, arms), the summary and the size sweep do not. The text below describes the first two passes.
+- **Four questions, ten axes, found from the question and not from the features.** The first list was built from what silk already
+  does and missed uplift (does the skill help at all, against not having it). The second started from what decides whether a skill
+  or an MCP server is worth shipping, was checked against the code, and cross-checked with outside sources (agentskills.io
+  evaluation guidance, Anthropic's tool-writing guidance, tau-bench, MCP-Bench, MCP-Universe, BFCL, DeepEval, promptfoo's MCP
+  security page, OWASP LLM06). Not read: MCPEval, MCPToolBench, Inspect, Anthropic's skill-authoring page; tau-bench only as an abstract.
+- **Status lives in the docs, never on the landing page.** The landing page names only what works, so it claims nothing silk
+  cannot do; `docs/evaluate/index.md` and `docs/reference/roadmap.md` say Supported, Partial or Not yet, and what happens where a
+  check cannot run (it fails rather than passes). The roadmap is public on purpose.
+- **One evidence table (`docs/concepts/evidence.md`)** because the same rule runs through every axis: a deterministic check
+  overrides the judge, the judge quotes, silk verifies the quote, a missing fact fails instead of passing. Freshness applies the
+  rule to documentation.
+- **Facts found while writing it:** the transcript already records each call's input, result and error, plus duration and cached
+  tokens, but no check reads input, error, duration or order (only the judge sees errors). Arms hold skills only. A suite with more
+  than two arms runs all of them and compares the first two (`SilkCli.cs`). No check scans the agent's output for secrets.
+- **Docs said 0.2.0 and `@v0.2` while 0.7.0 was on nuget.org.** Corrected to 0.7.0 and `@v0.7`. The note that the action exists
+  "from 0.2.0" stays: it is history.
+- **Designs recorded, not built:** a facts-and-drift baseline (committed facts, a three-tier comparison, a judge only for prose,
+  nothing overwritten without a person accepting it, modelled on nullean/snapshots' verified and received files), and generic
+  freshness sources (an MCP server today; a read-only JSON endpoint exposed through a small built-in MCP server so the existing
+  evidence rule applies unchanged; deterministic lookup in an OpenAPI document). They are on the public roadmap as designs.
+- **Not verified:** the landing page below 500 px and in Safari and Firefox (as before); that two skill versions sharing a folder
+  name work as arms; the docs build in CI after this change (built locally only).
+- **A real freshness run is on the freshness page and the landing page**, against Elastic's public docs MCP server (silk 0.7.0 source at
+  711b8d3, Claude Code 2.1.351): a demo skill, `examples/freshness/skills/elasticsearch-index-basics`, with claims out of date on purpose.
+  It found 3 stale, 1 moved, 5 current, 1 unverifiable. The unverifiable one is a correct finding (the default is 1 shard, not 5) whose
+  quote was not in any docs result, so silk downgraded it: kept in the docs because it shows the proof rule better than a clean run.
+  A skill about silk itself would only be `unverifiable`: the public docs server serves Elastic's documentation.
+  Excerpts are verbatim; omitted lines are marked.
+
+## Who took the prompt
+
+- **`silk triggers` summarises takers, per skill, only when the suite has several skills.** A missed prompt is attributed to every
+  skill that loaded instead (or to "no skill loaded"), and a skill that loads for a prompt meant for another skill or for `none`
+  is counted as straying. Skills the agent has but the suite did not give are ignored, as the false-trigger rate already does.
+  It reads the saved run, so no agent is started and nothing changes in how a run is graded or in the exit code.
+- **No new check and no threshold yet.** The summary reports; whether a skill drowned is a judgement over trials, and a limit
+  would be a guess until there is a measured bundle to base one on.
+
+## Bundle sweep
+
+- **`bundle:` is sugar for arms, not a new run mode.** `skills:` is the skill under test, `bundle: {pool, sizes}` expands to an `alone`
+  arm and a `bundle-N` arm per size. Everything downstream (running, saved folders, `silk compare` of the first two arms, `--arm`)
+  already works on arms, so a sweep costs no new code path in the runner. A suite with both `arms:` and `bundle:` is an error,
+  because there would be two answers to "which arms".
+- **The pool is taken in the order listed, not sampled.** A random pick would make two runs of the same suite differ for a reason
+  that is not the skill. Order the pool by how likely a neighbour is to compete if the first N should be the worst case.
+- **Description size is an estimate and labelled so.** Four characters a token over each skill's name and description. Agents list
+  skills differently, some truncate, so a precise number would claim more than silk knows. It is there to show the cost grows with
+  the bundle, not to bill it.
+- **`silk triggers` exits 1 if any arm misses.** A skill drowned at size 40 is the finding, so it fails the command; use `--arm` runs
+  or read the table if a lower bar is wanted. There is no threshold option until a measured bundle shows what a sensible one is.
+
+## `--pr-artifact`: what got better, on the pull request
+
+- **Modelled on `snap report --pr-artifact`** (nullean/snapshots): the same call, `PUT /repos/{repo}/pulls/{n}/artifacts/{name}` with `type`, `commit_oid` and `body`, made with a plain `HttpClient` so no `gh` extension has to be installed and the token is the job's `GITHUB_TOKEN`. The cost is that it follows a preview API: every failure is a warning (an annotation on GitHub Actions), never an exit code.
+- **Only what got better, and no artifact when nothing did.** Asked for: the page is the axes (the docs' "What silk evaluates") on which the run improved, each under its question, and a run that is equal or worse everywhere publishes nothing. An artifact an earlier run published under the name is then **deleted** (`DELETE .../artifacts/{name}`, which GitHub allows only for the caller's own; `404` is said nothing about), because otherwise a fixing push leaves an outdated page that still reads as good news. Nothing is removed when the pull request is closed or has moved to another commit: the run for that commit decides.
+- **Regressions are not on the page.** That is the request, and the page's footer says so. They are not hidden from the job: the exit code, the `::error` annotations, the step summary and the JUnit file still carry every failure, and `silk compare --max-regression` still gates a build. A page that celebrated only wins could mislead a reader who does not know that, which is why the footer says it.
+- **A change needs a baseline.** One run has no "better". `--baseline <run folder or results.json>` is an earlier run of the same suite (the base branch's, kept by the workflow); it is checked before any agent runs, since a run that spends real calls must not find out afterwards that it cannot be compared. The one axis that needs none is uplift, the suite's first arm against its second, so it is also the only one that can show on a run with arms and no baseline. With arms, the baseline is compared with the first arm. With neither, nothing can be shown and the run says how to fix that.
+- **Six of the eleven axes, the ones a run's saved data can answer.** Trigger (trigger rate up, false-trigger rate down, read from the baseline's transcripts against the suite's `triggers:` as `silk triggers` reads them), Outcome (a scenario passes more often; pass is the checks, the `outcome:` commands and the rubric together, so it is not split into correct use, outcome and safety, which the saved results do not separate), Uplift, Cost, Reliability (a scenario that failed a trial before passes every one now, so it is not also listed under Outcome) and Drift (the mean pass rate rose, with `Comparison`'s paired test and its "fewer than 5 pairs" caveat). Form, correct use, safety, selection in a bundle and truth are not read from a run; they will join as the run saves what they need.
+- **Axes have one-word names, under four one-word principles.** Form, Trigger, Contest, Handling, Outcome, Safety, Uplift, Truth, Cost, Reliability, Drift, under Discovery (is it found), Execution (is it used right), Value (does it pay off) and Durability (does it hold up). The principles are the quality control checks and the axes are the questions; the page and the docs use the same words, so they read as a glossary. Trigger is also the suite's `triggers:` key, and Outcome is also a check type: the glossary says so once.
+- **A cost must fall by 10% or more.** Agent runs vary, so any fall would publish a page on almost every pull request. 10% is a choice, not a measurement (`AxisReport.CostFall`); it applies to turns, tokens (input plus output) and dollars separately, over the scenarios both runs have, each scenario's trials averaged first.
+- **Pages are HTML**, not Markdown (`generic`), because a reviewer opens it: the logo and a card per axis. One self-contained file with no script and no request, and a `Content-Security-Policy` in a `<meta>` allowing only its own style by SHA-256 of exactly that text; every string from a suite or a run is HTML-encoded, the CSP is the second line behind that. It is not truncated, since cutting HTML would break it and GitHub states no size limit.
+- **What it refuses**, each as a warning: a `pull_request_target` job (a token that can write must not carry output of the pull request's code), a pull request from a fork or of another repository (its token cannot write), a closed pull request, one that moved to a newer commit during the run, an API URL that is not https, an invalid name, no `GITHUB_TOKEN`, an unreadable baseline. The token goes only to the host of `GITHUB_API_URL`, follows no redirect and is masked in every message.
+- **Fork pull requests are not published.** Snapshots has a `workflow_run` recipe for them; silk does not yet, because a run spends real agent calls and secrets that a fork's pull request does not get anyway.
+- **The action takes `pr-artifact`, `pr-artifact-name`, `baseline` and `token`.** The token is only put in the step's environment when `pr-artifact` is true.
+- **Not verified against the live service:** that the artifact viewer shows the page's style under that policy, that `DELETE` removes the artifact and a fixing push hides the older version (read from GitHub's documentation and the `gh-pr-artifact` source, not tried), and a baseline restored by `actions/cache` or `download-artifact` in a real workflow. The offline tests fake GitHub; mutating the thresholds, the pairing, the axis order, the reliability rule and its de-duplication from outcome, the retraction rule, the early baseline check and the fork, closed, moved and token rules each fails a test.
+
+## Checks over recorded calls
+
+- **Why:** the transcript already held each call's input, result, error flag, order and the run's duration, but only the judge read
+  them. A statement a person can write as a fact ("it read the mapping before it wrote", "it never deleted `orders`") should not need a model.
+- **New checks:** `called` and `not_called` take a long form with `input_contains` and `input_matches`; `called_before`; `max_calls`
+  (all calls, or one tool); `max_tool_errors`; `no_repeated_calls`; `max_duration_seconds`. The short forms of `called` and
+  `not_called` are unchanged.
+- **Input is the arguments as compact JSON, with non-ASCII text unescaped**, so `input_contains: café` matches what the agent sent.
+  Case sensitive, like the answer checks. A regular expression has the same two second budget, and a timeout counts as no match.
+- **A check never passes for want of anything to look at.** `called_before` fails when either tool was never called (a vacuous pass
+  would hide an agent that did nothing); `max_duration_seconds` fails when no duration is reported, as `max_turns` does; an input
+  check on a call without arguments fails. A call whose result was not seen is not counted as an error, because unknown is not failed.
+- **`not_called` with an input forbids only that input**, so "never delete `orders`" does not forbid deleting a scratch index.
+- **`no_repeated_calls: false` is an error**, not a quiet no-op: a check that is off should be removed.
+- **Not done:** whether the agent recovered after an error (`max_tool_errors` only counts), argument checks on a JSON path (substring
+  and regular expression only), and ordering beyond the first call of each tool.
+
+## silk evaluates itself (`evals/`, `dogfood.yml`)
+
+- **One suite per axis silk can measure** (Trigger, Contest, Handling, Outcome, Safety, Uplift, Cost, Reliability), each a suite folder of one file per scenario. Drift is the comparison with main, not a suite; Form is not measured yet; Truth needs a documentation source (`silk freshness`), so it has no suite. The point is to see the pull request artifact on real pull requests, so each suite is small and cheap (`model: haiku`, one to three scenarios, `max-cost-usd` 1 per leg).
+- **The silk under test is built from the commit**, not installed from a release: the job publishes the portable build and puts a launcher named `silk` first on `PATH` (a suite's `command: silk` means "this silk"), and runs `build/action-run.sh`, the script the action runs. `action.yml`'s install step is therefore not exercised by this workflow.
+- **The baseline is what main accepted, committed beside the suite** (`evals/<suite>/.baseline`, see "Accepted baselines"), read from main's commit by a second sparse checkout of the pull request's base. It replaced main's last run artifact, which expired, varied from run to run and could not be reviewed. The suites with arms (uplift, contest) compare their own arms and take no baseline from main, but are still checked against their own accepted baseline.
+- **No API key; OIDC federation, one rule per kind of run.** `live.yml` has its rule (pinned to `live.yml`), pull requests have `silk-pr` (`event_name` `pull_request`) and pushes, the weekly schedule and manual runs on main have `silk-main` (the exact main subject, pinned to `dogfood.yml@refs/heads/main`). A rule is pinned to one workflow, so the first main runs, which borrowed the `live.yml` rule, failed with `match_claim_value_mismatch`. A pull request has a federation rule of its own (`silk-pr`: `event_name` `pull_request` on `nullean/silk`); on main's rule its legs got a 401 on the token exchange (seen on the first run: everything before the agent worked). They run only when the repository variable `DOGFOOD_PR` is `true`. Once they run they have `continue-on-error`: they report and do not gate until they have proved steady. Runs from a fork are skipped: no OIDC token, and a token that cannot write.
+- **Only small folders leave the job, and a scrub guards them.** An artifact of a public repository is public, and GitHub masks secrets in logs, not in files; a transcript is whatever the agent saw and printed, and the agent runs with `bypassPermissions` and a runner that holds an OIDC token and a `GITHUB_TOKEN`. `build/dogfood-keep.sh` keeps `report.md`, `results.json` and the JUnit file as `silk-results-<suite>` (14 days), and for the baseline `results.json` plus, per trial, only `toolCalls` (without `result`) and `usage`, which is all `TryReadBaseline` reads (30 days: main and the weekly run refresh it at least every week). `build/dogfood-scrub.sh` fails the job, naming the file and never the match, when anything kept matches a JWT, an Anthropic key, a GitHub token or an authorization header, or holds the value of the identity token file or the job's tokens; the uploads then do not run. The full run folder goes up as `silk-transcripts-<suite>` (3 days) only when `github.event.repository.private`. Not done here, and the larger gap: the agent still runs with every tool and the job's environment, so the scrub is the last line, not the first; restricting its tools and its environment is a change to silk itself.
+- **Weekly, with no change**, because the agent and model move under unchanged code; that run's folder becomes the baseline too.
+- **Not verified live**: no leg has run yet (the federation rule, the baseline download and the artifact upload are untested in CI). Offline, `EvalsTests` loads every suite, checks the skills they name exist, and checks the workflow's matrix lists exactly the suites in `evals/`.
+
+## The pull request report: what moved, what failed, and one comment for every suite
+
+- **The artifact lists what got better or worse, and what failed; only what stayed the same is left out.** The first version listed only improvements; the first live page showed that a regression or a failing scenario is what a reviewer needs most. `AxisReport.Evaluate` reads every axis the run can read in every direction (`Better`, `Same`, `Worse`, `Mixed`), `Changes` cuts each to the rows that moved, and `AxisStatus.OnlyMoved` renumbers the notes of the rows left. No artifact when nothing moved and nothing failed (an earlier one is still removed); a failing scenario alone publishes one.
+- **Rows, not cards.** The page is a table per axis with a row per scenario or figure (before, after, change) and the footnotes under it ("p = 1. Fewer than 5 pairs: the test cannot reach significance" is a note on the row, not a sentence in a card), so a suite with many scenarios or skills is a longer table, not a longer wall of boxes. The logo sits on the right of the title. No card, no thick single border, no shadow: a test (`The_logo_is_on_the_right…`) keeps `border-left`, `border-radius` and `box-shadow` out of the style.
+- **A failure's reason is never the agent's words.** The page is public on a public repository, so a failed scenario shows only the deterministic checks that did not hold (or a cut run-failure reason), never the judge's text, a tool result or the output of an `outcome:` command.
+- **Axes that cannot be read are absent, not "the same".** With no baseline only uplift between arms is read; trigger, cost and reliability need trial files; a table row for an axis nothing measured would say "unchanged" about something nobody looked at. The comment shows those as `▫️ not compared`.
+- **One comment, built from per-suite summaries, by a job that comes after the suites.** The suites run as parallel jobs, so each writes `axes.json` (which way each axis moved, and the artifact it published) beside its run, and `silk pr-comment <folders>` reads them all and creates or updates a single comment found by a hidden marker. Parallel legs updating one comment would race; one job after them does not. Only a comment whose author is a bot is ever overwritten, so a person who quotes the marker is safe, and it is skipped when the pull request closed or moved to another commit (the run for the new commit comments for itself). Like the artifact it only warns.
+- **Done in "Accepted baselines":** the committed snapshot of the numbers, which a pull request has to update when they move.
+
+## Accepted baselines (`silk status`, `silk accept`)
+
+- **Modelled on the snapshot tools' verified files** (nullean/snapshots: `snap status`, `snap accept <key>|--all`, a glob key, CI never accepts): the run is what was *received*, `evals/<suite>/.baseline/` is what was *accepted*, and the difference is a decision a person records in the same pull request. `silk run` never writes a baseline; only `silk accept` does, and only for a scenario that is pending.
+- **A file per scenario, no transcripts.** Per trial: whether it passed, the skills loaded (null when the transcript is not at hand), turns, tokens and cost, on a line each so a diff reads as the numbers that moved. A suite file (`x.silk.yaml`) keeps its baseline in `x.silk.baseline/` beside it; a suite with arms has a folder per arm. A `baseline.json` manifest marks the folder, so `--baseline <folder>` takes an accepted baseline as readily as a run folder.
+- **Pending means the baseline no longer holds, not that the numbers differ.** An agent is not deterministic, and a check that fails on luck teaches people to ignore it. `Compare` reads the report's trigger, outcome and reliability rows scenario by scenario and calls a scenario `changed` only when a rate moved by `Tolerance` (half: one trial of three flipping is noise, two is a change; a single-trial baseline flips whole, which is why the suites run three). Cost is **not** part of the check: the first pull request runs showed a handful of tokens moving by 60-90% from one run to the next, and even with three trials and a 50% band a scenario of 70 tokens flapped. The pull request report still shows cost against main's baseline. The first run on one trial per scenario failed five of eight legs on noise; the second, on three trials with an exact rate compare, failed three on a 33% flip and token counts in the tens; this rule is what remained.
+- **Keys and globs as the snapshot tools have them:** `suite/scenario` (`suite/arm/scenario` with arms), any suffix from a `/`, or a quoted glob with `*` inside a segment and `**` across. A pattern that matches nothing pending is an error and writes nothing (so a typo, or an attempt to accept an unchanged scenario, is not silent). Arguments that exist as files or folders are suites; the rest are patterns; `--all` is the explicit form of `*`.
+- **The gate is a separate step, not an exit code of `run`.** `silk status` exits 1 while anything is pending, so CI runs the agent, then asks. The workflow fails the leg with how to accept (download `silk-received-<suite>`, `silk accept ... --run`, commit). On a pull request the leg still reports and does not gate (`continue-on-error`), because one agent trial can flip: trials of 1 are noisy, and a flaky red on every unrelated pull request would teach people to ignore it. Raising `trials` on a suite, then removing `continue-on-error`, is the way to make it a gate.
+- **Compared with main's baseline, checked against the pull request's.** The artifact and the comment show what this pull request changed relative to what main accepted; `silk status` checks that the baseline in the pull request says what the run did. Both are needed: comparing only with the pull request's own baseline would show "the same" the moment it is accepted.
+- **Arm suites no longer hide a broken run.** Exit 1 from a suite with arms is tolerated (the control arm fails on purpose), but not when the run itself failed (`run failed` in the JUnit file): the first main run authenticated to nothing and reported success for uplift and contest.
+- **Not verified live:** the whole path in CI (the sparse checkout of the base, `silk status` on a real run folder, the received artifact and `silk accept` from it) is untested until the first pull request that uses it; offline tests cover the store, the matching, the standing rules and the commands against saved run folders.
+
+## Links from the pull request page and comment
+
+- **A scenario's name links to its file at the run's commit** (`<server>/<repo>/blob/<sha>/<path>`), because the prompt, checks and rubric sit in that one file and the sha makes the link survive later edits. Only when `GITHUB_WORKSPACE` is known and the file is inside it, and only as an https URL (the page has a content policy that forbids anything else loading; a link is a navigation, not a request). Skill and measure rows are not scenarios and are not linked.
+- **The comment marks direction with 🟢 🔴 🟡 ⚪**, not arrows: GitHub draws ⬆️ ⬇️ as blue boxes whatever the direction, and a green or red circle reads at a glance and renders the same everywhere.
+- **The footer says "Read how silk defines these axes"** and links the docs' evaluate page, which is where a reader of a table of axes needs to go next.
+
+## Flaky scenarios and a floor under cost
+
+- **A cost figure counts only when it moves by 10% and by an absolute floor** (`AxisReport.MinTurns` 1, `MinTokens` 500, `MinDollars` 0.002 per trial). The demo pull requests showed Cost "worse" on all three, including the one that changed nothing about cost: 10% of a figure in the hundreds is a few tokens of run-to-run variation.
+- **The canary scenarios say "do not search files".** The uplift control (no skill) passed 2 of 3 trials because the agent runs in a checkout where the canary word can be found by searching it; a control that can still find the answer is not a control. The differently-phrased trigger scenario now names the skill's job closely enough that loading it is the sensible move, so it measures discovery of a paraphrase rather than a coin flip.
 
 ## Release archives and Homebrew
 

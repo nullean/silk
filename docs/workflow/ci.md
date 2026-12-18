@@ -36,7 +36,18 @@ suite file as the annotation's file, when it is inside `GITHUB_WORKSPACE`) and a
 (`GITHUB_STEP_SUMMARY`), cut at GitHub's size limit with a note. GitHub shows at most ten annotations per step; the step summary has every
 failure. Neither output holds a secret: the report never does.
 
-**Freshness.** `silk freshness skills/*/* --sarif freshness.sarif --parallel 4` checks every skill against the current documentation. In
+**Pull request artifact.** `--pr-artifact --baseline <earlier run folder>` on `run` or `grade` publishes what failed and the axes that got better or worse as an
+HTML page on the pull request's Artifacts tab (GitHub's public preview), and nothing when nothing changed and nothing failed; see
+[the action](github-action.md#what-changed-on-the-pull-request) for the axes, the setup and what it refuses. By hand, run it in a
+`pull_request` job with `GITHUB_TOKEN: ${{ github.token }}` in the step's `env` and `pull-requests: write` in the job's permissions.
+
+**Accepted baselines.** `silk accept <suite> --all` records what a run did as `<suite>/.baseline`, one small file per scenario, committed with
+the change that moved the numbers; `silk status <suite>` exits 1 while the run differs from it. Run the agent, then `silk status`, in the
+job: a pull request that changes a number without accepting it fails, and one that accepts it shows the numbers in its diff. Compare a
+pull request's run with the baseline *main* accepted (`--baseline <main's .baseline>`) to publish what changed. See
+[the commands](../reference/commands.md#status-and-accept).
+
+**Freshness** (how it works: [Docs freshness](../evaluate/value/truth.md)). `silk freshness skills/*/* --sarif freshness.sarif --parallel 4` checks every skill against the current documentation. In
 GitHub Actions the stale claims appear as annotations on the skill's files, and `github/codeql-action/upload-sarif` can put them in the
 code scanning tab (with `security-events: write`). Pass `--accepted` so the job fails on new stale claims only.
 
@@ -73,7 +84,7 @@ jobs:
       - name: Install the agent and silk
         run: |
           npm install --global @anthropic-ai/claude-code@2.1.334
-          dotnet tool install --global Nullean.Silk.Cli --version 0.2.0
+          dotnet tool install --global Nullean.Silk.Cli --version 0.7.0
           echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
 
       # In GitHub Actions silk needs no flag for annotations and the step summary: it detects GITHUB_ACTIONS.
@@ -102,5 +113,5 @@ jobs:
 - **Pin the versions** of the agent CLI and of silk: an eval result is only comparable to another run of the same versions.
 
 :::{note}
-Install the tool in a job with `dotnet tool install -g Nullean.Silk.Cli` (`--junit` and the GitHub Actions output need 0.1.0 or later).
+Install the tool in a job with `dotnet tool install -g Nullean.Silk.Cli`, or with `npm install -g @nullean/silk` where the job has Node but no .NET (`--junit` and the GitHub Actions output need 0.1.0 or later).
 :::

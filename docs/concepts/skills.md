@@ -25,6 +25,13 @@ scenarios:
   rate and the false-trigger rate from a saved run and exits 1 on a miss or a false trigger.
 - **Arms** run the same scenarios with different skills (`arms:` in the suite, `--arm` to run one). With two arms silk compares them
   and lists rubric criteria that passed in every trial of both arms: those carry no signal about the skill.
+- **`bundle:`** tests the skill among its neighbours. `skills:` names the skill under test; `bundle:` lists a `pool` of other skills and
+  the `sizes` to try. silk makes an arm `alone` and an arm `bundle-N` for each size (the skill under test plus the first N minus its
+  count skills of the pool, in the order listed), so the same prompts run in each. A suite has `arms:` or `bundle:`, not both.
+  Given a run folder of arms, `silk triggers` prints each arm, then a **by bundle** table of trigger rate, false-trigger rate and the
+  estimated size of the skills' descriptions. It exits 1 if any arm misses.
+- **`silk draft <skill>`** proposes task scenarios and near-miss negatives (`triggers: none`) from a skill's `SKILL.md`, for a person to review.
+- **`silk freshness <skill>`** checks whether what the skill says still matches the documentation: [Docs freshness](../evaluate/value/truth.md).
 - **`silk import-evals <skill-dir>`** turns a skill's [agentskills.io](https://agentskills.io) `evals/evals.json` into a suite with
   with-skill and without-skill arms.
 

@@ -1,0 +1,8 @@
+{
+  "scenario": "asks-for-the-canary-differently",
+  "trials": [
+    {"pass": true, "activated": ["silk-canary"], "turns": 3, "inputTokens": 4, "outputTokens": 182, "costUsd": 0.001217},
+    {"pass": true, "activated": ["silk-canary"], "turns": 3, "inputTokens": 4, "outputTokens": 141, "costUsd": 0.001193},
+    {"pass": true, "activated": ["silk-canary"], "turns": 3, "inputTokens": 4, "outputTokens": 179, "costUsd": 0.001215}
+  ]
+}
