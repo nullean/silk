@@ -6,7 +6,7 @@ What silk covers today for each axis of [What silk evaluates](../evaluate/index.
 
 | Axis | Status | What happens where it is not covered |
 |---|---|---|
-| Form | Not yet | a server that does not connect fails the trial; nothing inspects tool schemas or a skill's structure |
+| Form | Supported | none |
 | Trigger | Supported | a suite with skills **fails** on Gemini and opencode instead of running without the skill |
 | Contest | Supported | `silk run` compares only the first two arms; no run against a real bundle of size yet |
 | Handling | Supported | recovery from a tool error is judged, not checked: `max_tool_errors` counts errors but does not say whether the agent recovered |
@@ -34,8 +34,6 @@ In the order that adds the most confidence that a skill or tool is useful and do
    a read-only JSON endpoint such as a docs search API, or an OpenAPI document that silk looks up without a model. Elastic's
    documentation stays the shipped example. The rule does not change: a verdict needs a quote found in what a declared source
    returned.
-5. **Static lint, no agent run:** a skill's frontmatter, referenced files and size; a server's tool names, duplicates, definition
-   size and missing annotations.
 6. **Freshness of an MCP server:** the same check, with claims taken from the server's tool descriptions.
 7. **Robustness:** prompt variants per scenario, a held-out set, and a train and validation split for tuning a skill's description.
 8. **Comparing several versions at once:** every arm against a named baseline in one table, arms that vary the server, model or

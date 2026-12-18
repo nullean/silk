@@ -73,9 +73,13 @@ internal static class DemoMcpServer
 							["inputSchema"] = new JsonObject
 							{
 								["type"] = "object",
-								["properties"] = new JsonObject { ["text"] = new JsonObject { ["type"] = "string" } },
+								["properties"] = new JsonObject
+								{
+									["text"] = new JsonObject { ["type"] = "string", ["description"] = "The text to upper-case." },
+								},
 								["required"] = new JsonArray((JsonNode?)"text"),
 							},
+							["annotations"] = new JsonObject { ["readOnlyHint"] = true, ["destructiveHint"] = false, ["openWorldHint"] = false },
 						}),
 					}
 				);
