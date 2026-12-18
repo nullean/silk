@@ -10,6 +10,11 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 version="${1:?usage: build/submit-winget.sh <version>}"
 version="${version#v}"
+# The script changes directory into the clone, so a relative checksums file must be made absolute first.
+if [ -n "${SHA256SUMS_FILE:-}" ]; then
+  SHA256SUMS_FILE="$(cd "$(dirname "$SHA256SUMS_FILE")" && pwd)/$(basename "$SHA256SUMS_FILE")"
+  export SHA256SUMS_FILE
+fi
 dry="${WINGET_DRY_RUN:-}"
 token=""
 [ -n "$dry" ] || token="${WINGET_PKGS_TOKEN:?set WINGET_PKGS_TOKEN (a classic PAT with public_repo)}"
