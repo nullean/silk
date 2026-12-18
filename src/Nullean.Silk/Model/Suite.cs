@@ -184,6 +184,10 @@ public sealed record SimulatorSpec(string? Model, int? MaxTokens);
 /// <param name="File">The file the scenario was read from (its own file in a suite folder, else the suite file), or null when the suite was parsed from text.</param>
 /// <param name="Trials">How many times this scenario runs, overriding the suite's <c>trials</c>; null uses the suite's. <c>silk run --trials</c> overrides both.</param>
 /// <param name="Conversation">Set when the scenario is a multi-turn conversation; then <paramref name="Prompt"/> is the first message when one is written down, else empty.</param>
+/// <param name="Split">The set the scenario belongs to: <c>train</c> (tune against it), <c>validation</c> (check the tuning on it) or <c>holdout</c> (run only when asked, to judge the finished work); null for none.</param>
+/// <param name="Variants">Other wordings of <paramref name="Prompt"/>, as written in the file. The loader turns them into scenarios of their own and clears this.</param>
+/// <param name="Group">For a scenario with prompt variants, the id of the scenario they came from (the first wording keeps that id); null for a scenario with none.</param>
+/// <param name="Variant">Which wording this is within its <paramref name="Group"/>, from 1; 0 outside a group.</param>
 public sealed record Scenario(
 	string Id,
 	string Prompt,
@@ -195,9 +199,16 @@ public sealed record Scenario(
 	string? Triggers = null,
 	string? File = null,
 	int? Trials = null,
-	ConversationSpec? Conversation = null
+	ConversationSpec? Conversation = null,
+	string? Split = null,
+	IReadOnlyList<string>? Variants = null,
+	string? Group = null,
+	int Variant = 0
 )
 {
+	/// <summary>The splits a scenario may name.</summary>
+	public static readonly IReadOnlyList<string> Splits = ["train", "validation", "holdout"];
+
 	/// <summary>
 	/// What the judge grades: the rubric, then the success criteria when both are given. Empty for a scenario graded by its checks and
 	/// <c>triggers</c> alone: the judge is not called for it.

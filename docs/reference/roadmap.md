@@ -15,7 +15,7 @@ What silk covers today for each axis of [What silk evaluates](../evaluate/index.
 | Uplift | Supported for skills | arms hold skills only, so an MCP server is measured with two suites and `silk compare` |
 | Truth | Supported for skills | the documentation source is one MCP server; Elastic's is the default |
 | Cost | Supported | |
-| Reliability | Reliability supported | no prompt variants, no held-out tasks |
+| Reliability | Supported | |
 | Drift | Supported | |
 
 ## Roadmap
@@ -29,7 +29,6 @@ In the order that adds the most confidence that a skill or tool is useful and do
    documentation stays the shipped example. The rule does not change: a verdict needs a quote found in what a declared source
    returned.
 6. **Freshness of an MCP server:** the same check, with claims taken from the server's tool descriptions.
-7. **Robustness:** prompt variants per scenario, a held-out set, and a train and validation split for tuning a skill's description.
 9. **Trust in the eval:** judge calibration, a sample for human review, and a check that a suite fails against a deliberately
     broken skill.
 10. **`silk draft` for MCP servers**, and parity across agents (conversations beyond Claude,
