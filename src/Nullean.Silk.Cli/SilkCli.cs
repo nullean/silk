@@ -110,7 +110,7 @@ internal sealed partial class SilkCli(
 
 		// no arms: one run with the suite's skills. Arms: --arm picks one, otherwise every arm runs into its own folder.
 		List<(string? Name, IReadOnlyList<string> Skills)> arms = [];
-		var suiteArms = suite.Arms ?? new Dictionary<string, IReadOnlyList<string>>();
+		var suiteArms = suite.Arms ?? new Dictionary<string, ArmSpec>();
 		if (arm is not null)
 		{
 			if (!suiteArms.TryGetValue(arm, out var chosen))
@@ -119,10 +119,10 @@ internal sealed partial class SilkCli(
 				return ExitCode.Usage;
 			}
 
-			arms.Add((arm, chosen));
+			arms.Add((arm, chosen.Skills));
 		}
 		else if (suiteArms.Count > 0)
-			arms.AddRange(suiteArms.Select(a => ((string?)a.Key, a.Value)));
+			arms.AddRange(suiteArms.Select(a => ((string?)a.Key, a.Value.Skills)));
 		else
 			arms.Add((null, suite.Skills ?? []));
 
@@ -882,7 +882,7 @@ internal sealed partial class SilkCli(
 		}
 
 		// A run of a suite with arms has a folder per arm; each is a bundle to report, and together they are a sweep.
-		var armRuns = (suite.Arms ?? new Dictionary<string, IReadOnlyList<string>>()).Where(a => Directory.Exists(Path.Combine(directory, a.Key))).ToList();
+		var armRuns = (suite.Arms ?? new Dictionary<string, ArmSpec>()).Where(a => Directory.Exists(Path.Combine(directory, a.Key))).ToList();
 		if (armRuns.Count == 0)
 		{
 			var single = ReadTriggers(suite, directory, suite.SkillNames);
@@ -890,8 +890,9 @@ internal sealed partial class SilkCli(
 		}
 
 		List<(string Arm, IReadOnlyList<string> Skills, TriggerRun Run)> runs = [];
-		foreach (var (arm, armSkills) in armRuns)
+		foreach (var (arm, armSpec) in armRuns)
 		{
+			var armSkills = armSpec.Skills;
 			var names = armSkills.Select(Suite.SkillName).Distinct(StringComparer.Ordinal).ToList();
 			output.WriteLine($"##### {arm} ({names.Count} skill{(names.Count == 1 ? "" : "s")}) #####");
 			var run = ReadTriggers(suite, Path.Combine(directory, arm), names);
@@ -1541,7 +1542,7 @@ internal sealed partial class SilkCli(
 		}
 
 		folder = chosen;
-		var arms = (suite.Arms ?? new Dictionary<string, IReadOnlyList<string>>()).Keys.Where(a => Directory.Exists(Path.Combine(chosen, a))).ToList();
+		var arms = (suite.Arms ?? new Dictionary<string, ArmSpec>()).Keys.Where(a => Directory.Exists(Path.Combine(chosen, a))).ToList();
 		foreach (var arm in arms.Count == 0 ? [null] : arms.Select(a => (string?)a).ToList())
 		{
 			if (!TryReadBaseline(arm is null ? chosen : Path.Combine(chosen, arm), suite, out var list))

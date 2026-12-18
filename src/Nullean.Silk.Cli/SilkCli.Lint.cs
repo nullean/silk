@@ -100,7 +100,7 @@ internal sealed partial class SilkCli
 
 		foreach (var (suite, _, directory) in suites)
 			skillFolders.AddRange(
-				(suite.Skills ?? []).Concat((suite.Arms ?? new Dictionary<string, IReadOnlyList<string>>()).Values.SelectMany(a => a)).Select(
+				(suite.Skills ?? []).Concat((suite.Arms ?? new Dictionary<string, ArmSpec>()).Values.SelectMany(a => a.Skills)).Select(
 					s => Path.GetFullPath(s, directory).TrimEnd(Path.DirectorySeparatorChar)
 				)
 			);

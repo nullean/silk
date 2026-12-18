@@ -248,8 +248,8 @@ public class EvalsImportTests
 		var suite = SuiteLoader.Parse(AgentSkillsEvals.ToSuiteYaml(Evals, "../csv-analyzer"));
 
 		suite.Name.Should().Be("csv-analyzer-evals");
-		suite.Arms!["with-skill"].Should().Equal("../csv-analyzer");
-		suite.Arms["without-skill"].Should().BeEmpty();
+		suite.Arms!["with-skill"].Skills.Should().Equal("../csv-analyzer");
+		suite.Arms["without-skill"].Skills.Should().BeEmpty();
 		suite.Scenarios.Select(s => s.Id).Should().Equal("eval-1", "eval-clean");
 		var first = suite.Scenarios[0];
 		first.Prompt.Should().Be("Find the \"top\" 3 months\nthen chart them: é ✓");
@@ -309,7 +309,7 @@ public class EvalsImportTests
 
 		var written = Path.Combine(skill, "evals", "csv-analyzer.silk.yaml");
 		var suite = SuiteLoader.Load(written);
-		suite.Arms!["with-skill"].Should().Equal("..");
+		suite.Arms!["with-skill"].Skills.Should().Equal("..");
 		output.ToString().Should().Contain("silk run");
 		File.WriteAllText(written, "mine");
 		cli.ImportEvals("csv-analyzer", null).Should().Be(2);

@@ -1108,3 +1108,9 @@ page, and keeps silk's violet accent.
 - **Evidence:** the tool surface is Elastic's documentation server as captured for `silk lint`; the skill is `examples/freshness`; the freshness result and the three judge
   answers are live captures (a `silk freshness` run on haiku for $0.046, three `claude -p` calls for about $0.011). The edits made to them are named in each test.
   Not measured: how reliably a model separates wording from meaning over many pairs, and `--judge anthropic` and `openai`.
+
+## `ArmSpec`
+
+- **An arm is a record, not a list of skills.** `Suite.Arms` went from name → skill folders to name → `ArmSpec(Skills)`, so the arms that vary the server, the model or the agent
+  (and the MCP on/off arms of uplift) can add fields without another pass over every reader. This change adds none: parsing, running, reporting and every message are
+  as they were (the 885 tests are the same ones, with `.Skills` where they read an arm). It is its own pull request so the behaviour changes that follow are reviewed alone.

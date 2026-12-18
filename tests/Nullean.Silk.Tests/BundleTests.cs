@@ -29,9 +29,9 @@ public class BundleLoaderTests
 		var suite = Load("skills: [s/esql]\nbundle:\n  pool: [s/a, s/b, s/c, s/d]\n  sizes: [3, 5]");
 
 		suite.Arms!.Keys.Should().Equal("alone", "bundle-3", "bundle-5");
-		suite.Arms["alone"].Should().Equal("s/esql");
-		suite.Arms["bundle-3"].Should().Equal("s/esql", "s/a", "s/b");
-		suite.Arms["bundle-5"].Should().Equal("s/esql", "s/a", "s/b", "s/c", "s/d");
+		suite.Arms["alone"].Skills.Should().Equal("s/esql");
+		suite.Arms["bundle-3"].Skills.Should().Equal("s/esql", "s/a", "s/b");
+		suite.Arms["bundle-5"].Skills.Should().Equal("s/esql", "s/a", "s/b", "s/c", "s/d");
 	}
 
 	[Test]
@@ -53,7 +53,7 @@ public class BundleLoaderTests
 	{
 		Message("skills: [s/x]\nbundle:\n  pool: [s/a]\n  sizes: [1]").Should().Contain("not larger");
 		Message("skills: [s/x]\nbundle:\n  pool: [s/a]\n  sizes: [3]").Should().Contain("needs 2 other skills").And.Contain("pool has 1");
-		Load("skills: [s/x]\nbundle:\n  pool: [s/a]\n  sizes: [2]").Arms!["bundle-2"].Should().Equal("s/x", "s/a");
+		Load("skills: [s/x]\nbundle:\n  pool: [s/a]\n  sizes: [2]").Arms!["bundle-2"].Skills.Should().Equal("s/x", "s/a");
 	}
 
 	[Test]

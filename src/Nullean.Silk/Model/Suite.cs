@@ -211,6 +211,10 @@ public sealed record Scenario(
 /// <param name="Network">A Docker network mode, or null for Docker's default.</param>
 public sealed record DockerSpec(string Image, IReadOnlyList<string> Env, string? Network);
 
+/// <summary>One named variant of the setup a suite runs its scenarios in, compared with the others.</summary>
+/// <param name="Skills">The skill folders the agent gets in this arm, relative to the suite file. They replace the suite's own.</param>
+public sealed record ArmSpec(IReadOnlyList<string> Skills);
+
 /// <summary>A suite file: the environment the agent gets and the scenarios to run in it.</summary>
 /// <param name="Name">The suite's name.</param>
 /// <param name="Mcp">The MCP servers the agent sees, and only these.</param>
@@ -235,7 +239,7 @@ public sealed record Suite(
 	IReadOnlyList<Scenario> Scenarios,
 	int Trials = 1,
 	IReadOnlyList<string>? Skills = null,
-	IReadOnlyDictionary<string, IReadOnlyList<string>>? Arms = null,
+	IReadOnlyDictionary<string, ArmSpec>? Arms = null,
 	DockerSpec? Docker = null,
 	string? Model = null,
 	SimulatorSpec? Simulator = null
@@ -245,7 +249,7 @@ public sealed record Suite(
 	public IReadOnlyList<string> SkillNames =>
 		[
 			.. (Skills ?? [])
-				.Concat((Arms ?? new Dictionary<string, IReadOnlyList<string>>()).Values.SelectMany(a => a))
+				.Concat((Arms ?? new Dictionary<string, ArmSpec>()).Values.SelectMany(a => a.Skills))
 				.Select(SkillName)
 				.Distinct(StringComparer.Ordinal)
 		];

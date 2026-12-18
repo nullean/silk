@@ -52,7 +52,7 @@ internal sealed partial class SilkCli
 			}
 
 		foreach (var skill in (suite.Skills ?? [])
-			.Concat((suite.Arms ?? new Dictionary<string, IReadOnlyList<string>>()).Values.SelectMany(a => a))
+			.Concat((suite.Arms ?? new Dictionary<string, ArmSpec>()).Values.SelectMany(a => a.Skills))
 			.Select(s => Path.GetFullPath(s, suiteDirectory).TrimEnd(Path.DirectorySeparatorChar))
 			.Distinct(StringComparer.Ordinal))
 		{

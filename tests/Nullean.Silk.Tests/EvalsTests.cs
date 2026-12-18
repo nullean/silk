@@ -66,7 +66,7 @@ public partial class EvalsTests
 		foreach (var folder in Folders)
 		{
 			var suite = SuiteLoader.Load(Path.Combine(Root, "evals", folder));
-			foreach (var skill in suite.Skills.Concat(suite.Arms.SelectMany(a => a.Value)))
+			foreach (var skill in suite.Skills.Concat(suite.Arms.SelectMany(a => a.Value.Skills)))
 				File.Exists(Path.Combine(Root, "evals", folder, skill, "SKILL.md")).Should().BeTrue($"{folder} names {skill}");
 		}
 	}

@@ -131,17 +131,17 @@ public static partial class SuiteLoader
 			throw new FormatException("trials must be at least 1.");
 		var docker = ReadSandbox(environment?["sandbox"]);
 		var skills = root["skills"].AsStringList("skills");
-		Dictionary<string, IReadOnlyList<string>> arms = [];
+		Dictionary<string, ArmSpec> arms = [];
 		if (root["arms"].AsMap("arms") is { } armMap)
 		{
 			foreach (var (armName, node) in armMap.Entries)
-				arms[armName] = node.AsMap($"arms.{armName}")?["skills"].AsStringList($"arms.{armName}.skills") ?? [];
+				arms[armName] = new ArmSpec(node.AsMap($"arms.{armName}")?["skills"].AsStringList($"arms.{armName}.skills") ?? []);
 		}
 
 		if (root["bundle"].AsMap("bundle") is { } bundleMap)
 			ExpandBundle(bundleMap, skills, arms);
 
-		foreach (var skill in skills.Concat(arms.Values.SelectMany(a => a)))
+		foreach (var skill in skills.Concat(arms.Values.SelectMany(a => a.Skills)))
 		{
 			if (string.IsNullOrWhiteSpace(Suite.SkillName(skill)))
 				throw new FormatException($"'{skill}' is not a skill folder.");
@@ -172,7 +172,7 @@ public static partial class SuiteLoader
 	/// <c>bundle: {pool: [...], sizes: [5, 20, 40]}</c> turns the skills under test into arms: <c>alone</c> (those skills only) and
 	/// <c>bundle-N</c> for each size, the skills under test plus the first N minus their count skills of the pool, in the order listed.
 	/// </summary>
-	private static void ExpandBundle(YamlMap map, List<string> skills, Dictionary<string, IReadOnlyList<string>> arms)
+	private static void ExpandBundle(YamlMap map, List<string> skills, Dictionary<string, ArmSpec> arms)
 	{
 		RejectUnknownBundleKeys(map);
 		if (arms.Count > 0)
@@ -190,7 +190,7 @@ public static partial class SuiteLoader
 		var duplicate = pool.GroupBy(Suite.SkillName, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1);
 		if (duplicate is not null)
 			throw new FormatException($"bundle.pool lists the skill '{duplicate.Key}' twice.");
-		arms["alone"] = skills;
+		arms["alone"] = new ArmSpec(skills);
 		foreach (var text in sizes)
 		{
 			if (!int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var size) || size < 1)
@@ -202,7 +202,7 @@ public static partial class SuiteLoader
 			var name = $"bundle-{size}";
 			if (arms.ContainsKey(name))
 				throw new FormatException($"bundle.sizes lists {size} twice.");
-			arms[name] = [.. skills, .. pool.Take(size - skills.Count)];
+			arms[name] = new ArmSpec([.. skills, .. pool.Take(size - skills.Count)]);
 		}
 	}
 
