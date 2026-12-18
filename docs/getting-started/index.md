@@ -1,15 +1,18 @@
 # Getting started
 
-Install the tool (a native binary for your platform), or build it from source as below:
+Install the tool, a native binary for your platform:
 
 ```sh
-dotnet tool install -g Nullean.Silk.Cli
+brew install nullean/tap/silk               # macOS (Apple silicon) and Linux
+npm install -g @nullean/silk                # any OS, no .NET needed; once: npx @nullean/silk version
+dotnet tool install -g Nullean.Silk.Cli     # any OS; once: dotnet dnx Nullean.Silk.Cli --yes -- version
 silk version
 ```
 
-Without .NET, use npm. `npx @nullean/silk version` runs it once, and `npm install -g @nullean/silk` installs it. The package runs the same native binary.
+Debian, Ubuntu, Fedora and RHEL packages and plain archives (with `SHA256SUMS`) are on the
+[releases page](https://github.com/nullean/silk/releases/latest). The macOS binary is signed and notarized. winget is coming.
 
-To run the example you need the repository's `examples/hello` suite, the `claude` CLI, logged in, and, to build from source, the .NET 11 SDK
+Or build it from source as below. To run the example you need the repository's `examples/hello` suite, the `claude` CLI, logged in, and, to build from source, the .NET 11 SDK
 (`mise install` reads it from `global.json`). Nothing else: the
 example runs silk's own demo MCP server, which has one tool, `shout`.
 
@@ -43,5 +46,5 @@ Copy `examples/hello/hello.silk.yaml`, point `environment.mcp` at your server an
 [suite file](../reference/suite-file.md) page lists every key.
 
 :::{note}
-silk is pre-release. `0.7.0` is on nuget.org.
+silk is pre-release.
 :::

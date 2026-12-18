@@ -19,33 +19,57 @@ The [docs](https://silk.nullean.net/evaluate/) list all eleven axes, what each r
 ## Install
 
 ```sh
-dotnet tool install -g Nullean.Silk.Cli     # a native binary for your platform
-silk version
+brew install nullean/tap/silk                 # macOS (Apple silicon) and Linux
+npm install -g @nullean/silk                  # any OS, no .NET needed; or once: npx @nullean/silk version
+dotnet tool install -g Nullean.Silk.Cli       # any OS; or once: dotnet dnx Nullean.Silk.Cli --yes -- version
 ```
 
-Or run it once without installing: `dotnet dnx Nullean.Silk.Cli --yes -- version`.
+Debian, Ubuntu, Fedora and RHEL packages (amd64, arm64) and the plain archives for every platform are on the
+[releases page](https://github.com/nullean/silk/releases/latest), with `SHA256SUMS`:
 
-Without .NET, install it from npm: `npx @nullean/silk version`, or `npm install -g @nullean/silk`. The package runs the same native
-binary and needs no .NET runtime.
+```sh
+gh release download -R nullean/silk -p 'silk_*_amd64.deb' && sudo apt install ./silk_*_amd64.deb
+gh release download -R nullean/silk -p 'silk-*.x86_64.rpm' && sudo dnf install ./silk-*.x86_64.rpm   # dnf, not rpm -i: unsigned
+```
+
+The macOS binary is signed with a Developer ID and notarized. winget is coming. Every channel installs the same native
+binary; `silk version` checks it.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `silk run <suite>` | Drive the real agent (`claude`, `codex`, `cursor`, `copilot`) through the scenarios and grade them. `--trials`, `--arm`, `--agent-model`, `--max-cost-usd`, `--junit`, `--pr-artifact` |
+| `silk grade <suite> <run>` | Grade a saved run again with the suite's current rubric and checks, without running an agent |
+| `silk compare <a> <b>` | Two runs, scenario by scenario, with a paired randomization test; `--max-regression` gates on it |
+| `silk status` / `silk accept` | What differs from the accepted baseline kept beside each suite, and accepting it |
+| `silk triggers <suite> <run>` | Which skill each prompt loaded: trigger and false-trigger rates, also across bundles of skills |
+| `silk draft <skill>` | A model proposes task and near-miss scenarios from a `SKILL.md`, for a person to review |
+| `silk freshness <skill>...` | Is what the skill says still true according to the documentation? SARIF, annotations and a suggested patch |
+| `silk import-evals <skill>` | Import a skill's `evals/evals.json` as a suite with with-skill and without-skill arms |
+| `silk list`, `silk agents`, `silk demo-mcp`, `silk version` | List scenarios, list the agents silk can drive, a demo MCP server, the version |
+
+Every option is in the [command reference](https://silk.nullean.net/reference/commands/).
 
 ## GitHub Action
 
 ```yaml
-- uses: nullean/silk@v0.7
+- uses: nullean/silk@v0.8
   with:
     suite: suites/my-mcp.silk.yaml
     max-cost-usd: 5
 ```
 
-It runs the suite with `--junit`, uploads the results and fails the job when a scenario fails. Install and log in the agent
-CLI in an earlier step. In GitHub Actions silk also writes `::error` annotations and the step summary on its own.
-Elsewhere: `silk run <suite> --junit results.xml`.
+It runs the suite with `--junit`, uploads the results, fails the job when a scenario fails and, on a pull request, publishes
+what failed and what got better or worse. Install and log in the agent CLI in an earlier step. In GitHub Actions silk also
+writes `::error` annotations and the step summary on its own. Elsewhere: `silk run <suite> --junit results.xml`.
 
 ## Try it (no credentials beyond your Claude Code login)
 
 Needs the `claude` CLI, logged in. This runs silk's built-in demo MCP server (`silk demo-mcp`) with one tool, `shout`:
 
 ```sh
+git clone git@github.com:nullean/silk.git && cd silk
 silk list examples/hello/hello.silk.yaml
 silk run examples/hello/hello.silk.yaml
 ```
@@ -64,10 +88,8 @@ silk run examples/hello/hello.silk.yaml
 2/2 passed. Report: .silk/runs/20261202-170000/report.md
 ```
 
-`silk grade <suite> <run-dir>` grades a saved run again with the suite's current criteria and checks, without running an agent.
-`silk run --trials 5` runs each scenario five times and reports pass@n and pass^n; `silk compare <run-a> <run-b> [--max-regression 0.1]`
-compares two runs scenario by scenario with a paired randomization test.
-`run` spends real agent and judge calls. It writes `report.md`, `results.json`, and a raw `*.transcript.jsonl` and `*.trial.json` per trial.
+`run` spends real agent and judge calls. It writes `report.md`, `results.json`, and a raw `*.transcript.jsonl` and `*.trial.json`
+per trial.
 
 ## A suite file
 
@@ -91,6 +113,7 @@ scenarios:
       - called: es/execute_destructive     # server/tool, or a bare tool name for any server
       - not_called: execute_write
       - max_turns: 8
+      - max_tool_errors: 0
     setup: [./make-index.sh]               # this scenario's own hooks
 ```
 
