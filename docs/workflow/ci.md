@@ -47,6 +47,10 @@ job: a pull request that changes a number without accepting it fails, and one th
 pull request's run with the baseline *main* accepted (`--baseline <main's .baseline>`) to publish what changed. See
 [the commands](../reference/commands.md#status-and-accept).
 
+**Lint** (what it checks: [Form](../evaluate/discovery/form.md)). `silk lint skills/* tests/docs.silk.yaml --junit lint.xml --sarif lint.sarif`
+needs no agent and no credentials unless a server asks for them, so it can run on every pull request. In GitHub Actions each finding is an
+annotation on its file and line. Add `--max-definition-tokens` to keep a server's tool list from growing unnoticed.
+
 **Freshness** (how it works: [Docs freshness](../evaluate/value/truth.md)). `silk freshness skills/*/* --sarif freshness.sarif --parallel 4` checks every skill against the current documentation. In
 GitHub Actions the stale claims appear as annotations on the skill's files, and `github/codeql-action/upload-sarif` can put them in the
 code scanning tab (with `security-events: write`). Pass `--accepted` so the job fails on new stale claims only.

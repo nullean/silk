@@ -252,6 +252,37 @@ namespace Nullean.Silk.Cli
 				)
 				.ConfigureAwait(false);
 
+		/// <summary>
+		/// Check skills and MCP servers before any agent runs: a skill's frontmatter, name and description limits, the files it points at and
+		/// its size; a server's tool names, duplicates, schemas, annotations and the size of its definitions. Needs no model unless --judge
+		/// is given, which also rules on a skill against a written specification, with a quote silk verifies. Exits 1 on an error (and on a warning with --strict).
+		/// </summary>
+		/// <param name="targets">Skill folders (each holding SKILL.md), folders of skills, or suites (*.silk.yaml or a suite folder): their servers are asked for their tools and their skills are checked.</param>
+		/// <param name="judge">Also rule on each skill against the specification rubric with a model: cli, anthropic or openai. Off by default, so a plain lint is free.</param>
+		/// <param name="judgeModel">The model for an API judge.</param>
+		/// <param name="judgeCache">Remember the judge's rulings in this folder.</param>
+		/// <param name="spec">A rubric file to judge against instead of the shipped one: one criterion per line starting with "- ", under a "## Criteria" heading.</param>
+		/// <param name="junit">Also write the results as JUnit XML.</param>
+		/// <param name="sarif">Also write the findings as SARIF 2.1.0, for code scanning and editors.</param>
+		/// <param name="maxDefinitionTokens">Fail a server whose tool definitions take more than this many estimated tokens together.</param>
+		/// <param name="strict">Warnings fail the run too.</param>
+		/// <param name="timeoutSeconds">How long one server may take to answer.</param>
+		public static async Task<int> Lint(
+			[Argument] string[] targets,
+			string? judge = null,
+			string? judgeModel = null,
+			string? judgeCache = null,
+			string? spec = null,
+			string? junit = null,
+			string? sarif = null,
+			int? maxDefinitionTokens = null,
+			bool strict = false,
+			int timeoutSeconds = 30
+		) =>
+			await Cli()
+				.LintAsync(targets, judge, judgeModel, judgeCache, spec, junit, sarif, maxDefinitionTokens, strict, timeoutSeconds, CancellationToken.None)
+				.ConfigureAwait(false);
+
 		/// <summary>List the agents silk can drive, whether each is installed (its --version is asked), its transport and its skills directory.</summary>
 		public static async Task<int> Agents() =>
 			await Cli().AgentsAsync(AgentRegistry.Catalog, AgentRegistry.ProbeVersionAsync, CancellationToken.None).ConfigureAwait(false);

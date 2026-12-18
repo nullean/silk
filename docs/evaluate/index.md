@@ -13,7 +13,7 @@ The full list of what is missing is on the [roadmap](../reference/roadmap.md).
 
 | Axis | Question | How silk knows | Status |
 |---|---|---|---|
-| **[Form](discovery/form.md)** | Is the server, schema or skill valid before any agent runs? | Static inspection, no model | Not yet. A server that does not connect fails the trial. |
+| **[Form](discovery/form.md)** | Is the server, schema or skill valid before any agent runs? | `silk lint`: a skill's frontmatter, limits and referenced files, a server's tool names, schemas, annotations and definition size, with no agent run; an optional judge rules on a skill against the specification, with a quote silk verifies | Supported |
 | **[Trigger](discovery/trigger.md)** | Does the agent pick the tool or load the skill, and stay out when it should? | The [transcript](../concepts/index.md): `called`, `not_called`, `triggers:`; `silk triggers` reports the trigger rate and the false-trigger rate | Supported |
 | **[Contest](discovery/contest.md)** | Is the skill still found when it ships next to forty others? | `bundle:` runs the same prompts with the skill alone and in bundles of growing size; `silk triggers` names who took each prompt, with a rate per arm | Supported |
 

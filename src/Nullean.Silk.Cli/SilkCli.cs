@@ -31,7 +31,7 @@ internal static class ExitCode
 internal sealed record JudgeChoice(string Kind, string? Model, string? CacheDirectory);
 
 /// <summary>The commands, with their inputs and outputs injected so tests can drive them.</summary>
-internal sealed class SilkCli(
+internal sealed partial class SilkCli(
 	TextWriter output,
 	TextWriter error,
 	string currentDirectory,

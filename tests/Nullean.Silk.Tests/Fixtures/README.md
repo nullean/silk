@@ -47,3 +47,9 @@ paths) and Cursor's `thinking` events, and the temporary workspace path replaced
 The Copilot skill captures are the recorded conversation with the model lists, commands, config options, thoughts and usage removed.
 
 To refresh one, capture again, trim with the same field list, and read the diff.
+
+| `mcp/elastic-docs.initialize.sse`, `mcp/elastic-docs.tools-list.sse` | Elastic's public documentation MCP server (`https://www.elastic.co/docs/_mcp/`, docs-mcp 1.91.0) | `curl -X POST` of `initialize` and `tools/list` with `Accept: application/json, text/event-stream`; the response bodies only (event streams), no headers |
+| `mcp/silk-demo.stdio.jsonl` | silk's own demo server (`silk demo-mcp`) | the three lines `silk lint` sends (`initialize`, `notifications/initialized`, `tools/list`) piped in; what it wrote back |
+| `lint/judge-answer.elasticsearch-index-basics.txt` | `claude -p` (Claude Code 2.1.352) | the `silk lint --judge` prompt for `examples/freshness/skills/elasticsearch-index-basics` and the six shipped criteria, run once; the model's answer, unedited (cost about $0.08) |
+
+The lint tests make every broken case by changing one of these, or one of the repository's own skills, in the test, and the change is named in the test.

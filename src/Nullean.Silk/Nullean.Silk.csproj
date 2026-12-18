@@ -11,6 +11,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Linting\skill-spec.md" LogicalName="skill-spec.md" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Nullean.Silk.Tests" />
   </ItemGroup>
 

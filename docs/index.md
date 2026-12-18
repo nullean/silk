@@ -45,6 +45,8 @@ That is a real run of the example suite, against silk's own demo MCP server. New
   verifies. See [The judge](concepts/judge.md).
 - **Tests skills.** Does the skill trigger when it should, stay quiet when it should not, and does it help? See
   [Skills](concepts/skills.md).
+- **Lints before it runs.** `silk lint` checks a skill's frontmatter and files and a server's tool names, schemas and definition size with no agent. See
+  [Form](evaluate/discovery/form.md).
 - **Checks a skill is still true.** `silk freshness` compares what a skill says with the current documentation and shows the
   sentence that proves a claim stale. See [Docs freshness](evaluate/value/truth.md).
 - **Repeats and compares.** Run each scenario several times for pass@n and pass^n, then compare two runs with a paired
