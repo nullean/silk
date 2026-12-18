@@ -159,7 +159,7 @@ public static class Report
 		if (usage.OutputTokens is { } output)
 			parts.Add($"{output} out");
 		if (usage.CostUsd is { } cost)
-			parts.Add($"${cost.ToString("0.0000", CultureInfo.InvariantCulture)}");
+			parts.Add($"${cost.ToString("0.0000", CultureInfo.InvariantCulture)}{(usage.CostEstimated ? " (estimated)" : "")}");
 		return parts.Count == 0 ? null : string.Join(", ", parts);
 	}
 }

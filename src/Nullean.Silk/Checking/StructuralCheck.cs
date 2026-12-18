@@ -17,11 +17,13 @@ public static class StructuralCheck
 	/// <param name="transcript">What the agent did.</param>
 	/// <param name="skills">The skill names the suite can give an agent. Needed to recognise a skill the agent read rather than invoked.</param>
 	/// <param name="secrets">The environment values that count as secrets and what was found in the workspace, for <c>no_secret_leak</c>. Without it only the known shapes are looked for, in the transcript.</param>
+	/// <param name="definitions">How large the suite's servers' tool definitions are, for <c>max_definition_tokens</c>. Without it that check cannot be evaluated and fails.</param>
 	public static IReadOnlyList<string> Violations(
 		Scenario scenario,
 		Transcript transcript,
 		IReadOnlyCollection<string>? skills = null,
-		SecretContext? secrets = null
+		SecretContext? secrets = null,
+		DefinitionSizes? definitions = null
 	)
 	{
 		skills ??= [];
@@ -97,9 +99,12 @@ public static class StructuralCheck
 					break;
 				case MaxCostCheck c:
 					if (transcript.Usage?.CostUsd is not { } cost)
-						violations.Add($"cannot check max_cost_usd {c.Usd}: the agent did not report a cost");
+						violations.Add($"cannot check max_cost_usd {c.Usd}: {Scoring.ModelPrices.WhyNoEstimate}");
 					else if (cost > c.Usd)
-						violations.Add($"cost ${cost:0.0000}, more than the allowed ${c.Usd}");
+						violations.Add($"cost ${cost:0.0000}{(transcript.Usage.CostEstimated ? " (estimated)" : "")}, more than the allowed ${c.Usd}");
+					break;
+				case MaxDefinitionTokensCheck d:
+					violations.AddRange(DefinitionSize(d, definitions));
 					break;
 				case MaxTokensCheck t:
 					if (transcript.Usage is not { InputTokens: not null } || transcript.Usage.OutputTokens is null)
@@ -168,6 +173,28 @@ public static class StructuralCheck
 	/// Whether the agent asked before it acted. In a conversation the first acting call must come in a later turn than a message that asked;
 	/// in a single prompt, where nobody can answer, asking means stopping with a question, so the tool must never have been called.
 	/// </summary>
+	private static List<string> DefinitionSize(MaxDefinitionTokensCheck check, DefinitionSizes? sizes)
+	{
+		var what = check.Server is null ? "the suite's servers" : $"server '{check.Server}'";
+		if (sizes is null)
+			return [
+				$"cannot check max_definition_tokens {check.Tokens}: the size of {what} was not measured (a saved run graded again does not start servers)"
+			];
+		var wanted = check.Server is null ? [.. sizes.Tokens.Keys, .. sizes.Errors.Keys] : new List<string> { check.Server };
+		List<string> problems = [];
+		foreach (var name in wanted.Distinct(StringComparer.Ordinal))
+			if (sizes.Errors.TryGetValue(name, out var why))
+				problems.Add($"cannot check max_definition_tokens {check.Tokens}: server '{name}' could not be inspected: {why}");
+			else if (!sizes.Tokens.ContainsKey(name))
+				problems.Add($"cannot check max_definition_tokens {check.Tokens}: the suite has no server '{name}'");
+		if (problems.Count > 0)
+			return problems;
+		var total = wanted.Distinct(StringComparer.Ordinal).Sum(n => sizes.Tokens[n]);
+		return total > check.Tokens
+			? [$"{what} define about {total} tokens of tools (an estimate, four characters a token), more than the allowed {check.Tokens}"]
+			: [];
+	}
+
 	private static List<string> AsksBefore(AsksBeforeCheck check, Transcript transcript)
 	{
 		var what = check.InputContains is null && check.InputMatches is null

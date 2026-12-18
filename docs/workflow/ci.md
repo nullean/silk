@@ -16,7 +16,7 @@ silk run suites/my-mcp.silk.yaml --trials 3 --max-cost-usd 5 --output run
 silk compare baseline-run run --max-regression 0.1
 ```
 
-- **Cap the spend.** `--max-cost-usd` stops a run once the reported cost passes the cap. Only Claude reports a cost.
+- **Cap the spend.** `--max-cost-usd` stops a run once the cost passes the cap. Claude reports a cost; for Codex and Cursor it counts only when you name a priced model with `--agent-model`, and the figure is an estimate.
 - **Keep the baseline.** Store `results.json` from a known-good run (an artifact or a committed file) and compare against it.
 - **Secrets are environment variables.** The suite names them (`env:MCP_TOKEN`); give them to the job from your CI's secret store.
   silk never prints them.

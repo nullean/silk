@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Nullean.Silk.Scoring;
 using Nullean.Silk.Transcripts;
 
 namespace Nullean.Silk.Agents.Codex;
@@ -22,7 +23,12 @@ public static partial class CodexStreamParser
 	/// <param name="stdout">What the agent wrote to standard output.</param>
 	/// <param name="exitCode">The agent's exit code.</param>
 	/// <param name="stderr">What the agent wrote to standard error.</param>
-	public static Transcript Parse(string stdout, int exitCode, string stderr)
+	/// <param name="model">
+	/// The model the run asked for. Codex does not report one in its stream and reports no cost, so the cost is estimated from
+	/// <see cref="ModelPrices"/> when the model is named and priced, and is absent otherwise.
+	/// </param>
+	/// <param name="wallClock">How long the run took as silk measured it, since Codex reports no duration. Null when not measured.</param>
+	public static Transcript Parse(string stdout, int exitCode, string stderr, string? model = null, TimeSpan? wallClock = null)
 	{
 		Dictionary<string, ToolCall> calls = [];
 		List<string> order = [];
@@ -31,6 +37,7 @@ public static partial class CodexStreamParser
 		string? failure = null;
 		var completed = false;
 		long input = 0, cached = 0, output = 0;
+		double? estimate = null;
 
 		foreach (var line in stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries))
 		{
@@ -58,7 +65,10 @@ public static partial class CodexStreamParser
 					var cache = (long)(Num(usage?["cached_input_tokens"]) ?? 0);
 					input += total - cache; // Codex counts cached tokens inside input_tokens; Claude does not
 					cached += cache;
-					output += (long)(Num(usage?["output_tokens"]) ?? 0);
+					var produced = (long)(Num(usage?["output_tokens"]) ?? 0);
+					output += produced;
+					if (ModelPrices.Estimate(model, total - cache, cache, produced) is { } dollars)
+						estimate = (estimate ?? 0) + dollars;
 					break;
 				case "turn.failed":
 					failure = Str(node?["error"]?["message"]) ?? "turn failed";
@@ -75,7 +85,12 @@ public static partial class CodexStreamParser
 			failure =
 				$"no turn.completed event found in the output (exit {exitCode}); the stream may not be what this parser expects - see the raw output.\nstderr: {Trim(stderr)}";
 
-		var usageResult = completed ? new Usage(input, output, cached, null, null, null) : null;
+		// A model round trip ends in a tool call or in the answer, so the turns are the tool calls plus the closing answer. Codex
+		// reports no turn count; this is an estimate of one, by a rule that does not need the stream to name its model calls.
+		var turns = toolCalls.Count + 1;
+		var usageResult = completed
+			? new Usage(input, output, cached, estimate, turns, wallClock, estimate is null ? null : model, estimate is not null)
+			: null;
 		return new Transcript(stdout, toolCalls, finalAnswer, failure is not null, failure, usageResult, mcpErrors, warnings);
 	}
 

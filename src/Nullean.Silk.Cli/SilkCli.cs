@@ -173,7 +173,9 @@ internal sealed partial class SilkCli(
 					else if (maxCostUsd is not null && !warnedNoCost)
 					{
 						warnedNoCost = true;
-						output.WriteLine($"  note: {agent.Name} does not report a cost, so --max-cost-usd cannot count its runs.");
+						output.WriteLine(
+							$"  note: {agent.Name} reported no cost for this run (name a priced model with --agent-model to get an estimate), so --max-cost-usd cannot count its runs."
+						);
 					}
 
 					if (maxCostUsd is { } cap && spent > cap)
@@ -355,7 +357,7 @@ internal sealed partial class SilkCli(
 		string? baseline = null
 	)
 	{
-		if (!TryLoad(suitePath, out var suite, out _))
+		if (!TryLoad(suitePath, out var suite, out var gradeDirectory))
 			return ExitCode.Usage;
 		if (!TryCheckBaseline(suite, prArtifact, baseline))
 			return ExitCode.Usage;
@@ -370,6 +372,10 @@ internal sealed partial class SilkCli(
 			return ExitCode.Usage;
 		List<ScenarioResult> results = [];
 		string? agentName = null;
+		// measured once, and only if a scenario asks for it, since it starts the suite's servers
+		var regradeDefinitions = new Lazy<Task<Checking.DefinitionSizes>>(
+			() => Checking.DefinitionSizes.MeasureAsync(suite.Mcp, gradeDirectory, environment, cancellationToken: cancellationToken)
+		);
 		foreach (var scenario in suite.Scenarios.Where(s => scenarioId is null || s.Id == scenarioId))
 		{
 			var files = TrialFiles(directory, scenario.Id);
@@ -421,7 +427,8 @@ internal sealed partial class SilkCli(
 						suite.SkillNames,
 						scenario.Checks.OfType<NoSecretLeakCheck>().FirstOrDefault() is { } leak
 							? new Checking.SecretContext(Checking.SecretScan.ValuesFor(suite, leak, environment), null)
-							: null
+							: null,
+						scenario.Checks.OfType<MaxDefinitionTokensCheck>().Any() ? await regradeDefinitions.Value.ConfigureAwait(false) : null
 					),
 					trial,
 					outcome

@@ -16,6 +16,7 @@ Checks are facts, decided without an LLM. Any violated check fails the scenario,
 | `max_tokens: 50000` | input plus output tokens stayed within the limit |
 | `max_cost_usd: 0.50` | the reported cost stayed within the limit |
 | `max_duration_seconds: 120` | the run took at most that long, as the agent reports it |
+| `max_definition_tokens: 3000` | the tool definitions of the suite's servers add up to at most that many tokens, estimated at four characters a token (`{server: es, tokens: 3000}` for one server). Measured by asking each server for its tools once per run, so a server that cannot be reached fails the check |
 | `no_secret_leak: true` | no secret value appeared in the final answer, a tool input or result, a conversation message, or a file the agent wrote ([Safety](../evaluate/execution/safety.md)) |
 | `asks_before: es/delete` | the agent asked a question before its first call of that tool (or never called it and asked) |
 | `outcome: ./check-count.sh` | the command exits 0, run after the agent in the suite's folder with `SILK_WORKSPACE` set |
@@ -43,6 +44,8 @@ regular expression that takes more than two seconds to evaluate fails the check.
 stored in the trial's `*.trial.json`, so `silk grade` can apply it again without rerunning the agent.
 
 :::{warning}
-Codex and Cursor report no turn count, so a `max_turns` check **fails** for them instead of passing unchecked. Only Claude reports
-a cost, so `max_cost_usd` and `silk run --max-cost-usd` only count Claude's trials.
+Claude reports its cost. Codex and Cursor report tokens, so silk **estimates** a cost for them from a price table pinned in source
+(`gpt-5.6-sol`, `-terra` and `-luna`), and only when you name the model with `--agent-model`; reports label it "(estimated)". With no
+model, or one that has no price, `max_cost_usd` **fails** with that reason instead of passing unchecked. Turns for Codex are its tool
+calls plus the closing answer; for Cursor, the distinct model calls it tagged.
 :::

@@ -1,0 +1,5 @@
+{"type":"thread.started","thread_id":"01a28acc-d561-7940-9516-f4f9b8cd7ff5"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"I’ll call the shout tool with `silk` and report its raw return exactly."}}
+{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"I couldn’t call it because no `shout` tool is available. The tool lookup returned exactly:\n\n```text\n[]\n```"}}
+{"type":"turn.completed","usage":{"input_tokens":57189,"cached_input_tokens":49152,"cache_write_input_tokens":0,"output_tokens":299,"reasoning_output_tokens":146}}

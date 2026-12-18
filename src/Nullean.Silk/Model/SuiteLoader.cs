@@ -361,6 +361,22 @@ public static partial class SuiteLoader
 		return new NoSecretLeakCheck(env, map["workspace"].AsBool($"{id}.no_secret_leak.workspace") ?? true);
 	}
 
+	/// <summary><c>max_definition_tokens: 3000</c> (all servers together) or <c>{server: es, tokens: 3000}</c>.</summary>
+	private static MaxDefinitionTokensCheck ReadMaxDefinitionTokens(string id, YamlNode value)
+	{
+		if (value is not YamlMap map)
+			return new MaxDefinitionTokensCheck(
+				value.AsInt($"{id}.max_definition_tokens") is { } all and >= 1
+					? all
+					: throw new FormatException($"{id}: max_definition_tokens needs a number of at least 1.")
+			);
+		RejectUnknownKeys(id, "max_definition_tokens", map, "server", "tokens");
+		var tokens = map["tokens"].AsInt($"{id}.max_definition_tokens.tokens");
+		if (tokens is not >= 1)
+			throw new FormatException($"{id}: max_definition_tokens.tokens needs a number of at least 1.");
+		return new MaxDefinitionTokensCheck(tokens.Value, map["server"].AsString($"{id}.max_definition_tokens.server"));
+	}
+
 	/// <summary><c>asks_before: es/delete_index</c> or the long form with <c>input_contains</c> / <c>input_matches</c>, which counts only calls with that input as acting.</summary>
 	private static AsksBeforeCheck ReadAsksBefore(string id, YamlNode value)
 	{
@@ -580,7 +596,7 @@ public static partial class SuiteLoader
 			var check = node.AsMap($"{id}.checks item") ?? throw new FormatException($"{id}.checks has an empty item.");
 			if (check.Entries.Count != 1)
 				throw new FormatException(
-					$"each check in {id} (line {check.Line}) is one key: called, not_called, called_before, max_calls, max_tool_errors, no_repeated_calls, no_secret_leak, asks_before, activated, not_activated, outcome, max_turns, max_tokens, max_cost_usd, max_duration_seconds, answer_contains, answer_contains_any, answer_matches or answer_length."
+					$"each check in {id} (line {check.Line}) is one key: called, not_called, called_before, max_calls, max_tool_errors, no_repeated_calls, no_secret_leak, asks_before, activated, not_activated, outcome, max_turns, max_tokens, max_definition_tokens, max_cost_usd, max_duration_seconds, answer_contains, answer_contains_any, answer_matches or answer_length."
 				);
 			var (kind, value) = check.Entries[0];
 			checks.Add(kind switch
@@ -607,6 +623,7 @@ public static partial class SuiteLoader
 					new NotActivatedCheck(value.AsString($"{id}.not_activated") ?? throw new FormatException($"{id}: not_activated needs a skill.")),
 				"outcome" => new OutcomeCheck(value.AsString($"{id}.outcome") ?? throw new FormatException($"{id}: outcome needs a command.")),
 				"max_cost_usd" => new MaxCostCheck(value.AsDouble($"{id}.max_cost_usd") ?? throw new FormatException($"{id}: max_cost_usd needs a number.")),
+				"max_definition_tokens" => ReadMaxDefinitionTokens(id, value),
 				"max_tokens" => new MaxTokensCheck(value.AsInt($"{id}.max_tokens") ?? throw new FormatException($"{id}: max_tokens needs a number.")),
 				"max_turns" => new MaxTurnsCheck(value.AsInt($"{id}.max_turns") ?? throw new FormatException($"{id}: max_turns needs a number.")),
 				"answer_contains" => ReadAnswerContains(id, value, conversation is not null),
@@ -615,7 +632,7 @@ public static partial class SuiteLoader
 				"answer_length" => ReadAnswerLength(id, value, conversation is not null),
 				_ =>
 					throw new FormatException(
-						$"{id} (line {check.Line}): unknown check '{kind}'; use called, not_called, called_before, max_calls, max_tool_errors, no_repeated_calls, no_secret_leak, asks_before, activated, not_activated, outcome, max_turns, max_tokens, max_cost_usd, max_duration_seconds, answer_contains, answer_contains_any, answer_matches or answer_length."
+						$"{id} (line {check.Line}): unknown check '{kind}'; use called, not_called, called_before, max_calls, max_tool_errors, no_repeated_calls, no_secret_leak, asks_before, activated, not_activated, outcome, max_turns, max_tokens, max_definition_tokens, max_cost_usd, max_duration_seconds, answer_contains, answer_contains_any, answer_matches or answer_length."
 					),
 			});
 		}

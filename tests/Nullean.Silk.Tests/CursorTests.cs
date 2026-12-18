@@ -39,7 +39,7 @@ public class CursorStreamParserTests
 	}
 
 	[Test]
-	public void Usage_has_tokens_and_duration_and_invents_no_cost_or_turns()
+	public void Usage_has_tokens_duration_and_turns_and_invents_no_cost_for_auto()
 	{
 		var usage = Parse("shout.stream.jsonl").Usage;
 
@@ -48,8 +48,8 @@ public class CursorStreamParserTests
 		usage.OutputTokens.Should().Be(167);
 		usage.CachedTokens.Should().Be(32256);
 		usage.Duration.Should().Be(TimeSpan.FromMilliseconds(6639));
-		usage.Turns.Should().BeNull();
-		usage.CostUsd.Should().BeNull();
+		usage.Turns.Should().Be(2, "two model calls were tagged");
+		usage.CostUsd.Should().BeNull("the model is Auto, which has no price");
 	}
 
 	[Test]
@@ -275,6 +275,42 @@ public class CursorRunnerTests
 			await new CursorRunner(script).RunAsync(spec, CancellationToken.None);
 
 			File.Exists(Path.Combine(fake.FullName, "mcp-seen.json")).Should().BeFalse();
+		}
+		finally
+		{
+			fake.Delete(true);
+			work.Delete(true);
+		}
+	}
+
+	[Test]
+	public async Task The_runner_prices_the_run_for_the_model_it_asked_for()
+	{
+		if (OperatingSystem.IsWindows())
+			return; // the fake is a POSIX script
+
+		var fake = Directory.CreateTempSubdirectory("silk-fake-cursor-");
+		var work = Directory.CreateTempSubdirectory("silk-work-");
+		try
+		{
+			var script = MakeFake(fake);
+			File.WriteAllText(Path.Combine(fake.FullName, "stream.jsonl"), Samples.Fixture("cursor/priced-model.stream.jsonl"));
+			var spec = new TrialSpec(
+				"p",
+				work.FullName,
+				[],
+				3,
+				TimeSpan.FromSeconds(30),
+				new Dictionary<string, string> { ["SILK_FAKE_DIR"] = fake.FullName },
+				Model: "gpt-5.6-sol"
+			);
+
+			var priced = await new CursorRunner(script).RunAsync(spec, CancellationToken.None);
+			var unnamed = await new CursorRunner(script).RunAsync(spec with { Model = null }, CancellationToken.None);
+
+			priced.Usage!.CostUsd.Should().BeApproximately(0.1133575, 1e-9);
+			priced.Usage.CostEstimated.Should().BeTrue();
+			unnamed.Usage!.CostUsd.Should().BeNull();
 		}
 		finally
 		{

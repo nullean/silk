@@ -6,8 +6,8 @@ namespace Nullean.Silk.Agents.Cursor;
 
 /// <summary>
 /// Drives the real Cursor CLI as the agent under test: <c>cursor-agent -p --output-format stream-json</c> in the trial's workspace,
-/// with the suite's MCP servers in that workspace's <c>.cursor/mcp.json</c>. Cursor has no turn limit and reports no turn count, so a
-/// <c>max_turns</c> check cannot be verified. Cursor also loads the user's own MCP servers, rules and skills from their home: they
+/// with the suite's MCP servers in that workspace's <c>.cursor/mcp.json</c>. Cursor has no turn limit; its turns are counted from the distinct
+/// model calls it tags in the stream, so a <c>max_turns</c> check is evaluated after the run, not enforced during it. Cursor also loads the user's own MCP servers, rules and skills from their home: they
 /// are not isolated, and every transcript carries a warning saying so.
 /// </summary>
 /// <param name="executable">The Cursor executable: <c>cursor-agent</c> on PATH, or a path. Tests point it at a fake.</param>
@@ -65,7 +65,7 @@ public sealed class CursorRunner(string executable = "cursor-agent") : IAgentRun
 				cancellationToken,
 				spec.Sandbox
 			).ConfigureAwait(false);
-			var transcript = CursorStreamParser.Parse(result.StdOut, result.ExitCode, result.StdErr, [.. spec.McpServers.Select(s => s.Name)]);
+			var transcript = CursorStreamParser.Parse(result.StdOut, result.ExitCode, result.StdErr, [.. spec.McpServers.Select(s => s.Name)], spec.Model);
 			transcript = transcript with { Warnings = [NotIsolated] };
 			return result.TimedOut
 				? transcript with { RunFailed = true, FailureReason = string.Create(CultureInfo.InvariantCulture, $"timed out after {spec.Timeout}") }

@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Nullean.Silk.Scoring;
 using Nullean.Silk.Transcripts;
 
 namespace Nullean.Silk.Agents.Cursor;
@@ -29,7 +30,11 @@ public static partial class CursorStreamParser
 	/// The servers the suite gave the agent. A server named in a "not found" message is only reported when it is one of these, so
 	/// an agent that asks for a server it made up is not an infrastructure error. Null reports every one.
 	/// </param>
-	public static Transcript Parse(string stdout, int exitCode, string stderr, IReadOnlyCollection<string>? configuredServers = null)
+	/// <param name="model">
+	/// The model the run asked for. Cursor reports no cost, so it is estimated from <see cref="ModelPrices"/> when the model is named and
+	/// priced; "Auto" and any model without a price give no cost. When null, the model in the init event is used.
+	/// </param>
+	public static Transcript Parse(string stdout, int exitCode, string stderr, IReadOnlyCollection<string>? configuredServers = null, string? model = null)
 	{
 		Dictionary<string, ToolCall> calls = [];
 		List<string> order = [];
@@ -38,6 +43,8 @@ public static partial class CursorStreamParser
 		string? failure = null;
 		Usage? usage = null;
 		var gotResult = false;
+		HashSet<string> modelCalls = [with(StringComparer.Ordinal)];
+		string? initModel = null;
 
 		foreach (var line in stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries))
 		{
@@ -51,8 +58,13 @@ public static partial class CursorStreamParser
 				continue; // a non-JSON line (stray log output) is skipped, not fatal
 			}
 
+			if (Str(node?["model_call_id"]) is { Length: > 0 } modelCall)
+				modelCalls.Add(modelCall);
 			switch (Str(node?["type"]))
 			{
+				case "system":
+					initModel ??= Str(node?["model"]);
+					break;
 				case "assistant":
 					if (AssistantText(node?["message"]) is { Length: > 0 } text)
 						lastAssistant = text;
@@ -66,7 +78,7 @@ public static partial class CursorStreamParser
 					var notSuccess = Str(node?["subtype"]) is { } sub && sub != "success";
 					if (flagged || notSuccess)
 						failure = Str(node?["result"]) is { Length: > 0 } message ? message : "the run reported an error";
-					usage = ReadUsage(node);
+					usage = ReadUsage(node, model ?? initModel, modelCalls.Count);
 					break;
 			}
 		}
@@ -166,13 +178,28 @@ public static partial class CursorStreamParser
 		return Str(o["content"]) ?? Str(o["interleavedOutput"]) ?? Str(o["stdout"]) ?? o.ToJsonString();
 	}
 
-	private static Usage? ReadUsage(JsonNode? result)
+	private static Usage? ReadUsage(JsonNode? result, string? model, int modelCalls)
 	{
 		var u = result?["usage"];
 		var duration = Num(result?["duration_ms"]) is { } ms ? TimeSpan.FromMilliseconds(ms) : (TimeSpan?)null;
 		if (u is null && duration is null)
 			return null;
-		return new Usage((long?)Num(u?["inputTokens"]), (long?)Num(u?["outputTokens"]), (long?)Num(u?["cacheReadTokens"]), null, null, duration);
+		var input = (long?)Num(u?["inputTokens"]);
+		var output = (long?)Num(u?["outputTokens"]);
+		var cacheRead = (long?)Num(u?["cacheReadTokens"]);
+		var cacheWrite = (long?)Num(u?["cacheWriteTokens"]) ?? 0;
+		double? estimate = input is null || output is null ? null : ModelPrices.Estimate(model, input.Value, cacheRead ?? 0, output.Value, cacheWrite);
+		// Cursor tags each model request on its events; the distinct tags are its turns.
+		return new Usage(
+			input,
+			output,
+			cacheRead,
+			estimate,
+			modelCalls > 0 ? modelCalls : null,
+			duration,
+			estimate is null ? null : model,
+			estimate is not null
+		);
 	}
 
 	private static string? AssistantText(JsonNode? message)

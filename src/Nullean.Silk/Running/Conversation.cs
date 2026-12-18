@@ -291,7 +291,9 @@ public static class ConversationDriver
 			Total(usages.Select(u => u.CachedTokens)),
 			usages.Any(u => u.CostUsd is not null) ? usages.Sum(u => u.CostUsd ?? 0) : null,
 			usages.Any(u => u.Turns is not null) ? usages.Sum(u => u.Turns ?? 0) : null,
-			usages.Any(u => u.Duration is not null) ? TimeSpan.FromTicks(usages.Sum(u => (u.Duration ?? TimeSpan.Zero).Ticks)) : null
+			usages.Any(u => u.Duration is not null) ? TimeSpan.FromTicks(usages.Sum(u => (u.Duration ?? TimeSpan.Zero).Ticks)) : null,
+			usages.Select(u => u.Model).FirstOrDefault(m => m is not null),
+			usages.Any(u => u.CostEstimated)
 		);
 	}
 }

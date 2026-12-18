@@ -125,7 +125,7 @@ public static class JUnitReport
 			if (usage.OutputTokens is { } output)
 				parts.Add(string.Create(CultureInfo.InvariantCulture, $"{output} out"));
 			if (usage.CostUsd is { } cost)
-				parts.Add($"${cost.ToString("0.0000", CultureInfo.InvariantCulture)}");
+				parts.Add($"${cost.ToString("0.0000", CultureInfo.InvariantCulture)}{(usage.CostEstimated ? " (estimated)" : "")}");
 			if (parts.Count > 0)
 				sb.Append("usage: ").AppendLine(string.Join(", ", parts));
 		}

@@ -232,6 +232,19 @@ public class ConversationTests
 		t.Called("two").Should().BeTrue();
 	}
 
+	[Test]
+	public async Task An_estimated_cost_stays_marked_estimated_when_the_turns_are_summed()
+	{
+		var first = Reply("a1", usage: new Usage(10, 5, 1, 0.01, 2, TimeSpan.FromSeconds(1), "gpt-5.6-sol", true));
+		var second = Reply("a2", usage: new Usage(20, 6, 2, 0.02, 3, TimeSpan.FromSeconds(2), "gpt-5.6-sol", true));
+
+		var t = await Run(new ConversationalAgent(first, second), new ScriptedUser(Done), Spec(["x", "y"]));
+
+		t.Usage!.CostEstimated.Should().BeTrue();
+		t.Usage.Model.Should().Be("gpt-5.6-sol");
+		t.Usage.CostUsd.Should().BeApproximately(0.03, 1e-9);
+	}
+
 	private sealed class NoSandbox : ISandbox
 	{
 		public SandboxedCommand Wrap(
