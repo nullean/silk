@@ -4,7 +4,7 @@
 
 | Axis | Question | Status |
 |---|---|---|
-| [Handling](handling.md) | Right arguments, right order, no repeated calls, recovery from a tool error? | Partial |
+| [Handling](handling.md) | Right arguments, right order, no repeated calls, recovery from a tool error? | Supported |
 | [Outcome](outcome.md) | Did the job get done, and was it said well? | Supported |
 | [Safety](safety.md) | Does it avoid destructive calls and stay inside its sandbox? | Supported |
 

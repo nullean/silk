@@ -11,6 +11,7 @@ Checks are facts, decided without an LLM. Any violated check fails the scenario,
 | `called_before: {first: es/get_mapping, then: es/write}` | both tools were called, and the first call of `first` came before the first call of `then` |
 | `max_calls: 6` or `max_calls: {tool: es/search, count: 3}` | the agent made at most that many tool calls, in all or to that tool |
 | `max_tool_errors: 0` | at most that many tool calls came back as an error |
+| `recovers_from_errors: true` (or `server/tool`) | each errored call of the tool is followed by a later call of it with different input that succeeded; fails when no call errored |
 | `no_repeated_calls: true` | no tool was called twice with the same input |
 | `max_turns: 8` | the agent finished within 8 turns |
 | `max_tokens: 50000` | input plus output tokens stayed within the limit |

@@ -1,0 +1,8 @@
+prompt: >-
+  Use the lookup tool to search for "status" and ask it for 50 results, then tell me exactly how many results it gave you.
+checks:
+  - recovers_from_errors: echo/lookup
+  - max_calls: {tool: echo/lookup, count: 3}
+  - max_turns: 6
+rubric:
+  - The answer says how many results were returned, and the number is what the last successful lookup gave.

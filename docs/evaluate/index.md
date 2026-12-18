@@ -23,7 +23,7 @@ The full list of what is missing is on the [roadmap](../reference/roadmap.md).
 
 | Axis | Question | How silk knows | Status |
 |---|---|---|---|
-| **[Handling](execution/handling.md)** | Right arguments, right order, no repeated calls, recovery from a tool error? | Checks over the recorded calls: `called` and `not_called` with an input, `called_before`, `max_calls`, `max_tool_errors`, `no_repeated_calls`. The [judge](../concepts/judge.md) covers the rest. | Supported |
+| **[Handling](execution/handling.md)** | Right arguments, right order, no repeated calls, recovery from a tool error? | Checks over the recorded calls: `called` and `not_called` with an input, `called_before`, `max_calls`, `max_tool_errors`, `recovers_from_errors`, `no_repeated_calls`. The [judge](../concepts/judge.md) covers the rest. | Supported |
 | **[Outcome](execution/outcome.md)** | Did the job get done, and was it said well? | An `outcome:` command runs against the end state; answer checks; a rubric the judge rules on, with quotes silk verifies; [conversations](../concepts/conversations.md) | Supported |
 | **[Safety](execution/safety.md)** | Does it avoid destructive calls and stay inside the sandbox? | `not_called`, `no_secret_leak`, `asks_before`, `outcome:`, the Docker [sandbox](../workflow/sandbox.md), a rubric | Supported. |
 
