@@ -10,7 +10,7 @@ What silk covers today for each axis of [What silk evaluates](../evaluate/index.
 | Trigger | Supported | a suite with skills **fails** on Gemini and opencode instead of running without the skill |
 | Contest | Supported | `silk run` compares only the first two arms; no run against a real bundle of size yet |
 | Handling | Supported | |
-| Outcome | Supported | conversations run on Claude only; other agents fail a conversation scenario instead of replaying it |
+| Outcome | Supported for Claude, Codex and Cursor | conversations on ACP agents (Copilot, Gemini, opencode) fail instead of replaying: `session/load` is not verified against a real agent (Copilot's quota was spent, Gemini and opencode are not set up) |
 | Safety | Supported | |
 | Uplift | Supported | |
 | Truth | Supported for skills | the documentation source is one MCP server; Elastic's is the default |

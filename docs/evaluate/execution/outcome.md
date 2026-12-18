@@ -8,8 +8,8 @@ Part of the [Execution](index.md) principle.
   grades what the agent left behind, not the path it took.
 - **The answer:** `answer_contains`, `answer_contains_any`, `answer_matches` and `answer_length` check the final answer exactly.
 - **The rest:** a rubric, ruled on one criterion at a time as pass, fail or unknown. Unknown does not pass.
-- **Several turns:** a [conversation](../../concepts/conversations.md) has a simulated user talk to the agent in one session. Claude
-  only today.
+- **Several turns:** a [conversation](../../concepts/conversations.md) has a simulated user talk to the agent in one session. Claude, Codex and Cursor;
+  the ACP agents (Copilot, Gemini, opencode) are not verified yet.
 
 ```yaml
 - id: writes-the-report
