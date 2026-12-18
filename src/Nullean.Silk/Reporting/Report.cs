@@ -37,7 +37,14 @@ public static class Report
 	/// <param name="agent">The agent that ran.</param>
 	/// <param name="results">The scenario results.</param>
 	/// <param name="skills">The skill names the suite gives an agent; when given, each trial reports which of them the agent activated.</param>
-	public static string Render(string suiteName, string agent, IReadOnlyList<ScenarioResult> results, IReadOnlyCollection<string>? skills = null)
+	/// <param name="scenarios">The suite's scenarios; when given, the report adds a table of prompt variants and of splits when the suite has any.</param>
+	public static string Render(
+		string suiteName,
+		string agent,
+		IReadOnlyList<ScenarioResult> results,
+		IReadOnlyCollection<string>? skills = null,
+		IReadOnlyList<Nullean.Silk.Model.Scenario>? scenarios = null
+	)
 	{
 		var sb = new StringBuilder();
 		sb.AppendLine(CultureInfo.InvariantCulture, $"# {suiteName}: agentic eval report");
@@ -48,6 +55,20 @@ public static class Report
 		if (repeated)
 		{
 			sb.AppendLine(Summarize(suiteName, agent, results).RenderTable());
+		}
+
+		if (scenarios is not null)
+		{
+			var summary = Summarize(suiteName, agent, results);
+			foreach (var section in new[] { Robustness.RenderVariants(scenarios, summary), Robustness.RenderSplits(scenarios, summary) }.Where(
+				t => t.Length > 0
+			))
+			{
+				sb.AppendLine("```");
+				sb.Append(section);
+				sb.AppendLine("```");
+				sb.AppendLine();
+			}
 		}
 
 		foreach (var r in results)

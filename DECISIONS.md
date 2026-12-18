@@ -1136,3 +1136,20 @@ page, and keeps silk's violet accent.
 - **Mutations:** 20 mutants of the new code (arm parsing, model and server precedence, the agent per arm, baseline choice and its check, the table threshold, the regression gate, trend
   cost and ordering) were killed after two tests were added; one stays alive, the name-ordering of run folders inside a folder, because the file system here lists them sorted
   already, so no test can tell (the ordering is for file systems that do not).
+
+## Robustness
+
+- **A variant is a scenario.** `variants:` expands at load time into scenarios `id`, `id~2`, `id~3`, sharing everything but the prompt, tagged with the group they came from.
+  Running, grading, trial files, `results.json`, baselines, `silk accept`, JUnit and regrade then work unchanged, and a wording that fails is a failing scenario with a name. The cost is that a
+  suite lists more scenarios than the file shows, and an id with `~2` collides with a scenario of that name (refused as a duplicate).
+- **The first wording keeps the id.** So adding variants to an existing scenario does not orphan its baseline.
+- **The robustness figures are the worst wording and all trials together,** next to each wording's rate. The worst answers "can a user phrase this and fail"; the pooled rate is the average user.
+  A scenario with one wording in a run is left out, since there is nothing to compare.
+- **The holdout runs only when asked.** Without `--split`, the holdout is skipped and the run says how many were; `--scenario` still runs a scenario named outright, so debugging a holdout failure is
+  possible. Scenarios with no split run by default and are excluded by an explicit `--split`, so `--split holdout` is just the holdout. This changes nothing for a suite with no `split:`.
+- **The overfit note is a fixed 20 points between train and validation.** It is a prompt to look, not a test: with few scenarios the gap is noise, and the table gives the 95% interval for that reason.
+- **Variants are not allowed on conversations,** whose script is already their wording.
+- **Not done:** `silk draft` does not label splits, and silk does not check that a holdout was never tuned against.
+- **Evidence:** tests drive `silk run` with a fake agent whose answer depends on the wording, so the run folders are written by silk. Not run live.
+- **Mutations:** 23 mutants (variant expansion ids, prompts and numbering, the repeated-wording and split checks, the worst and pooled figures, the overfit threshold both ways, the
+  default and explicit split rule, the scenario-or-group match, the trigger filter, and the report and run output) were all killed.
