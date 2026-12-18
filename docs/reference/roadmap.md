@@ -16,7 +16,7 @@ What silk covers today for each axis of [What silk evaluates](../evaluate/index.
 | Truth | Supported for skills | the documentation source is one MCP server; Elastic's is the default |
 | Cost | Supported | |
 | Reliability | Reliability supported | no prompt variants, no held-out tasks |
-| Drift | Partial | facts and a baseline of them are kept (see [Drift](../evaluate/durability/drift.md)); still missing: more than two arms compared, arms that vary the server, model or agent, and a trend over stored runs |
+| Drift | Supported | |
 
 ## Roadmap
 
@@ -30,8 +30,6 @@ In the order that adds the most confidence that a skill or tool is useful and do
    returned.
 6. **Freshness of an MCP server:** the same check, with claims taken from the server's tool descriptions.
 7. **Robustness:** prompt variants per scenario, a held-out set, and a train and validation split for tuning a skill's description.
-8. **Comparing several versions at once:** every arm against a named baseline in one table, arms that vary the server, model or
-   agent, one command for several agents, and a trend over stored runs.
 9. **Trust in the eval:** judge calibration, a sample for human review, and a check that a suite fails against a deliberately
     broken skill.
 10. **`silk draft` for MCP servers**, and parity across agents (conversations beyond Claude,

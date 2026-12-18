@@ -135,7 +135,7 @@ public static partial class SuiteLoader
 		if (root["arms"].AsMap("arms") is { } armMap)
 		{
 			foreach (var (armName, node) in armMap.Entries)
-				arms[armName] = new ArmSpec(node.AsMap($"arms.{armName}")?["skills"].AsStringList($"arms.{armName}.skills") ?? []);
+				arms[armName] = ReadArm(armName, node.AsMap($"arms.{armName}"));
 		}
 
 		if (root["bundle"].AsMap("bundle") is { } bundleMap)
@@ -150,6 +150,9 @@ public static partial class SuiteLoader
 		var model = root["model"].AsString("model");
 		if (model is not null && string.IsNullOrWhiteSpace(model))
 			throw new FormatException("model is empty; name a model or remove the key.");
+		var baseline = root["baseline"].AsString("baseline")?.Trim();
+		if (baseline is not null && !arms.ContainsKey(baseline))
+			throw new FormatException($"baseline '{baseline}' is not an arm; the suite has {(arms.Count == 0 ? "none" : string.Join(", ", arms.Keys))}.");
 
 		return new Suite(
 			name,
@@ -164,7 +167,8 @@ public static partial class SuiteLoader
 			arms,
 			docker,
 			model?.Trim(),
-			ReadSimulator(root["simulator"])
+			ReadSimulator(root["simulator"]),
+			baseline
 		);
 	}
 
@@ -234,6 +238,26 @@ public static partial class SuiteLoader
 		if (env.Any(e => e.Contains('=', StringComparison.Ordinal)))
 			throw new FormatException("sandbox.docker.env lists variable names only: a value written here would end up in the suite file.");
 		return new DockerSpec(image, env, docker["network"].AsString("sandbox.docker.network"));
+	}
+
+	private static ArmSpec ReadArm(string armName, YamlMap? map)
+	{
+		var what = $"arms.{armName}";
+		List<McpServerSpec>? mcp = null;
+		if (map?["mcp"].AsMap($"{what}.mcp") is { } servers)
+		{
+			mcp = [];
+			foreach (var (serverName, node) in servers.Entries)
+				mcp.Add(ReadServer(serverName, node.AsMap($"{what}.mcp.{serverName}") ?? throw new FormatException($"{what}.mcp.{serverName} is empty.")));
+		}
+
+		var model = map?["model"].AsString($"{what}.model");
+		if (model is not null && string.IsNullOrWhiteSpace(model))
+			throw new FormatException($"{what}.model is empty; name a model or remove the key.");
+		var agent = map?["agent"].AsString($"{what}.agent");
+		if (agent is not null && string.IsNullOrWhiteSpace(agent))
+			throw new FormatException($"{what}.agent is empty; name an agent or remove the key.");
+		return new ArmSpec(map?["skills"].AsStringList($"{what}.skills") ?? [], mcp, model?.Trim(), agent?.Trim());
 	}
 
 	private static McpServerSpec ReadServer(string name, YamlMap map)

@@ -213,7 +213,10 @@ public sealed record DockerSpec(string Image, IReadOnlyList<string> Env, string?
 
 /// <summary>One named variant of the setup a suite runs its scenarios in, compared with the others.</summary>
 /// <param name="Skills">The skill folders the agent gets in this arm, relative to the suite file. They replace the suite's own.</param>
-public sealed record ArmSpec(IReadOnlyList<string> Skills);
+/// <param name="Mcp">The MCP servers the agent sees in this arm, replacing the suite's (an empty list means none); null keeps the suite's.</param>
+/// <param name="Model">The model the agent uses in this arm, or null for the suite's (or <c>--agent-model</c>).</param>
+/// <param name="Agent">The agent CLI that runs this arm, or null for the one <c>silk run</c> was given.</param>
+public sealed record ArmSpec(IReadOnlyList<string> Skills, IReadOnlyList<McpServerSpec>? Mcp = null, string? Model = null, string? Agent = null);
 
 /// <summary>A suite file: the environment the agent gets and the scenarios to run in it.</summary>
 /// <param name="Name">The suite's name.</param>
@@ -229,6 +232,7 @@ public sealed record ArmSpec(IReadOnlyList<string> Skills);
 /// <param name="Arms">Named variants of the skills given, to compare the same scenarios with and without a skill. Each arm replaces <paramref name="Skills"/>.</param>
 /// <param name="Model">The model the agent under test uses, or null for the agent's own default. <c>silk run --agent-model</c> overrides it.</param>
 /// <param name="Simulator">The model that plays the user in conversation scenarios, or null for the judge's.</param>
+/// <param name="Baseline">The arm every other arm is compared with, or null for the first arm.</param>
 public sealed record Suite(
 	string Name,
 	IReadOnlyList<McpServerSpec> Mcp,
@@ -242,7 +246,8 @@ public sealed record Suite(
 	IReadOnlyDictionary<string, ArmSpec>? Arms = null,
 	DockerSpec? Docker = null,
 	string? Model = null,
-	SimulatorSpec? Simulator = null
+	SimulatorSpec? Simulator = null,
+	string? Baseline = null
 )
 {
 	/// <summary>Every skill name the suite can give an agent, across all arms.</summary>
