@@ -429,6 +429,26 @@ says it waits for the same copy.
   RID matrix on the arm runners, `dnx`, the macOS job, trusted publishing. Those need the repository's settings below.
 - **Settings only the owner can make:** a nuget.org trusted publishing policy for `ci.yml` with an empty environment, the `NUGET_USER`
   secret (an org secret, set), and the `ci` / `feature` / `breaking` ... labels pr-labels expects.
+- **npm packages (`@nullean/silk`)**, as judy ships them: one `@nullean/silk-<platform>` package per native binary and a launcher,
+  `@nullean/silk`, that lists them as optional dependencies. `aot-pack` keeps the raw binary as `binary-cli-<rid>`; `npm-pack`
+  stamps the root `.nupkg`'s version, so npm and NuGet agree.
+  - **Shared composite actions** (`nullean/.github` npm-pack, npm-smoke, npm-publish, pinned to one commit) instead of a copy of
+    judy's script: judy, silk and mermaider pack the same way, and a composite action runs in the caller's job, so the OIDC token
+    names `ci.yml`, which is what npm's trusted publisher checks.
+  - **The release job names no environment**, as for nuget.org. The npm trusted publisher for each of the six packages is created
+    with `--repo nullean/silk --file ci.yml` and no `--env`.
+  - **A push run packs four platforms, a release five** (`require-all` only on a release), because osx-arm64 builds only on a
+    release. The push launcher lists four optional dependencies, and those tarballs are never published.
+  - **`npm-smoke` runs on linux and windows only, and not on a release**, exactly as `tool-smoke`; it is outside the release gate.
+    No macOS leg: the darwin package exists only in a release run, which runs no smoke test, and a macOS job on every push is what
+    this workflow avoids. The darwin package was checked by hand instead (below).
+  - **Known gap: the launcher does not forward SIGTERM or SIGINT** (the shared action's launcher, v1.7.0). Ctrl-C reaches the whole
+    process group, so it works. Killing the node process alone can leave silk, and the agent CLIs and MCP servers it started,
+    running. A fix belongs in the shared launcher, not here.
+  - **Verified locally:** an osx-arm64 AOT binary packed with the shared `pack.sh`, installed with the launcher into a fresh
+    project, passed `build/smoke-cli.sh node <launcher>`. **Not verified until a release run:** the OIDC publish, and the darwin
+    package from CI.
+  - **Owner steps:** publish the six packages once by hand, `npm trust github` for each, then set the variable `NPM_PUBLISH` to `true`.
 
 ## Documentation site
 

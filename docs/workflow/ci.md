@@ -113,5 +113,5 @@ jobs:
 - **Pin the versions** of the agent CLI and of silk: an eval result is only comparable to another run of the same versions.
 
 :::{note}
-Install the tool in a job with `dotnet tool install -g Nullean.Silk.Cli` (`--junit` and the GitHub Actions output need 0.1.0 or later).
+Install the tool in a job with `dotnet tool install -g Nullean.Silk.Cli`, or with `npm install -g @nullean/silk` where the job has Node but no .NET (`--junit` and the GitHub Actions output need 0.1.0 or later).
 :::
