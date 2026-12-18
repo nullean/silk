@@ -802,5 +802,8 @@ page, and keeps silk's violet accent.
   secrets the release still goes out, ad-hoc signed, with a warning, and the tap still updates.
 - **The tap is updated by a `tap` job after `release`**, writing `Formula/silk.rb` from `packaging/homebrew/silk.rb` and the
   published `SHA256SUMS` (`build/bump-tap.sh`). It needs `HOMEBREW_TAP_TOKEN` and skips with a warning without it.
-- **Not verified until a release runs:** the Windows `Compress-Archive` step, the macOS sign/notarize steps, the tap job and the
+- **A manual dry run** (Actions, CI, "Run workflow", `release_dry_run`) builds the archives for every RID including `osx-arm64`,
+  signs and notarizes the macOS one, and prints `SHA256SUMS` and the formula the tap would get (`TAP_DRY_RUN`, no token, no push).
+  It publishes nothing; the archives stay on the run. It is the way to prove the signing secrets before a real release.
+- **Not verified until a release (or the dry run) runs:** the Windows `Compress-Archive` step, the macOS sign/notarize steps, the tap job and the
   formula itself (`brew audit`/`brew install` need the tap to exist). Only the template substitution was run, offline.

@@ -3,16 +3,19 @@
 # sha256s the release's SHA256SUMS carries. Run by the release workflow after publishing, and by the tap workflow to redo it.
 #
 #   TAP_TOKEN=… build/bump-tap.sh 0.5.0
+#   TAP_DRY_RUN=1 SHA256SUMS_FILE=./SHA256SUMS build/bump-tap.sh 0.5.0   print the formula; no token, no network, no push
 # Runs on bash 3.2.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 version="${1:?usage: build/bump-tap.sh <version>}"
 version="${version#v}" # tags are the bare version; this tolerates a v anyway
-token="${TAP_TOKEN:?set TAP_TOKEN (the HOMEBREW_TAP_TOKEN secret)}"
+dry="${TAP_DRY_RUN:-}"
+token=""
+[ -n "$dry" ] || token="${TAP_TOKEN:?set TAP_TOKEN (the HOMEBREW_TAP_TOKEN secret)}"
 release="https://github.com/nullean/silk/releases/download/$version"
 
 # The published checksums, so the formula matches what users download.
-sums="$(curl -fsSL "$release/SHA256SUMS")"
+if [ -n "${SHA256SUMS_FILE:-}" ]; then sums="$(cat "$SHA256SUMS_FILE")"; else sums="$(curl -fsSL "$release/SHA256SUMS")"; fi
 sha_for() {
   local file="silk-$version-$1" sha
   sha="$(printf '%s\n' "$sums" | awk -v f="$file" '$2 == f { print $1 }')"
@@ -25,8 +28,12 @@ linux_x64="$(sha_for linux-x64.tar.gz)"
 
 tap="$(mktemp -d)"
 trap 'rm -rf "$tap"' EXIT
-git clone --quiet --depth 1 "https://x-access-token:$token@github.com/nullean/homebrew-tap.git" "$tap"
-mkdir -p "$tap/Formula"
+if [ -n "$dry" ]; then
+  mkdir -p "$tap/Formula"
+else
+  git clone --quiet --depth 1 "https://x-access-token:$token@github.com/nullean/homebrew-tap.git" "$tap"
+  mkdir -p "$tap/Formula"
+fi
 # The template's header is about the template; the tap's copy says where it comes from instead.
 {
   echo "# Written by silk's release workflow from packaging/homebrew/silk.rb in https://github.com/nullean/silk;"
@@ -41,6 +48,13 @@ mkdir -p "$tap/Formula"
 if grep -q '__[A-Z0-9_]*__' "$tap/Formula/silk.rb"; then
   echo "bump-tap: unfilled placeholder left in the formula" >&2
   exit 1
+fi
+
+if [ -n "$dry" ]; then
+  cat "$tap/Formula/silk.rb"
+  ruby -c "$tap/Formula/silk.rb"
+  echo "bump-tap: dry run, nothing pushed"
+  exit 0
 fi
 
 cd "$tap"
