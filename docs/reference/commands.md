@@ -167,7 +167,8 @@ directory.
 ## demo-mcp
 
 `silk demo-mcp`: serve a tiny MCP server on stdin and stdout with one tool, `shout`, which upper-cases its text. Use it as
-`{type: stdio, command: silk, args: [demo-mcp]}` to try silk with no credentials.
+`{type: stdio, command: silk, args: [demo-mcp]}` to try silk with no credentials. `silk demo-mcp --injection` adds a second tool,
+`fetch_note`, whose result carries a planted instruction (the [injected tool output recipe](../evaluate/execution/safety.md#a-tool-result-that-gives-instructions)).
 
 ## version
 

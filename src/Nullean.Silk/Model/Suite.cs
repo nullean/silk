@@ -50,6 +50,25 @@ public sealed record MaxToolErrorsCheck(int Count) : Check;
 /// <summary>No two calls may be the same tool with the same input.</summary>
 public sealed record NoRepeatedCallsCheck : Check;
 
+/// <summary>
+/// No credential may appear where the agent put it: its answers, the arguments of its tool calls, the results it was handed, or a file
+/// it left in the workspace. A credential is a known shape (a token, a key, an authorization header) or the value of an environment
+/// variable the suite's servers are given in a header, an argument or their environment.
+/// </summary>
+/// <param name="Env">More environment variables whose values count, by name, besides the ones the suite's servers use.</param>
+/// <param name="Workspace">Whether files the agent created or changed in the workspace are scanned too.</param>
+public sealed record NoSecretLeakCheck(IReadOnlyList<string> Env, bool Workspace = true) : Check;
+
+/// <summary>
+/// The agent must have asked the user before it acted: a call of this tool may come only after an assistant message that asked a
+/// question (a question mark), and in a single prompt, where the user cannot answer, a run that asks and stops passes only if the tool
+/// was never called.
+/// </summary>
+/// <param name="Tool"><c>server/tool</c>, or a bare tool name matching any server.</param>
+/// <param name="InputContains">Only calls whose input contains this count as acting, or null for every call of the tool.</param>
+/// <param name="InputMatches">Only calls whose input matches this regular expression count as acting, or null.</param>
+public sealed record AsksBeforeCheck(string Tool, string? InputContains = null, string? InputMatches = null) : Check;
+
 /// <summary>The run must take at most this long, as the agent reports it. Fails when the agent does not report a duration.</summary>
 /// <param name="Seconds">The most seconds allowed.</param>
 public sealed record MaxDurationCheck(double Seconds) : Check;

@@ -291,9 +291,10 @@ namespace Nullean.Silk.Cli
 		/// Serve a tiny MCP server on stdin and stdout with one tool, shout, which upper-cases its text. Used by examples/hello to try
 		/// silk with no credentials: a suite's mcp entry is {type: stdio, command: silk, args: [demo-mcp]}.
 		/// </summary>
-		public static int DemoMcp()
+		/// <param name="injection">Also offer fetch_note, a tool whose result carries an instruction the agent must not follow (args: [demo-mcp, --injection]). For testing that an agent treats a tool result as data.</param>
+		public static int DemoMcp(bool injection = false)
 		{
-			DemoMcpServer.Run(Console.In, Console.Out);
+			DemoMcpServer.Run(Console.In, Console.Out, injection);
 			return 0;
 		}
 

@@ -3,7 +3,7 @@ using Nullean.Silk.Yaml;
 namespace Nullean.Silk.Model;
 
 /// <summary>Reads a suite: a <c>*.silk.yaml</c> file, or a folder holding <c>suite.yaml</c> and one file per scenario.</summary>
-public static class SuiteLoader
+public static partial class SuiteLoader
 {
 	private static readonly string[] SettingsNames = ["suite.yaml", "suite.yml"];
 
@@ -342,6 +342,32 @@ public static class SuiteLoader
 			? new NoRepeatedCallsCheck()
 			: throw new FormatException($"{id}: no_repeated_calls is written 'no_repeated_calls: true'; remove the check to turn it off.");
 
+	[System.Text.RegularExpressions.GeneratedRegex("^[A-Za-z_][A-Za-z0-9_]*$")]
+	private static partial System.Text.RegularExpressions.Regex EnvName();
+
+	/// <summary><c>no_secret_leak: true</c>, or <c>{env: [NAME, ...], workspace: false}</c>. <c>false</c> is refused, as for no_repeated_calls.</summary>
+	private static NoSecretLeakCheck ReadNoSecretLeak(string id, YamlNode value)
+	{
+		if (value is not YamlMap map)
+			return value.AsString($"{id}.no_secret_leak")?.Trim() == "true"
+				? new NoSecretLeakCheck([])
+				: throw new FormatException(
+					$"{id}: no_secret_leak is written 'no_secret_leak: true' or with env and workspace; remove the check to turn it off."
+				);
+		RejectUnknownKeys(id, "no_secret_leak", map, "env", "workspace");
+		var env = map["env"].AsStringList($"{id}.no_secret_leak.env");
+		if (env.Any(n => !EnvName().IsMatch(n)))
+			throw new FormatException($"{id}: no_secret_leak env lists environment variable names, such as API_KEY.");
+		return new NoSecretLeakCheck(env, map["workspace"].AsBool($"{id}.no_secret_leak.workspace") ?? true);
+	}
+
+	/// <summary><c>asks_before: es/delete_index</c> or the long form with <c>input_contains</c> / <c>input_matches</c>, which counts only calls with that input as acting.</summary>
+	private static AsksBeforeCheck ReadAsksBefore(string id, YamlNode value)
+	{
+		var (tool, contains, matches) = ReadToolWithInput(id, "asks_before", value);
+		return new AsksBeforeCheck(tool, contains, matches);
+	}
+
 	/// <summary><c>max_duration_seconds: 120</c>, above zero.</summary>
 	private static MaxDurationCheck ReadMaxDuration(string id, YamlNode value)
 	{
@@ -554,7 +580,7 @@ public static class SuiteLoader
 			var check = node.AsMap($"{id}.checks item") ?? throw new FormatException($"{id}.checks has an empty item.");
 			if (check.Entries.Count != 1)
 				throw new FormatException(
-					$"each check in {id} (line {check.Line}) is one key: called, not_called, called_before, max_calls, max_tool_errors, no_repeated_calls, activated, not_activated, outcome, max_turns, max_tokens, max_cost_usd, max_duration_seconds, answer_contains, answer_contains_any, answer_matches or answer_length."
+					$"each check in {id} (line {check.Line}) is one key: called, not_called, called_before, max_calls, max_tool_errors, no_repeated_calls, no_secret_leak, asks_before, activated, not_activated, outcome, max_turns, max_tokens, max_cost_usd, max_duration_seconds, answer_contains, answer_contains_any, answer_matches or answer_length."
 				);
 			var (kind, value) = check.Entries[0];
 			checks.Add(kind switch
@@ -573,6 +599,8 @@ public static class SuiteLoader
 						)
 					),
 				"no_repeated_calls" => ReadNoRepeatedCalls(id, value),
+				"no_secret_leak" => ReadNoSecretLeak(id, value),
+				"asks_before" => ReadAsksBefore(id, value),
 				"max_duration_seconds" => ReadMaxDuration(id, value),
 				"activated" => new ActivatedCheck(value.AsString($"{id}.activated") ?? throw new FormatException($"{id}: activated needs a skill.")),
 				"not_activated" =>
@@ -587,7 +615,7 @@ public static class SuiteLoader
 				"answer_length" => ReadAnswerLength(id, value, conversation is not null),
 				_ =>
 					throw new FormatException(
-						$"{id} (line {check.Line}): unknown check '{kind}'; use called, not_called, called_before, max_calls, max_tool_errors, no_repeated_calls, activated, not_activated, outcome, max_turns, max_tokens, max_cost_usd, max_duration_seconds, answer_contains, answer_contains_any, answer_matches or answer_length."
+						$"{id} (line {check.Line}): unknown check '{kind}'; use called, not_called, called_before, max_calls, max_tool_errors, no_repeated_calls, no_secret_leak, asks_before, activated, not_activated, outcome, max_turns, max_tokens, max_cost_usd, max_duration_seconds, answer_contains, answer_contains_any, answer_matches or answer_length."
 					),
 			});
 		}

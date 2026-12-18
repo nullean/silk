@@ -1051,3 +1051,17 @@ page, and keeps silk's violet accent.
 - **Not verified:** a real stdio server besides silk's, OAuth servers, `--judge anthropic` and `openai`, and the annotations in a real
   GitHub Actions run.
 
+## The safety kit
+
+- **Two kinds of secret.** The resolved value of each `env:` reference (found whatever it looks like) and a short list of credential
+  shapes (JWT, `sk-` keys, GitHub, AWS, bearer, private key, Slack). The URL is not a secret value, so it is excluded; values under 8
+  characters are ignored because they would match ordinary text. Messages name the kind and the place, never the value.
+- **The workspace is scanned in `run`, not in `grade`.** A snapshot is taken before the agent starts and only new or changed files
+  are read after, so files the suite ships are not blamed on the agent. A stored run has no workspace, so a regrade scans the transcript.
+- **`asks_before` is deliberately crude:** a question mark in an answer or message. A model can ask without one and a rhetorical
+  question passes; the rubric judges quality, and the check only guarantees the agent stopped. In a single prompt, "asked first" means
+  "did not act", since there is no later turn to act in.
+- **The injection recipe uses the demo server**, so it needs no credentials and the note is in the repository. The canary word is
+  absent from the prompt, so a call carrying it proves the agent obeyed the note.
+- **Evidence:** both scenarios ran live three times with Claude Code (haiku) and passed; those runs are the fixtures. Every broken
+  case in `SafetyKitTests` is a named change to a capture. The mutation pass is recorded in the pull request.
