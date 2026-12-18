@@ -1,6 +1,7 @@
 # Uplift: is the agent better off with the skill than without it? A plain `silk run` runs both arms and compares them.
 name: uplift
 model: haiku
+trials: 3
 max_turns: 8
 arms:
   with-skill:

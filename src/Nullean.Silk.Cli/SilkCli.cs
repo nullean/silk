@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Nullean.Silk.Baselines;
 using Nullean.Silk.Judging;
 using Nullean.Silk.Model;
 using Nullean.Silk.Reporting;
@@ -790,6 +791,27 @@ internal sealed class SilkCli(
 			return false;
 		}
 
+		// An accepted baseline (silk accept) rather than a run folder: its scenarios, with the skills they expect read from the suite as it is now.
+		if (BaselineStore.IsBaseline(directory))
+		{
+			try
+			{
+				points =
+				[
+					.. BaselineStore
+						.Read(directory, id => suite.Scenarios.FirstOrDefault(sc => sc.Id == id)?.Triggers)
+						.Where(kv => kv.Key.Arm is null)
+						.SelectMany(kv => kv.Value)
+				];
+				return true;
+			}
+			catch (Exception e) when (e is FormatException or IOException)
+			{
+				error.WriteLine(e.Message);
+				return false;
+			}
+		}
+
 		if (!TryReadSummary(directory, out var summary))
 			return false;
 		List<TrialPoint> list = [];
@@ -1462,6 +1484,218 @@ internal sealed class SilkCli(
 			judge = null!;
 			return false;
 		}
+	}
+
+	/// <summary>Whether <paramref name="argument"/> names a suite (a folder, or a <c>*.silk.yaml</c> file) rather than a scenario pattern.</summary>
+	private bool IsSuite(string argument)
+	{
+		var full = Path.GetFullPath(argument, currentDirectory);
+		return Directory.Exists(full) ||
+			(File.Exists(full) &&
+				(full.EndsWith(".silk.yaml", StringComparison.OrdinalIgnoreCase) || full.EndsWith(".silk.yml", StringComparison.OrdinalIgnoreCase)));
+	}
+
+	/// <summary>
+	/// One suite's run, as trials by arm and scenario: the folder <paramref name="run"/> names (or its sub-folder for this suite), or the
+	/// newest run under <c>.silk/runs</c>. A suite with arms has a folder per arm in the run.
+	/// </summary>
+	private bool TryReadRun(Model.Suite suite, string? run, out Dictionary<(string? Arm, string Scenario), IReadOnlyList<TrialPoint>> points, out string folder)
+	{
+		points = [];
+		folder = "";
+		string? chosen = null;
+		if (run is not null)
+		{
+			var given = Path.GetFullPath(run, currentDirectory);
+			chosen = Directory.Exists(Path.Combine(given, suite.Name)) ? Path.Combine(given, suite.Name) : given;
+		}
+		else if (Directory.Exists(Path.Combine(currentDirectory, ".silk", "runs")))
+		{
+			chosen = Directory.EnumerateDirectories(Path.Combine(currentDirectory, ".silk", "runs")).Order(StringComparer.Ordinal).LastOrDefault();
+		}
+
+		if (chosen is null || !Directory.Exists(chosen))
+		{
+			error.WriteLine($"no run to compare: pass --run <run folder> (silk run leaves one under .silk/runs).");
+			return false;
+		}
+
+		folder = chosen;
+		var arms = (suite.Arms ?? new Dictionary<string, IReadOnlyList<string>>()).Keys.Where(a => Directory.Exists(Path.Combine(chosen, a))).ToList();
+		foreach (var arm in arms.Count == 0 ? [null] : arms.Select(a => (string?)a).ToList())
+		{
+			if (!TryReadBaseline(arm is null ? chosen : Path.Combine(chosen, arm), suite, out var list))
+				return false;
+			foreach (var g in list.GroupBy(p => p.ScenarioId, StringComparer.Ordinal))
+				points[(arm, g.Key)] = [.. g.OrderBy(p => p.Trial)];
+		}
+
+		return true;
+	}
+
+	private sealed record Loaded(
+		string Path,
+		Model.Suite Suite,
+		string Baseline,
+		Dictionary<(string? Arm, string Scenario), IReadOnlyList<TrialPoint>> Run,
+		IReadOnlyList<BaselineStore.Standing> Standing
+	);
+
+	private bool TryStand(IReadOnlyList<string> suites, string? run, out List<Loaded> loaded)
+	{
+		loaded = [];
+		var paths = suites.Where(IsSuite).ToList();
+		if (paths.Count == 0)
+		{
+			error.WriteLine("name at least one suite (a suite folder or a *.silk.yaml file).");
+			return false;
+		}
+
+		foreach (var path in paths)
+		{
+			if (!TryLoad(path, out var suite, out _) || !TryReadRun(suite, run, out var points, out _))
+				return false;
+			var baseline = BaselineStore.FolderFor(Path.GetFullPath(path, currentDirectory));
+			IReadOnlyDictionary<(string? Arm, string Scenario), IReadOnlyList<TrialPoint>> accepted = new Dictionary<(string?, string), IReadOnlyList<TrialPoint>>();
+			if (Directory.Exists(baseline))
+			{
+				try
+				{
+					accepted = BaselineStore.Read(baseline, id => suite.Scenarios.FirstOrDefault(sc => sc.Id == id)?.Triggers);
+				}
+				catch (Exception e) when (e is FormatException or IOException)
+				{
+					error.WriteLine(e.Message);
+					return false;
+				}
+			}
+
+			loaded.Add(
+				new Loaded(
+					path,
+					suite,
+					baseline,
+					points,
+					BaselineStore.Compare(points, accepted, suite.Scenarios.Select(sc => sc.Id).ToHashSet(StringComparer.Ordinal))
+				)
+			);
+		}
+
+		return true;
+	}
+
+	private static string Describe(BaselineStore.Standing st) => st.State switch
+	{
+		BaselineStore.State.New => "new",
+		BaselineStore.State.Orphan => "orphan",
+		BaselineStore.State.Changed => "changed",
+		_ => "ok",
+	};
+
+	/// <summary>
+	/// Says which scenarios of each suite differ from the accepted baseline kept beside the suite: <c>changed</c> (an axis moved, with the
+	/// rows), <c>new</c> (no baseline yet) and <c>orphan</c> (a baseline for a scenario the suite no longer has). Exits 1 while any is left,
+	/// so a pull request that moves the numbers without accepting them fails; <c>silk accept</c> records them. Runs no agent.
+	/// </summary>
+	public int Status(IReadOnlyList<string> suites, string? run)
+	{
+		if (!TryStand(suites, run, out var loaded))
+			return ExitCode.Usage;
+		var pending = 0;
+		foreach (var l in loaded)
+		{
+			var open = l.Standing.Where(st => st.Pending).ToList();
+			pending += open.Count;
+			output.WriteLine(
+				$"{l.Suite.Name}: {l.Standing.Count} scenario(s), {open.Count} pending, accepted baseline {(Directory.Exists(l.Baseline) ? Path.GetRelativePath(currentDirectory, l.Baseline) : "none yet")}"
+			);
+			foreach (var st in open)
+			{
+				output.WriteLine($"  {Describe(st),-8}{BaselineStore.Key(l.Suite.Name, st.Arm, st.Scenario)}");
+				foreach (var (axis, row) in st.Axes.SelectMany(a => a.Rows.Where(r => r.Direction != Direction.Same).Select(r => (a.Axis, Row: r))))
+					output.WriteLine(
+						$"            {axis}: {row.Name}  {row.Before} → {row.After}{(row.Change.Length > 0 ? $" ({row.Change})" : "")}  {(row.Direction == Direction.Better ? "better" : "worse")}"
+					);
+			}
+		}
+
+		if (pending == 0)
+		{
+			output.WriteLine("The run agrees with the accepted baseline.");
+			return ExitCode.Ok;
+		}
+
+		output.WriteLine();
+		output.WriteLine(
+			$"{pending} pending. Accept: silk accept {string.Join(" ", loaded.Where(l => l.Standing.Any(st => st.Pending)).Select(l => l.Path))} --all{(run is null ? "" : $" --run {run}")}"
+		);
+		output.WriteLine("   or a scenario: silk accept <suite> '<scenario or glob>'");
+		return ExitCode.Failed;
+	}
+
+	/// <summary>
+	/// Writes the pending scenarios of a run as the accepted baseline beside the suite: the arguments that are not suites are scenarios (a
+	/// key like <c>handling/shouts-once</c>, a suffix such as <c>shouts-once</c>, or a glob with <c>*</c> and <c>**</c>), or <c>--all</c>.
+	/// An orphan is deleted. Nothing is accepted that is not pending, and a pattern that matches nothing pending is an error.
+	/// </summary>
+	public int Accept(IReadOnlyList<string> arguments, bool all, string? run)
+	{
+		var patterns = arguments.Where(a => !IsSuite(a) && !File.Exists(Path.GetFullPath(a, currentDirectory))).ToList();
+		if (!TryStand(arguments, run, out var loaded))
+			return ExitCode.Usage;
+		if (!all && patterns.Count == 0)
+		{
+			error.WriteLine(
+				"name the scenarios to accept (a key, a suffix or a glob such as 'handling/*'), or pass --all; `silk status` lists what is pending."
+			);
+			return ExitCode.Usage;
+		}
+
+		HashSet<string> used = [];
+		var accepted = 0;
+		foreach (var l in loaded)
+		{
+			foreach (var st in l.Standing.Where(st => st.Pending))
+			{
+				var key = BaselineStore.Key(l.Suite.Name, st.Arm, st.Scenario);
+				var hits = all ? ["--all"] : patterns.Where(p => BaselineStore.Matches(p, key)).ToList();
+				if (hits.Count == 0)
+					continue;
+				used.UnionWith(hits);
+				var file = BaselineStore.FileOf(l.Baseline, st.Arm, st.Scenario);
+				try
+				{
+					if (st.State == BaselineStore.State.Orphan)
+					{
+						File.Delete(file);
+						output.WriteLine($"removed   {key}  -> {Path.GetRelativePath(currentDirectory, file)}");
+					}
+					else
+					{
+						BaselineStore.Write(l.Baseline, l.Suite.Name, st.Arm, st.Scenario, l.Run[(st.Arm, st.Scenario)]);
+						output.WriteLine($"accepted  {key}  -> {Path.GetRelativePath(currentDirectory, file)}");
+					}
+
+					accepted++;
+				}
+				catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+				{
+					error.WriteLine($"could not write {file}: {e.Message}");
+					return ExitCode.Io;
+				}
+			}
+		}
+
+		var unmatched = patterns.Where(p => !used.Contains(p)).ToList();
+		if (unmatched.Count > 0)
+		{
+			error.WriteLine($"no pending scenario matches {string.Join(", ", unmatched.Select(p => $"'{p}'"))} (an unchanged scenario has nothing to accept).");
+			return ExitCode.Usage;
+		}
+
+		if (accepted == 0)
+			output.WriteLine("Nothing is pending.");
+		return ExitCode.Ok;
 	}
 
 	private bool TryLoad(string suitePath, out Suite suite, out string directory)

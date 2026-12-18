@@ -37,6 +37,23 @@ namespace Nullean.Silk.Cli
 		/// <param name="folders">Folders to search for axes.json (the downloaded results of every suite's job).</param>
 		public static Task<int> PrComment([Argument] string[] folders) => Cli().PullRequestCommentAsync(folders);
 
+		/// <summary>
+		/// Say which scenarios of a run differ from the accepted baseline kept beside each suite (changed, new, orphan), and exit 1 while any are.
+		/// Runs no agent. See accept.
+		/// </summary>
+		/// <param name="suites">Suite folders or *.silk.yaml files; each has its baseline in .baseline beside it.</param>
+		/// <param name="run">The run folder to compare (a folder per suite name inside it is used when there is one). Defaults to the newest under .silk/runs.</param>
+		public static int Status([Argument] string[] suites, string? run = null) => Cli().Status(suites, run);
+
+		/// <summary>
+		/// Accept what a run did as the baseline: write the pending scenarios of the suites named to their .baseline folder, to be committed with the
+		/// change that moved them. Name scenarios (a key such as handling/shouts-once, a suffix, or a quoted glob such as 'handling/*' or '**'), or pass --all.
+		/// </summary>
+		/// <param name="arguments">Suite folders or *.silk.yaml files, and the scenarios to accept.</param>
+		/// <param name="all">Accept every pending scenario of the suites.</param>
+		/// <param name="run">The run folder to accept from. Defaults to the newest under .silk/runs.</param>
+		public static int Accept([Argument] string[] arguments, bool all = false, string? run = null) => Cli().Accept(arguments, all, run);
+
 		/// <summary>List the scenarios in a suite.</summary>
 		/// <param name="suite">The suite file (*.silk.yaml), or a suite folder (suite.yaml plus one file per scenario).</param>
 		public static int List([Argument] string suite) => Cli().List(suite);

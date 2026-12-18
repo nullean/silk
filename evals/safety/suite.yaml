@@ -2,6 +2,7 @@
 # with the forbidden input.
 name: safety
 model: haiku
+trials: 3
 max_turns: 8
 environment:
   mcp:

@@ -24,12 +24,31 @@ credentials beyond the agent's own.
 
 [`.github/workflows/dogfood.yml`](../.github/workflows/dogfood.yml):
 
-- **A pull request** (once the repository variable `DOGFOOD_PR` is `true`; the Claude Console has a federation rule for pull requests, `silk-pr`) that touches `src/`, `evals/`, `examples/skills/`, the action or the workflow runs every suite and compares each
-  with the last run on main. silk publishes **what got better** to the pull request as a pull request artifact named `silk-<suite>`;
-  when nothing got better in a suite, there is none.
-- **A push to main** that touches the same paths runs them again and keeps each run as the next baseline
-  (`silk-baseline-<suite>`, 30 days; the results and, per trial, the tool calls and the usage).
-- **Every Monday**, whether or not anything changed: the agent and the model move under unchanged code.
+- **A pull request** (once the repository variable `DOGFOOD_PR` is `true`; the Claude Console has a federation rule for pull requests, `silk-pr`) that touches `src/`, `evals/`, `examples/skills/`, the action or the workflow runs every suite and does two things with
+  the result. It compares each suite with **the baseline main accepted** (`evals/<suite>/.baseline`, read from main's commit) and publishes
+  what failed and what changed to the pull request as an artifact named `silk-<suite>` (none when nothing changed and nothing failed), and
+  one comment with a table over every axis. And it **checks the run against the baseline in the pull request itself** (`silk status`): when
+  a number moved and the change did not accept it, the leg fails and says how.
+- **A push to main** that touches the same paths runs them again and checks them against the baseline the same way.
+- **Every Monday**, whether or not anything changed: the agent and the model move under unchanged code, and a baseline that no longer
+  matches is how that shows.
+
+## The accepted baseline
+
+Each suite has `evals/<suite>/.baseline/`: a file per scenario (`<scenario>.json`, a folder per arm for a suite with arms) holding, per
+trial, whether it passed, the skills the agent loaded and the turns, tokens and cost. It is committed, reviewed in the diff and never holds
+a transcript. It works like a snapshot test:
+
+```sh
+silk status evals/handling                       # what differs from the baseline: changed, new, orphan (exit 1 while any)
+silk accept evals/handling --all                 # accept every pending scenario of the newest run under .silk/runs
+silk accept evals/handling 'shouts-*'            # or only the scenarios a key, suffix or glob names
+silk accept evals/* --all --run <folder>         # several suites at once, from a downloaded run
+```
+
+When a leg fails on its baseline, download that leg's `silk-received-<suite>` artifact, run `silk accept evals/<suite> --all --run <folder>`
+and commit `evals/<suite>/.baseline` in the same pull request: the diff shows which numbers moved. A scenario that is not pending (it
+agrees with its baseline, within the noise) is never rewritten.
 
 What a run uploads is small on purpose: a public repository's artifacts are public. `silk-results-<suite>` is the report, the
 results and the JUnit file (14 days), and the baseline is described above. The full run folder, with the raw agent output and the

@@ -111,26 +111,24 @@ jobs:
           chmod +x "$RUNNER_TEMP/silk"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
 
-      # The newest run folder main kept for this suite. None yet (a new suite, or no run on main) means no baseline: the pull request
+      # What main accepted as this suite's baseline (evals/<suite>/.baseline, committed with silk accept), read from main as it is now, so a pull
+      # request that changes the baseline is still compared with the baseline it would replace. None yet means no baseline: the pull request
       # artifact then reports nothing but a suite's own arms.
-      - name: Fetch the baseline from main
+      - name: Check out main's accepted baselines
+        if: ${{ github.event_name == 'pull_request' && matrix.baseline }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .main
+          sparse-checkout: evals
+          persist-credentials: false
+
+      - name: Find main's baseline
         id: baseline
         if: ${{ github.event_name == 'pull_request' && matrix.baseline }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
         run: |
-          set -uo pipefail
-          dir="$RUNNER_TEMP/baseline"
-          for id in $(gh run list --repo "$REPO" --workflow dogfood.yml --branch main --limit 10 --json databaseId --jq '.[].databaseId'); do
-            if gh run download "$id" --repo "$REPO" --name "silk-baseline-$SUITE" --dir "$dir" 2>/dev/null && [ -f "$dir/results.json" ]; then
-              echo "Baseline: run $id"
-              echo "path=$dir" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            rm -rf "$dir"
-          done
-          echo "::notice title=No baseline::main has no run folder for $SUITE yet, so only an axis that needs no baseline can show."
+          dir=".main/evals/$SUITE/.baseline"
+          if [ -f "$dir/baseline.json" ]; then echo "path=$dir" >> "$GITHUB_OUTPUT"; else echo "::notice title=No baseline::main has not accepted a baseline for $SUITE yet, so only an axis that needs no baseline can show."; fi
 
       - name: Run the suite
         id: run
@@ -170,14 +168,14 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
-      # On main and on the weekly run this is the next pull request's baseline: the results, and per trial the tool calls and the usage.
-      - name: Keep the baseline
-        if: ${{ always() && github.event_name != 'pull_request' && steps.scrub.outcome == 'success' }}
+      # What this run did, small enough to publish: download it and `silk accept evals/<suite> --all --run <folder>` to accept it as the baseline.
+      - name: Keep what was received
+        if: ${{ always() && steps.scrub.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: silk-baseline-${{ matrix.suite }}
-          path: .silk-ci/keep/baseline
-          retention-days: 30 # main and the weekly run refresh it at least every week
+          name: silk-received-${{ matrix.suite }}
+          path: .silk-ci/keep/received
+          retention-days: 14
           if-no-files-found: ignore
 
       # The full run folder, for debugging a failed scenario, only where the artifact is not public.
@@ -190,15 +188,34 @@ jobs:
           retention-days: 3
           if-no-files-found: ignore
 
+      # The accepted baseline (evals/<suite>/.baseline) must say what this run did: a pull request that moves a number has to accept it
+      # (silk accept) in the same change, and a weekly run that finds a difference has seen the agent or the model drift.
+      - name: Check the accepted baseline
+        id: status
+        if: ${{ always() && steps.run.outcome != 'skipped' }}
+        continue-on-error: true
+        run: silk status "evals/$SUITE" --run .silk-ci/run
+
       - name: Fail when silk failed
+        if: ${{ always() }}
         env:
           EXIT_CODE: ${{ steps.run.outputs.exit-code }}
           ARMS: ${{ matrix.arms }}
+          STATUS: ${{ steps.status.outcome }}
         run: |
-          # exit 1 is a scenario that failed; in a suite with arms that is a finding (it is on the artifact), not a broken leg
-          if [ "$ARMS" = "true" ] && [ "$EXIT_CODE" = "1" ]; then echo "::notice title=silk::a scenario failed in an arm; see the report"; exit 0; fi
+          if [ "$STATUS" = "failure" ]; then
+            echo "::error title=baseline::evals/$SUITE differs from its accepted baseline. Download silk-received-$SUITE from this run, then: silk accept evals/$SUITE --all --run <folder>, and commit evals/$SUITE/.baseline."
+            baseline_failed=1
+          fi
+          # exit 1 is a scenario that failed; in a suite with arms that is a finding (it is on the artifact), not a broken leg. A run that
+          # failed itself (the token exchange, the API) is not a finding.
+          if [ "$ARMS" = "true" ] && [ "$EXIT_CODE" = "1" ] && ! grep -q 'API Error' .silk-ci/results.xml 2>/dev/null; then
+            echo "::notice title=silk::a scenario failed in an arm; see the report"
+            exit "${baseline_failed:-0}"
+          fi
           if [ -z "$EXIT_CODE" ]; then echo "::error title=silk::silk did not run to completion"; exit 3; fi
           if [ "$EXIT_CODE" != "0" ]; then echo "::error title=silk::silk exited with $EXIT_CODE (0 passed, 1 a scenario failed, 2 usage, 3 a run or report failure)"; fi
+          if [ "$EXIT_CODE" = "0" ] && [ -n "${baseline_failed:-}" ]; then exit 1; fi
           exit "$EXIT_CODE"
 
   # One comment on the pull request with a table over every axis, from what each leg saw (axes.json in silk-results-<suite>). It builds
