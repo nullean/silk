@@ -321,7 +321,7 @@ jobs:
           echo "version $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - uses: nullean/.github/actions/npm-pack@7a92ddaed0b275bfcfcb5a4d7dfb52a6387eec83 # v1.7.0
+      - uses: nullean/.github/actions/npm-pack@6cc1a2323158b7d8ee4447d816c3fb0fa2b585ca # v1.8.0
         with:
           tool: silk
           binary: silk
@@ -371,7 +371,7 @@ jobs:
           name: npm-packages
           path: ${{ runner.temp }}/npm
 
-      - uses: nullean/.github/actions/npm-smoke@7a92ddaed0b275bfcfcb5a4d7dfb52a6387eec83 # v1.7.0
+      - uses: nullean/.github/actions/npm-smoke@6cc1a2323158b7d8ee4447d816c3fb0fa2b585ca # v1.8.0
         with:
           tool: silk
           packages-path: ${{ runner.temp }}/npm
@@ -459,7 +459,7 @@ jobs:
       # platform packages go first and the launcher last. A re-run skips a version that npm already has. Off until the
       # owner has created the six packages and their trusted publishers, then set the repository variable NPM_PUBLISH to
       # true. Without that, a release would push to nuget.org and then fail here.
-      - uses: nullean/.github/actions/npm-publish@7a92ddaed0b275bfcfcb5a4d7dfb52a6387eec83 # v1.7.0
+      - uses: nullean/.github/actions/npm-publish@6cc1a2323158b7d8ee4447d816c3fb0fa2b585ca # v1.8.0
         with:
           tool: silk
           packages-path: npm
