@@ -34,7 +34,7 @@ The full list of what is missing is on the [roadmap](../reference/roadmap.md).
 | Axis | Question | How silk knows | Status |
 |---|---|---|---|
 | **[Uplift](value/uplift.md)** | Is the agent better off with it than without it? | The same scenarios run in two [arms](value/uplift.md) (a skill, a server, or both on and off), compared with a paired randomization test; the pass rate split by whether the skill loaded | Supported: skills and MCP servers, as arms, with the pass rate split by whether the skill loaded. |
-| **[Truth](value/truth.md)** | Does what the skill says still match the documentation? | An agent checks each claim against a docs source; silk accepts a verdict only with a quote it finds in the source's answer. See [Docs freshness](value/truth.md). | Supported for skills |
+| **[Truth](value/truth.md)** | Does what the skill says still match the documentation? | An agent checks each claim against a docs source; silk accepts a verdict only with a quote it finds in the source's answer. See [Docs freshness](value/truth.md). | Supported |
 | **[Cost](value/cost.md)** | What does it cost in tokens, turns, dollars and time? | `max_turns`, `max_tokens`, `max_cost_usd`, `max_duration_seconds`, `max_definition_tokens` | Supported. |
 
 ## [Durability](durability/index.md)

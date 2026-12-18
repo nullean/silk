@@ -91,7 +91,7 @@ criterion before the suite is trusted. Exit 1 when the model's reply cannot be m
 
 ## freshness
 
-`silk freshness <skill>... [--agent claude] [--docs-url https://www.elastic.co/docs/_mcp/] [--output <folder>] [--max-turns 40] [--timeout-seconds 900] [--agent-model <model>] [--context <file>] [--accepted <file>] [--parallel <n>] [--sarif <file>] [--sarif-unverifiable] [--check-links elastic|all|none] [--patch <file>]`:
+`silk freshness <skill>... [--agent claude] [--docs-url https://www.elastic.co/docs/_mcp/] [--output <folder>] [--max-turns 40] [--timeout-seconds 900] [--agent-model <model>] [--context <file>] [--accepted <file>] [--parallel <n>] [--sarif <file>] [--sarif-unverifiable] [--check-links elastic|all|none] [--patch <file>] [--docs-source <file>]`:
 check whether what a skill tells an agent is still true according to the current Elastic documentation. An agent with the
 documentation MCP server (public, no credentials) reads a **copy** of the skill, as plain files rather than an activated skill and
 without its `tests/` folder, and reports one finding per claim it checked: endpoints, parameters, commands, names, limits.
@@ -104,6 +104,8 @@ be read), 3 when the agent run or the documentation server failed. One agent run
 `--context <file>` hands the agent guidance that, unlike the skill's files, it trusts: facts already known (`elastic es` is an alias of
 `elastic stack es`, an internal API the docs do not cover) and what not to report. It never replaces evidence: a verdict still needs
 a quote from a documentation result. A skill with no claims about product behavior (a purely procedural one) yields an empty report.
+
+`--docs-source <file>` checks against an OpenAPI document (JSON) or a JSON search endpoint instead of the documentation MCP server, which `--docs-url` names; `silk` serves it to the agent itself (see [docs-mcp](#docs-mcp) and [Sources](../evaluate/value/truth.md#sources)). An unreadable or invalid file is a usage error, exit 2, before any agent runs.
 
 **Several skills.** Name more than one skill folder and each gets its own agent run, results in `<output>/<skill>/` (the output folder
 defaults to `.silk/freshness`), plus `summary.md` and `summary.json` over all of them: a table ranked by stale claims, or the line
@@ -178,6 +180,12 @@ directory.
 | `copilot` | ACP | `.github/skills` | yes |
 | `gemini` | ACP | none verified | no (no working login) |
 | `opencode` | ACP | none verified | no (no working login) |
+
+## docs-mcp
+
+`silk docs-mcp <file>`: serve a documentation source on stdin and stdout as an MCP server (newline-delimited JSON-RPC). The file is an OpenAPI document in JSON
+(tools `search_operations` and `get_operation`) or a search endpoint (`{"search_url": "https://host/search?q={query}", "headers": {...}, "max_chars": 20000}`, tool `search_docs`).
+`silk freshness --docs-source <file>` starts it itself; run it by hand to see what the agent would see. Exit 2 when the file cannot be read or is neither.
 
 ## demo-mcp
 

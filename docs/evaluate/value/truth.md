@@ -41,8 +41,9 @@ parameters and fields, CLI commands and flags, setting and feature names, versio
 steps. Opinions and style advice are skipped. A skill with no product claims gives an empty report and a clean exit.
 
 **From the documentation.** The agent is given one documentation source and uses its tools to search, read pages and look up REST
-operations. Today a source is a **documentation MCP server**. The default is Elastic's public one,
-`https://www.elastic.co/docs/_mcp/`, which needs no credentials; `--docs-url` points at another. The agent decides what to search; silk counts only what that source returned.
+operations. A source is a **documentation MCP server** (the default is Elastic's public one,
+`https://www.elastic.co/docs/_mcp/`, which needs no credentials; `--docs-url` points at another), an **OpenAPI document** or a **JSON
+search endpoint** (`--docs-source`, see [Sources](#sources)). The agent decides what to search; silk counts only what that source returned.
 
 **From the pages the skill cites.** silk reads the URLs in `SKILL.md` and `references/*.md`, once each, and requests each with plain
 HTTP. No model is involved, and only the URL is sent, never anything from the skill's content. The agent is also told which
@@ -147,7 +148,36 @@ Unlike the skill, it is trusted, but it never replaces evidence: a verdict still
 
 ## Sources
 
-Today the documentation source is one MCP server. The check is built around that server's answers, not around Elastic: the name
-shown to the agent and the cited-page default are Elastic's, and `--docs-url` swaps the server. Other kinds of source, such as a
-read-only JSON endpoint or an OpenAPI document looked up without a model, are on the [roadmap](../../reference/roadmap.md). They would
-keep the same rule: a verdict needs a quote found in what the source returned.
+The check is built around the answers of one documentation source, not around Elastic. Three kinds work.
+
+**A documentation MCP server** (the default). The name shown to the agent and the cited-page default are Elastic's; `--docs-url` swaps the server.
+
+**An OpenAPI document**, with `--docs-source api.json`. The file is JSON with `openapi` (or `swagger`) and `paths`. A YAML document must be converted to
+JSON first; silk says so rather than guess. The agent gets two tools, `search_operations` (every word of the query must appear in an operation's id, path, summary,
+description or tags; at most ten, best first) and `get_operation` (by operationId, or `GET /path`), which return the document's own text: description, parameters
+with their enums and defaults, request body and responses, with `$ref`s followed. No model reads the document; the lookup is plain code.
+
+**A JSON search endpoint**, with `--docs-source search.json`:
+
+```json
+{
+  "name": "MDN Web Docs",
+  "search_url": "https://developer.mozilla.org/api/v1/search?q={query}&locale=en-US&size=5",
+  "headers": { "Authorization": "Bearer env:DOCS_TOKEN" },
+  "max_chars": 20000
+}
+```
+
+The agent gets one tool, `search_docs`, which GETs the URL with its query in place of `{query}` and returns the response body, cut at `max_chars` (default 20000, at
+least 1000) with a note saying how much. A header value may use `env:NAME`, resolved when the server runs, so a secret is never in the file. A failed request is an
+error result, which never counts as evidence. A quote must come from the response itself, so a search endpoint that returns only titles and snippets can confirm
+only what its snippets say; a claim that needs the full page comes back `unverifiable`, which is the honest answer.
+
+Both are served by `silk docs-mcp <file>`, a stdio MCP server inside silk that `silk freshness` starts under the name `docs-source`. The agent therefore reads them
+through the same tool-call path as any MCP server, and the rule is unchanged: a verdict needs a quote found in what the source returned. Pages a skill cites are
+not read first with `--docs-source` (they are Elastic's, and the source is not).
+
+**What was run live** (Claude Code, haiku, one skill of four claims about the Petstore API): the OpenAPI source gave 1 stale, 2 current and 1 unverifiable
+($0.0059); the MDN search source gave 1 current and 1 unverifiable, the unverifiable one being a claim the snippets did not settle ($0.0064). The offline tests use
+these two runs, reduced to the documentation tool calls and the answer, and quote-checked against the real Petstore document and a real MDN response.
+Not run: a search endpoint that needs credentials, and a source other than these two.
