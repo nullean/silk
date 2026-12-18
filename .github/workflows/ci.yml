@@ -609,6 +609,10 @@ jobs:
           (cd archives && sha256sum silk-* > SHA256SUMS && cat SHA256SUMS)
           TAP_DRY_RUN=1 SHA256SUMS_FILE=archives/SHA256SUMS build/bump-tap.sh 0.0.0-dryrun
 
+      # Clones the real winget-pkgs (sparse) and writes the manifests where they would go; pushes and proposes nothing.
+      - name: Winget manifests
+        run: WINGET_DRY_RUN=1 SHA256SUMS_FILE=archives/SHA256SUMS build/submit-winget.sh 0.0.0-dryrun
+
   # Writes the published release's formula to nullean/homebrew-tap, once the archives and SHA256SUMS are on the release. Needs
   # the HOMEBREW_TAP_TOKEN secret (build/release-secrets.sh --tap); without it the tap is simply not updated.
   tap:
@@ -632,6 +636,31 @@ jobs:
             exit 0
           fi
           build/bump-tap.sh "$TAG"
+
+  # Proposes the release to microsoft/winget-pkgs: the manifests pushed to a fork and a pull request from it, which winget's
+  # own checks and a moderator then handle. Not for pre-releases. Needs the WINGET_PKGS_TOKEN secret (a classic PAT with
+  # public_repo) and the fork nullean/winget-pkgs; without the token it is skipped with a warning.
+  winget:
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    needs: release
+    runs-on: ubuntu-latest
+    name: Propose to winget
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Open the pull request
+        env:
+          WINGET_PKGS_TOKEN: ${{ secrets.WINGET_PKGS_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [ -z "$WINGET_PKGS_TOKEN" ]; then
+            echo "::warning::No WINGET_PKGS_TOKEN: winget was not updated."
+            exit 0
+          fi
+          build/submit-winget.sh "$TAG"
 
   # Static analysis of these workflows (nullean/.github).
   zizmor:

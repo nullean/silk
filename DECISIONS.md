@@ -955,3 +955,23 @@ page, and keeps silk's violet accent.
   It publishes nothing; the archives stay on the run. It is the way to prove the signing secrets before a real release.
 - **Not verified until a release (or the dry run) runs:** the Windows `Compress-Archive` step, the macOS sign/notarize steps, the tap job and the
   formula itself (`brew audit`/`brew install` need the tap to exist). Only the template substitution was run, offline.
+
+## winget
+
+- **The manifests are generated from templates (`packaging/winget/`, `build/winget-manifest.sh`), not by `wingetcreate` or
+  winget-releaser.** `wingetcreate` is Windows-only and its `update` needs an existing manifest; winget-releaser's README never
+  mentions zip installers with a nested portable app. Our own script is testable offline, runs on the Linux runner, and writes
+  the first version as readily as an update.
+- **Zip with a nested portable app** (`InstallerType: zip`, `NestedInstallerType: portable`, `PortableCommandAlias: silk`) for
+  `win-x64` and `win-arm64`, ManifestVersion 1.12.0, three files (winget-pkgs refuses singleton manifests). The installers are
+  the release's own archives, so the hashes are the ones in `SHA256SUMS`.
+- **`build/submit-winget.sh` pushes a branch to the fork `nullean/winget-pkgs` and opens the pull request** with a classic PAT
+  (`public_repo`; fine-grained tokens are not supported for this) stored as `WINGET_PKGS_TOKEN`. It sparse-clones winget-pkgs
+  (about 10 seconds), says "New package" or "New version" by whether the folder exists, and does nothing for a version already
+  there. Pre-releases are never proposed.
+- **The Windows binary is not code-signed.** winget's checks include SmartScreen and antivirus scans of the installer, and a
+  brand-new unsigned binary has no reputation, so the first pull request may be held or flagged. Signing it (Azure Trusted
+  Signing or a certificate) is a separate decision.
+- **Verified:** the manifests parse and carry the right URLs and hashes, a missing checksum fails the script, and the sparse
+  clone and the new-package detection ran against the real winget-pkgs. **Not verified:** `winget validate` (Windows only),
+  the push to the fork, the pull request, winget's checks, and `winget install Nullean.Silk`.
