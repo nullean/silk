@@ -516,7 +516,7 @@ internal sealed class SilkCli(
 		}
 
 		if (prArtifact is not null)
-			await PublishPullRequestArtifactAsync(prArtifact, suite, agentName, arms, baseline, summaryDirectory).ConfigureAwait(false);
+			await PublishPullRequestArtifactAsync(prArtifact, suite, suitePath, agentName, arms, baseline, summaryDirectory).ConfigureAwait(false);
 		return ExitCode.Ok;
 	}
 
@@ -529,6 +529,7 @@ internal sealed class SilkCli(
 	private async Task PublishPullRequestArtifactAsync(
 		string name,
 		Model.Suite suite,
+		string suitePath,
 		string agentName,
 		IReadOnlyList<(string? Arm, IReadOnlyList<ScenarioResult> Results)> arms,
 		string? baseline,
@@ -628,7 +629,11 @@ internal sealed class SilkCli(
 
 		var server = environment("GITHUB_SERVER_URL") ?? "https://github.com";
 		var runUrl = environment("GITHUB_RUN_ID") is { Length: > 0 } run ? $"{server.TrimEnd('/')}/{target.Repository}/actions/runs/{run}" : null;
-		var html = HtmlReport.Render(suite.Name, agentName, changes, failures, target.HeadSha, runUrl);
+		Dictionary<string, string> scenarioUrls = [];
+		foreach (var scenario in suite.Scenarios)
+			if (GitHubActions.RelativeToWorkspace(environment, Path.GetFullPath(scenario.File ?? suitePath, currentDirectory)) is { } relative)
+				scenarioUrls[scenario.Id] = $"{server.TrimEnd('/')}/{target.Repository}/blob/{target.HeadSha}/{relative}";
+		var html = HtmlReport.Render(suite.Name, agentName, changes, failures, target.HeadSha, runUrl, scenarioUrls);
 		var result = await PullRequestArtifact.PublishAsync(http, target, name, html, token).ConfigureAwait(false);
 		if (result.Published)
 			output.WriteLine(result.Message);

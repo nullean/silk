@@ -26,6 +26,25 @@ public partial class HtmlReportTests
 		FailedScenario[]? failures = null
 	) => HtmlReport.Render(suite, "claude", changes, failures ?? [], commit, runUrl);
 
+	[Test]
+	public void Scenarios_link_to_their_file_and_the_footer_to_the_axis_docs()
+	{
+		var rows = new[] { new AxisRow("says-it", "1/3", "0/3", "-33 pts", Direction.Worse), new AxisRow("<b>x", "1/3", "0/3", "-33 pts", Direction.Worse) };
+		var page = HtmlReport.Render(
+			"s",
+			"claude",
+			[Axis(rows: rows)],
+			[new FailedScenario("says-it [with]", 3, 3, "r"), new FailedScenario("other", 1, 1, "r")],
+			null,
+			null,
+			new Dictionary<string, string> { ["says-it"] = "https://github.com/o/r/blob/abc/evals/says-it.yaml", ["other"] = "javascript:alert(1)" }
+		);
+
+		page.Should().Contain("<a href=\"https://github.com/o/r/blob/abc/evals/says-it.yaml\"").And.Contain(">says-it [with]</a>").And.Contain(">says-it</a>");
+		page.Should().NotContain("javascript:").And.NotContain("<b>x");
+		page.Should().Contain("href=\"https://silk.nullean.net/evaluate/\"").And.Contain("Read how silk defines these axes");
+	}
+
 	[GeneratedRegex("<style>(.*?)</style>", RegexOptions.Singleline)]
 	private static partial Regex StyleBlock();
 

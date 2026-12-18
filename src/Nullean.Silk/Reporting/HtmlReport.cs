@@ -31,13 +31,15 @@ public static class HtmlReport
 	/// <param name="failures">The scenarios that failed.</param>
 	/// <param name="commit">The commit the run tested, shown abbreviated, or null.</param>
 	/// <param name="runUrl">The workflow run's page, linked only when it is an https URL, or null.</param>
+	/// <param name="scenarioUrls">Where each scenario's file (its prompt, checks and rubric) is, by scenario id, linked only when an https URL; null for no links.</param>
 	public static string Render(
 		string suiteName,
 		string agent,
 		IReadOnlyList<AxisStatus> changes,
 		IReadOnlyList<FailedScenario> failures,
 		string? commit = null,
-		string? runUrl = null
+		string? runUrl = null,
+		IReadOnlyDictionary<string, string>? scenarioUrls = null
 	)
 	{
 		var sb = new StringBuilder();
@@ -75,7 +77,7 @@ public static class HtmlReport
 			{
 				sb
 					.Append("<tr><td>")
-					.Append(E(f.Scenario))
+					.Append(Scenario(f.Scenario, scenarioUrls))
 					.Append("</td><td class=\"n down\">")
 					.Append(f.Failed.ToString(CultureInfo.InvariantCulture))
 					.Append('/')
@@ -95,18 +97,27 @@ public static class HtmlReport
 				continue;
 			sb.Append("<h2>").Append(E(group)).Append("</h2>\n");
 			foreach (var axis in inGroup)
-				Table(sb, axis);
+				Table(sb, axis, scenarioUrls);
 		}
 
 		sb
-			.Append("<footer>Made by <a href=\"https://github.com/nullean/silk\" rel=\"noreferrer\">silk</a>. ")
+			.Append("<footer><a href=\"https://silk.nullean.net/evaluate/\" rel=\"noreferrer\">Read how silk defines these axes</a>. ")
 			.Append("Only what failed or changed is listed; what stayed the same is left out. ")
 			.Append("This page has no script and makes no request.</footer>\n");
 		sb.Append("</body></html>\n");
 		return sb.ToString();
 	}
 
-	private static void Table(StringBuilder sb, AxisStatus axis)
+	private static string Scenario(string name, IReadOnlyDictionary<string, string>? scenarioUrls)
+	{
+		// A name is the scenario's id, alone or followed by " [arm]".
+		var id = name.Contains(" [", StringComparison.Ordinal) ? name[..name.IndexOf(" [", StringComparison.Ordinal)] : name;
+		return scenarioUrls is not null && scenarioUrls.TryGetValue(id, out var url) && url.StartsWith("https://", StringComparison.Ordinal)
+			? $"<a href=\"{E(url)}\" rel=\"noreferrer\" title=\"the scenario: prompt, checks and rubric\">{E(name)}</a>"
+			: E(name);
+	}
+
+	private static void Table(StringBuilder sb, AxisStatus axis, IReadOnlyDictionary<string, string>? scenarioUrls)
 	{
 		sb
 			.Append("<section><h3>")
@@ -120,7 +131,7 @@ public static class HtmlReport
 			.Append("</th><th class=\"n\">Before</th><th class=\"n\">After</th><th class=\"n\">Change</th></tr></thead><tbody>\n");
 		foreach (var row in axis.Rows)
 		{
-			sb.Append("<tr><td>").Append(E(row.Name));
+			sb.Append("<tr><td>").Append(axis.Axis is "Outcome" or "Reliability" ? Scenario(row.Name, scenarioUrls) : E(row.Name));
 			foreach (var note in row.Notes ?? [])
 				sb.Append("<sup>").Append(note.ToString(CultureInfo.InvariantCulture)).Append("</sup>");
 			sb

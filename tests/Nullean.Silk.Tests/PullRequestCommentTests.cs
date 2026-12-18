@@ -75,10 +75,10 @@ public class PullRequestCommentTests
 
 		string Row(string axis) => body.Split('\n').Single(l => l.Contains($"| {axis} |", StringComparison.Ordinal));
 
-		Row("Outcome").Should().Contain("↕️ mixed").And.Contain("⬆️ a").And.Contain("⬇️ b");
-		Row("Cost").Should().Contain("➖ the same").And.Contain("➖ a · ➖ b");
-		Row("Drift").Should().Contain("⬇️ worse");
-		Row("Trigger").Should().Contain("⬆️ better").And.Contain("⬆️ a");
+		Row("Outcome").Should().Contain("🟡 mixed").And.Contain("🟢 a").And.Contain("🔴 b");
+		Row("Cost").Should().Contain("⚪ the same").And.Contain("⚪ a · ⚪ b");
+		Row("Drift").Should().Contain("🔴 worse");
+		Row("Trigger").Should().Contain("🟢 better").And.Contain("🟢 a");
 		Row("Form").Should().Contain("▫️").And.NotContain("better");
 		Row("Truth").Should().Contain("▫️");
 	}
@@ -92,7 +92,7 @@ public class PullRequestCommentTests
 		);
 
 		const string url = "https://github.com/o/r/pull/7/artifacts/";
-		body.Should().Contain($"[⬆️ with]({url})").And.Contain("⬆️ without").And.NotContain("[⬆️ without]");
+		body.Should().Contain($"[🟢 with]({url})").And.Contain("🟢 without").And.NotContain("[🟢 without]");
 		body.Should().Contain("`silk-with`").And.Contain($"[open them]({url})");
 		PullRequestComment
 			.Render([Suite("none", null, ("Outcome", Direction.Same))], Target)
@@ -277,7 +277,7 @@ public class PullRequestCommentTests
 		code.Should().Be(0, job.Error.ToString());
 		var post = job.Github.Requests.Single(r => r.Method == HttpMethod.Post);
 		post.Body.Should().Contain("a").And.Contain("silk-a");
-		JsonDocument.Parse(post.Body!).RootElement.GetProperty("body").GetString().Should().Contain("⬆️ a").And.Contain("➖ b");
+		JsonDocument.Parse(post.Body!).RootElement.GetProperty("body").GetString().Should().Contain("🟢 a").And.Contain("⚪ b");
 	}
 
 	[Test]

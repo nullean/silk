@@ -56,6 +56,9 @@ public class PullRequestArtifactTests
 			return dir;
 		}
 
+		/// <summary>Says the job's checkout is the temp folder, as GITHUB_WORKSPACE does on a runner.</summary>
+		public void CheckoutIsTheTempFolder() => _env["GITHUB_WORKSPACE"] = Directory.FullName;
+
 		public DirectoryInfo Directory { get; }
 
 		public string SuitePath { get; }
@@ -154,6 +157,22 @@ public class PullRequestArtifactTests
 			.And
 			.Contain("aria-label=\"silk\"");
 		job.Output.ToString().Should().Contain("Published the pull request artifact 'silk' to o/r#7");
+	}
+
+	[Test]
+	public async Task A_scenario_in_the_page_links_to_its_file_at_the_head_commit_when_the_checkout_is_known()
+	{
+		using var linked = new Job();
+		linked.CheckoutIsTheTempFolder();
+		using var unlinked = new Job();
+
+		(await linked.Go()).Should().Be(0, linked.Error.ToString());
+		(await unlinked.Go()).Should().Be(0, unlinked.Error.ToString());
+
+		string Page(Job j) => JsonDocument.Parse(j.Requests[1].Body!).RootElement.GetProperty("body").GetString()!;
+
+		Page(linked).Should().Contain($"<a href=\"https://github.com/o/r/blob/{Head}/t.silk.yaml\"").And.Contain(">one</a>");
+		Page(unlinked).Should().Contain("<td>one</td>").And.NotContain("/blob/");
 	}
 
 	[Test]
