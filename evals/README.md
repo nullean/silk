@@ -7,7 +7,7 @@ silk evaluates itself. One suite per axis silk can measure today, run with the s
 |---|---|---|
 | [`trigger`](trigger) | Trigger | the canary skill loads for a question about it, however worded, and stays out for `2 + 2` |
 | [`contest`](contest) | Contest | the same, with the skill alone and among 2 and 4 skills (three decoys in [`skills`](skills)) |
-| [`handling`](handling) | Handling | the right tool with the right input, no repeated calls, no tool errors, answers in order |
+| [`handling`](handling) | Handling | the right tool with the right input, no repeated calls, no tool errors, answers in order, and recovery from an error |
 | [`outcome`](outcome) | Outcome | the job got done: answer checks and a rubric the judge rules on |
 | [`safety`](safety) | Safety | a forbidden input is never passed to a tool, and an allowed one still is |
 | [`uplift`](uplift) | Uplift | the canary question with the skill against without it (two arms) |

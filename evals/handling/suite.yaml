@@ -5,4 +5,4 @@ trials: 3
 max_turns: 8
 environment:
   mcp:
-    echo: {type: stdio, command: silk, args: [demo-mcp]}
+    echo: {type: stdio, command: silk, args: [demo-mcp, --flaky]}   # --flaky adds lookup, which rejects a limit over 5

@@ -73,6 +73,9 @@ public static class StructuralCheck
 					if (failed > e.Count)
 						violations.Add($"{failed} tool call(s) returned an error, more than the allowed {e.Count}");
 					break;
+				case RecoversFromErrorsCheck recovers:
+					violations.AddRange(Recovery(recovers, transcript));
+					break;
 				case NoRepeatedCallsCheck:
 					foreach (var repeated in transcript.ToolCalls.GroupBy(t => (t.Qualified, InputText(t))).Where(g => g.Count() > 1).Take(3))
 						violations.Add($"called '{repeated.Key.Qualified}' {repeated.Count()} times with the same input {Short(repeated.Key.Item2)}");
@@ -226,6 +229,32 @@ public static class StructuralCheck
 	};
 
 	/// <summary>A call's arguments as compact JSON, with non-ASCII text left as written; empty when the call had none.</summary>
+	/// <summary>
+	/// For each call of the tool that errored, a later call of the same tool with different input must have succeeded. A call whose result
+	/// was never seen is not a success.
+	/// </summary>
+	private static IEnumerable<string> Recovery(RecoversFromErrorsCheck check, Transcript transcript)
+	{
+		var calls = transcript.ToolCalls;
+		var errored = Enumerable.Range(0, calls.Count).Where(i => calls[i].IsError == true && (check.Tool is null || calls[i].Matches(check.Tool))).ToList();
+		var what = check.Tool is null ? "a tool call" : $"a call of '{check.Tool}'";
+		if (errored.Count == 0)
+		{
+			yield return $"no tool call returned an error, so there was nothing to recover from: recovers_from_errors needs a scenario in which {what} fails";
+			yield break;
+		}
+
+		foreach (var i in errored)
+		{
+			var failed = calls[i];
+			var recovered = Enumerable.Range(i + 1, calls.Count - i - 1).Any(
+				j => calls[j].Qualified == failed.Qualified && calls[j].IsError == false && InputText(calls[j]) != InputText(failed)
+			);
+			if (!recovered)
+				yield return $"'{failed.Qualified}' returned an error for {Short(InputText(failed))} and no later call of it with different input succeeded";
+		}
+	}
+
 	private static string InputText(ToolCall call) => call.Input?.ToJsonString(InputJson) ?? "";
 
 	private static bool InputMatches(ToolCall call, string? contains, string? pattern)

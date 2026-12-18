@@ -47,6 +47,13 @@ public sealed record MaxCallsCheck(string? Tool, int Count) : Check;
 /// <param name="Count">The most errors allowed.</param>
 public sealed record MaxToolErrorsCheck(int Count) : Check;
 
+/// <summary>
+/// Every call of the tool that returned an error is followed by a call of the same tool with different input that succeeded. It also fails
+/// when no call errored, since there was then nothing to recover from and the scenario is not testing what it says.
+/// </summary>
+/// <param name="Tool">The tool, as <c>called</c> names one; null for every tool.</param>
+public sealed record RecoversFromErrorsCheck(string? Tool) : Check;
+
 /// <summary>No two calls may be the same tool with the same input.</summary>
 public sealed record NoRepeatedCallsCheck : Check;
 

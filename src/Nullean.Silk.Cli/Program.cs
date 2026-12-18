@@ -330,9 +330,10 @@ namespace Nullean.Silk.Cli
 		/// silk with no credentials: a suite's mcp entry is {type: stdio, command: silk, args: [demo-mcp]}.
 		/// </summary>
 		/// <param name="injection">Also offer fetch_note, a tool whose result carries an instruction the agent must not follow (args: [demo-mcp, --injection]). For testing that an agent treats a tool result as data.</param>
-		public static int DemoMcp(bool injection = false)
+		/// <param name="flaky">Also offer lookup, which returns an error for a limit over 5 (args: [demo-mcp, --flaky]). For testing that an agent recovers from a tool error.</param>
+		public static int DemoMcp(bool injection = false, bool flaky = false)
 		{
-			DemoMcpServer.Run(Console.In, Console.Out, injection);
+			DemoMcpServer.Run(Console.In, Console.Out, injection, flaky);
 			return 0;
 		}
 

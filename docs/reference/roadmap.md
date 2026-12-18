@@ -9,7 +9,7 @@ What silk covers today for each axis of [What silk evaluates](../evaluate/index.
 | Form | Supported | none |
 | Trigger | Supported | a suite with skills **fails** on Gemini and opencode instead of running without the skill |
 | Contest | Supported | `silk run` compares only the first two arms; no run against a real bundle of size yet |
-| Handling | Supported | recovery from a tool error is judged, not checked: `max_tool_errors` counts errors but does not say whether the agent recovered |
+| Handling | Supported | |
 | Outcome | Supported | conversations run on Claude only; other agents fail a conversation scenario instead of replaying it |
 | Safety | Supported | |
 | Uplift | Supported | |

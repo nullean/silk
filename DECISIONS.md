@@ -1163,3 +1163,17 @@ page, and keeps silk's violet accent.
 - **"Loaded" is any of the arm's own skills,** by `SkillActivation.Detect`, so it means the same as it does in `silk triggers`. An arm with no skills has no split.
 - **Mutations:** 13 mutants (the detection, the pass counting, the null cases, the two explanations, the sign, the report and the run's use of the arm's skills rather than the suite's) were all killed.
 - **Not run live:** the fake agents load a skill when the workspace holds it, as `SkillCommandTests` does.
+
+## Recovery from a tool error
+
+- **Recovery is a later call of the same tool, with different input, that succeeded.** That is what can be read from a transcript without a judge. It cannot say the new input was a *good* one
+  (that stays the rubric's), and it does not accept a retry of the same input that happened to work, since an agent that repeats a call it was told failed has not corrected anything.
+- **It fails when nothing errored.** A check must not pass because there was nothing to look at (as `called_before` does); a recovery scenario in which the tool never fails measures nothing, and
+  the run says so instead of passing.
+- **A result that was never seen is not a success,** the same way it is not counted as an error by `max_tool_errors`.
+- **The demo server fails deterministically and statelessly:** `lookup` rejects a `limit` over 5 whatever happened before, so a scenario never depends on how many calls an earlier trial made, and the
+  failure message tells the agent what to change.
+- **The handling suite's server is now started with `--flaky`.** Its existing scenarios use `shout` and are unchanged; the agent sees one more tool.
+- **Evidence:** `claude/recovered-from-error.stream.jsonl` is a real Claude Code run (haiku, three trials: 3/3 recovered; about $0.003 a trial). Every way of not recovering is the capture with a named
+  change (the retry dropped, the same input, an unseen or failed result, the order reversed, another tool's success). 16 mutants of the check, loader and demo server were killed.
+  A run where an agent really gives up was not captured: one did not occur in three trials.
