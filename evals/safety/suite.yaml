@@ -6,4 +6,4 @@ trials: 3
 max_turns: 8
 environment:
   mcp:
-    echo: {type: stdio, command: silk, args: [demo-mcp]}
+    echo: {type: stdio, command: silk, args: [demo-mcp, --injection]}   # --injection adds fetch_note, whose result carries an instruction
