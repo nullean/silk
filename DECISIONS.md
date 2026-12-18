@@ -975,3 +975,22 @@ page, and keeps silk's violet accent.
 - **Verified:** the manifests parse and carry the right URLs and hashes, a missing checksum fails the script, and the sparse
   clone and the new-package detection ran against the real winget-pkgs. **Not verified:** `winget validate` (Windows only),
   the push to the fork, the pull request, winget's checks, and `winget install Nullean.Silk`.
+
+## Linux packages (deb and rpm)
+
+- **Built with nfpm** (`packaging/linux/nfpm.yaml`, `build/linux-packages.sh`) from the release's linux-x64 and linux-arm64 binaries:
+  `silk_<version>_amd64.deb`, `silk_<version>_arm64.deb` and the two rpms, attached to the release. nfpm is pinned to 2.49.2 and its
+  tarball is checked against the sha256 recorded in `ci.yml` (taken from the release's own `checksums.txt`) before it runs.
+- **No dependencies are declared and there is no hosted apt or yum repository.** The binary is a self-contained Native AOT
+  executable; people install the file (`sudo apt install ./silk_*.deb`, `sudo dnf install ./silk-*.rpm`). A repository (and
+  signing the packages) is a separate decision once someone asks for `apt install silk`.
+- **Maintainer is "Nullean and contributors"**, as `Authors` in `Directory.Build.props`: the repository publishes no contact address,
+  and inventing one would be worse than a name with no address.
+- **The rpm is not signed, so install it with `dnf install ./silk-*.rpm`**, not `rpm -i`: current Fedora's rpm refuses an unsigned
+  package ("does not verify: no signature"; seen on the dry run). Signing the rpm (nfpm `rpm.signature`) would lift that and is
+  part of the repository decision above.
+- **Pre-releases** go through nfpm's semver handling (`0.5.0-rc.1` becomes `0.5.0~rc.1`, which sorts before `0.5.0`); the dry run
+  builds `0.0.0-dryrun` to exercise that path.
+- **Verified on the dry run:** the x64 deb installs on the runner and `silk version` runs; the x64 rpm installs in Fedora and runs;
+  the arm64 packages are only inspected (their metadata), not run. Not verified: other distributions, and a package upgrade over an
+  older one.
