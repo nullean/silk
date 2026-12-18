@@ -1086,3 +1086,25 @@ page, and keeps silk's violet accent.
 - **Evidence:** the captures are live runs of `codex-cli 0.163.0` and `cursor-agent 2026.12.02` on `gpt-5.6-sol` (about $0.07 and $0.11 by the estimate); the
   agents could not see the demo server in those runs, so they show a run with no tool call and a Cursor run with two lookups. The expected figures in the tests are worked
   out by hand from the token counts. Not run live: a priced Codex or Cursor run that calls a tool.
+
+## Facts and drift
+
+- **A fact is a key, a type and a text.** The type says how it is compared (exact, number, prose), so the three-step comparison needs no knowledge of kinds:
+  a tool's description is prose, its schema exact, its size a number. Files are sorted and carry no timestamp; collecting twice gives the same bytes.
+- **Facts sit beside the scenario baseline, not in it.** `facts/<kind>/<subject>.json` under `.baseline`. `BaselineStore.Read` skips that folder (an arm named
+  `facts` would collide with it and is not supported). `silk status` and `silk accept` handle both, so there is one place a person looks and one way to accept.
+- **No run needed.** Facts are what silk can learn without an agent, so `status` with facts and no run does not fail for want of one. This starts the suite's
+  servers, which is why facts are on only when asked for or once a baseline holds them: a suite of an offline test never starts a server by surprise.
+- **A difference an exact rule finds is final.** The judge is only asked about wording that differs after whitespace is folded; an unsure judge, a ruling without
+  two verifiable quotes, and no judge at all all mean *changed*: silk does not call two texts the same on a guess.
+- **Same wording is normalized to the accepted text.** What is written for review and what `accept` takes is the current set with every value that did not
+  significantly change replaced by its accepted value. Otherwise one run's rewording would appear in the next run's diff and accepting a real change would
+  drag in noise.
+- **A server that cannot be inspected is a problem, not an absence.** Its accepted facts are not orphans, so a network blip cannot make `accept` delete them.
+- **Evidence facts come from a `freshness.json` you pass.** `silk freshness` spends an agent run, so `status` does not run it; it keeps what a run produced. A claim
+  is identified by the first eight hex digits of the SHA-256 of its text with whitespace folded, and its text is kept as a fact so a diff reads.
+- **Counts move by a tenth and at least one,** as AxisReport treats cost. For integer counts "at least one" is implied by any difference, and the identical-text
+  shortcut is an optimisation; neither is distinguishable by a test (the two mutations that remove them are equivalent).
+- **Evidence:** the tool surface is Elastic's documentation server as captured for `silk lint`; the skill is `examples/freshness`; the freshness result and the three judge
+  answers are live captures (a `silk freshness` run on haiku for $0.046, three `claude -p` calls for about $0.011). The edits made to them are named in each test.
+  Not measured: how reliably a model separates wording from meaning over many pairs, and `--judge anthropic` and `openai`.

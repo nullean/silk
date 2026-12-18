@@ -1,0 +1,1 @@
+{"verdict": "different", "before_quote": "and the full body only when includeBody is true", "after_quote": "The includeBody argument is ignored.", "reason": "BEFORE returns the full body only when includeBody is true and otherwise sets body to null, while AFTER always returns the full body and says includeBody is ignored, which changes what the tool returns."}

@@ -40,7 +40,7 @@ rate fell by more than that.
 
 ## status and accept
 
-`silk status <suite>... [--run <folder>]` says which scenarios of a run differ from the **accepted baseline** kept beside each suite
+`silk status <suite>... [--run <folder>] [--facts] [--freshness <freshness.json>] [--judge cli|anthropic|openai]` says which scenarios of a run differ from the **accepted baseline** kept beside each suite
 (`.baseline` in a suite folder, `name.silk.baseline` beside a suite file): `changed` (a pass rate, a skill's trigger or false-trigger rate, or a reliability moved by half or more: one trial of three flipping is
 noise; cost is not compared; with the rows), `new` (no baseline yet) and `orphan` (a baseline for a scenario the suite no longer has). It exits 1 while any
 is pending and runs no agent. `--run` is a run folder (or a folder with one sub-folder per suite name); without it the newest run under
@@ -52,6 +52,11 @@ suffix from a `/` (`shouts-once`), or by a quoted glob (`'handling/*'`, `'**'`);
 everything pending. A scenario that is not pending is never rewritten, and a pattern that matches nothing pending is an error. An orphan
 is deleted. A baseline holds, per trial, whether it passed, the skills loaded and the usage, never a transcript. `--baseline <folder>` on
 `run` and `grade` takes an accepted baseline as readily as a run folder.
+
+With `--facts` (on by itself once the baseline has `facts/`), `status` also starts each server of the suite for its tool list and reads
+each skill folder, compares them with the accepted [facts](../evaluate/durability/drift.md), and needs no run: a changed tool
+description fails with no agent involved. Changes wait in `*.received.json` beside the accepted file. `accept` takes facts by the key
+`facts/<kind>/<subject>` (for example `surface/docs`) or with `--all`.
 
 ## triggers
 
