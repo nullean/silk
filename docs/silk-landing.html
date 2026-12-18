@@ -99,6 +99,63 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
 .chip{display:inline-flex;align-items:center;gap:5px;font:500 11.5px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:1px 8px 1px 6px}
 .chip .g{width:12px;height:12px;fill:currentColor}
 .card.inst pre{white-space:pre;overflow-x:auto;margin:0;font-size:12.5px}
+/* the hero's install picker: pick an OS, see every way to get silk there. Radios drive it, so it works without script. */
+.get{margin-top:26px;max-width:36em}
+.get .sr{position:absolute;opacity:0;pointer-events:none}
+.get-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center}
+.get-tabs .lbl{font:500 12px var(--mono);color:var(--muted);margin-right:4px}
+.get-tabs label{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border:1px solid var(--line);border-radius:99px;font:500 13px var(--mono);color:var(--muted);cursor:pointer;background:var(--surface);user-select:none}
+.get-tabs label:hover{color:var(--ink)}
+.get-tabs .g{width:14px;height:14px;fill:currentColor}
+.get-pane{display:none;background:var(--code-bg);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#os-mac:checked~.get-tabs label[for=os-mac],#os-linux:checked~.get-tabs label[for=os-linux],#os-win:checked~.get-tabs label[for=os-win]{border-color:var(--accent);color:var(--ink);box-shadow:inset 0 0 0 1px var(--accent)}
+#os-mac:focus-visible~.get-tabs label[for=os-mac],#os-linux:focus-visible~.get-tabs label[for=os-linux],#os-win:focus-visible~.get-tabs label[for=os-win]{outline:2px solid var(--accent);outline-offset:2px}
+#os-mac:checked~.p-mac,#os-linux:checked~.p-linux,#os-win:checked~.p-win{display:block}
+.get-row{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 12px}
+.get-row+.get-row{border-top:1px solid #26221a}
+.get-row .logo{width:22px;height:22px;grid-row:1/3}.get-row .logo .g{width:20px;height:20px}
+.get-row .how{font:500 11px var(--mono);color:var(--dim);letter-spacing:.02em}
+.get-row pre{grid-column:2;margin:0;padding:0;font:12.5px/1.5 var(--mono);color:var(--code-text);white-space:pre-wrap;overflow-wrap:anywhere}
+.get-row .copy{grid-column:3;grid-row:1/3;display:none;font:500 11px var(--mono);color:var(--dim);background:none;border:1px solid #26221a;border-radius:5px;padding:4px 8px;cursor:pointer}
+.js .get-row .copy{display:block}
+.get-row .copy:hover{color:var(--code-text);border-color:var(--dim)}
+.get-row.dl .logo{color:var(--dim)}
+.get-row.dl .dl-link{grid-column:2/4;font:500 12.5px var(--mono);color:var(--hi);overflow-wrap:anywhere}
+.get-row.soon{opacity:.6}.get-row.soon .copy{display:none!important}
+.get-pane .t-net{color:#8f6cf0}.get-pane .t-deb{color:#e0405a}.get-pane .t-npm{color:#e0504f}
+@media (max-width:860px){.cols3{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){
+  body{font-size:16px;line-height:1.55}
+  .wrap{padding:0 16px}
+  nav .wrap{height:56px}nav .links{gap:14px}nav .links a{font-size:14px}.nav-lockup{width:112px;height:auto}
+  .hero{padding:28px 0 32px}.hero .wrap{gap:28px}
+  .kicker{font-size:11.5px;line-height:1.5;margin-bottom:10px}
+  h1{font-size:30px;margin-bottom:12px}
+  .lead{font-size:16px;margin-bottom:18px}
+  .btn{padding:10px 14px;font-size:15px}
+  .get{margin-top:22px}
+  .get-tabs label{padding:5px 10px;font-size:12.5px}
+  .get-row{padding:9px 10px;gap:3px 10px}
+  .get-row pre{font-size:12px}
+  .panel pre{font-size:11.5px;padding:12px}
+  .band{padding:36px 0}
+  h2{font-size:24px}
+  .sub{font-size:15px;margin-bottom:18px}
+  .cat-grid{gap:18px}
+  .cat-head .cat-q{font-size:19px}
+  .cards,.cols3,.map,.steps{gap:14px}
+  .card,.step{padding:16px}
+  .card p{font-size:14.5px}.card ul{font-size:14px}
+  .card .card-term{font-size:24px}
+  .card pre,.step pre{font-size:11.5px;padding:10px 12px}
+  .map-item{padding:12px 16px}.map-item strong{font-size:17px}
+  .inst-head{flex-wrap:wrap;gap:8px 12px}.inst-head h3{font-size:18px}
+  .inst-head .logo{width:28px;height:28px}.inst-head .logo .g{width:24px;height:24px}
+  .chips{flex-basis:100%;justify-content:flex-start;margin-left:0}
+  .card.inst pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+  .start pre.big{font-size:12px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+  footer .wrap{flex-direction:column}
+}
 </style>
 </head>
 <body>
@@ -133,7 +190,39 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
         <a class="btn primary" href="getting-started/">Get started →</a>
         <a class="btn" href="#evals">What it evaluates</a>
       </div>
-      <p class="status">Pre-release. <code>brew install nullean/tap/silk</code> · <a href="#install">more ways to install</a></p>
+    <div class="get" id="get">
+      <input class="sr" type="radio" name="os" id="os-mac" checked aria-label="macOS"/>
+      <input class="sr" type="radio" name="os" id="os-linux" aria-label="Linux"/>
+      <input class="sr" type="radio" name="os" id="os-win" aria-label="Windows"/>
+      <div class="get-tabs"><span class="lbl">install on</span>
+        <label for="os-mac"><svg class="g"><use href="#i-apple"/></svg>macOS</label>
+        <label for="os-linux"><svg class="g"><use href="#i-linux"/></svg>Linux</label>
+        <label for="os-win"><svg class="g"><use href="#i-windows11"/></svg>Windows</label>
+      </div>
+      <div class="get-pane p-mac">
+      <div class="get-row"><span class="logo t-brew"><svg class="g"><use href="#i-homebrew"/></svg></span><span class="how">Homebrew · macOS, Linux</span><button class="copy" type="button" data-copy="brew install nullean/tap/silk" aria-label="Copy the Homebrew command">copy</button><pre>brew install nullean/tap/silk</pre></div>
+      <div class="get-row"><span class="logo t-npm"><svg class="g"><use href="#i-npm"/></svg></span><span class="how">npm · any OS</span><button class="copy" type="button" data-copy="npm install -g @nullean/silk" aria-label="Copy the npm command">copy</button><pre>npm install -g @nullean/silk</pre></div>
+      <div class="get-row"><span class="logo t-net"><svg class="g"><use href="#i-dotnet"/></svg></span><span class="how">.NET tool · any OS</span><button class="copy" type="button" data-copy="dotnet tool install -g Nullean.Silk.Cli" aria-label="Copy the .NET tool command">copy</button><pre>dotnet tool install -g Nullean.Silk.Cli</pre></div>
+      <div class="get-row dl"><span class="logo"><svg class="g"><use href="#i-github"/></svg></span><span class="how">Direct download · macOS arm64</span><a class="dl-link" data-os="mac" href="https://github.com/nullean/silk/releases/latest">Download from GitHub releases →</a></div>
+      </div>
+      <div class="get-pane p-linux">
+      <div class="get-row"><span class="logo t-brew"><svg class="g"><use href="#i-homebrew"/></svg></span><span class="how">Homebrew · macOS, Linux</span><button class="copy" type="button" data-copy="brew install nullean/tap/silk" aria-label="Copy the Homebrew command">copy</button><pre>brew install nullean/tap/silk</pre></div>
+      <div class="get-row"><span class="logo t-npm"><svg class="g"><use href="#i-npm"/></svg></span><span class="how">npm · any OS</span><button class="copy" type="button" data-copy="npm install -g @nullean/silk" aria-label="Copy the npm command">copy</button><pre>npm install -g @nullean/silk</pre></div>
+      <div class="get-row"><span class="logo t-net"><svg class="g"><use href="#i-dotnet"/></svg></span><span class="how">.NET tool · any OS</span><button class="copy" type="button" data-copy="dotnet tool install -g Nullean.Silk.Cli" aria-label="Copy the .NET tool command">copy</button><pre>dotnet tool install -g Nullean.Silk.Cli</pre></div>
+      <div class="get-row"><span class="logo t-deb"><svg class="g"><use href="#i-debian"/></svg></span><span class="how">Debian and Ubuntu · amd64, arm64</span><button class="copy" type="button" data-copy="gh release download -R nullean/silk -p 'silk_*_amd64.deb'&#10;sudo apt install ./silk_*_amd64.deb" aria-label="Copy the Debian and Ubuntu command">copy</button><pre>gh release download -R nullean/silk -p 'silk_*_amd64.deb'
+sudo apt install ./silk_*_amd64.deb</pre></div>
+      <div class="get-row"><span class="logo t-rpm"><svg class="g"><use href="#i-fedora"/></svg></span><span class="how">Fedora and RHEL · x86_64, aarch64</span><button class="copy" type="button" data-copy="gh release download -R nullean/silk -p 'silk-*.x86_64.rpm'&#10;sudo dnf install ./silk-*.x86_64.rpm" aria-label="Copy the Fedora and RHEL command">copy</button><pre>gh release download -R nullean/silk -p 'silk-*.x86_64.rpm'
+sudo dnf install ./silk-*.x86_64.rpm</pre></div>
+      <div class="get-row dl"><span class="logo"><svg class="g"><use href="#i-github"/></svg></span><span class="how">Direct download · x64, arm64</span><a class="dl-link" data-os="linux" href="https://github.com/nullean/silk/releases/latest">Download from GitHub releases →</a></div>
+      </div>
+      <div class="get-pane p-win">
+      <div class="get-row"><span class="logo t-npm"><svg class="g"><use href="#i-npm"/></svg></span><span class="how">npm · any OS</span><button class="copy" type="button" data-copy="npm install -g @nullean/silk" aria-label="Copy the npm command">copy</button><pre>npm install -g @nullean/silk</pre></div>
+      <div class="get-row"><span class="logo t-net"><svg class="g"><use href="#i-dotnet"/></svg></span><span class="how">.NET tool · any OS</span><button class="copy" type="button" data-copy="dotnet tool install -g Nullean.Silk.Cli" aria-label="Copy the .NET tool command">copy</button><pre>dotnet tool install -g Nullean.Silk.Cli</pre></div>
+      <div class="get-row soon"><span class="logo t-win"><svg class="g"><use href="#i-windows11"/></svg></span><span class="how">winget · x64, arm64</span><button class="copy" type="button" data-copy="winget install Nullean.Silk   # soon" aria-label="Copy the winget command">copy</button><pre>winget install Nullean.Silk   # soon</pre></div>
+      <div class="get-row dl"><span class="logo"><svg class="g"><use href="#i-github"/></svg></span><span class="how">Direct download · x64, arm64</span><a class="dl-link" data-os="win" href="https://github.com/nullean/silk/releases/latest">Download from GitHub releases →</a></div>
+      </div>
+      <p class="status">Pre-release · one native binary · <a href="#install">all install options</a></p>
+    </div>
     </div>
     <div class="panel" aria-label="A scenario you write, and what silk reports">
       <div class="panel-bar"><span>● ● ●</span><span>you write a scenario</span></div>
@@ -532,5 +621,26 @@ silk run examples/hello/hello.silk.yaml</pre>
   </div>
 </footer>
 
+<script>
+document.documentElement.classList.add('js');
+(function(){
+  var ua=navigator.userAgent,p=navigator.platform||'';
+  var os=/^Win/.test(p)||/Windows/.test(ua)?'win':/Android|iPhone|iPad|iPod/.test(ua)?'mac':/^Mac/.test(p)||/Macintosh/.test(ua)?'mac':/Linux|X11|CrOS/.test(ua+p)?'linux':'mac';
+  var r=document.getElementById('os-'+(os==='win'?'win':os));if(r)r.checked=true;
+  var arm=/arm|aarch64/i.test(ua+p);
+  document.querySelectorAll('.copy').forEach(function(b){b.addEventListener('click',function(){
+    navigator.clipboard.writeText(b.dataset.copy).then(function(){var t=b.textContent;b.textContent='copied';setTimeout(function(){b.textContent=t},1200)});
+  })});
+  // Resolve each download link to the exact file for this CPU; the releases page stays the fallback.
+  var want={mac:/-osx-arm64\.zip$/,linux:arm?/-linux-arm64\.tar\.gz$/:/-linux-x64\.tar\.gz$/,win:arm?/-win-arm64\.zip$/:/-win-x64\.zip$/};
+  fetch('https://api.github.com/repos/nullean/silk/releases/latest').then(function(x){return x.ok?x.json():null}).then(function(rel){
+    if(!rel)return;
+    document.querySelectorAll('.dl-link').forEach(function(a){
+      var f=rel.assets.filter(function(x){return want[a.dataset.os].test(x.name)})[0];
+      if(f){a.href=f.browser_download_url;a.textContent=f.name+' ↓'}
+    });
+  }).catch(function(){});
+})();
+</script>
 </body>
 </html>
