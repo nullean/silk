@@ -726,12 +726,13 @@ jobs:
           for deb in packages/*.deb; do dpkg-deb -I "$deb" | grep -E "Package|Version|Architecture|Maintainer"; done
           sudo dpkg -r silk
 
-      # Fedora, because it is the other family: rpm and a different libc build from the runner's.
+      # Fedora, because it is the other family: rpm and a different libc build from the runner's. Installed with dnf, as the
+      # docs say: a plain `rpm -i` refuses an unsigned package there ("does not verify: no signature").
       - name: Install the rpm and run it (Fedora)
         run: |
           docker run --rm -v "$PWD/packages:/packages:ro" fedora:latest bash -euxc '
             rpm -qpi /packages/*.rpm | grep -E "^(Name|Version|Release|Architecture)"
-            rpm -i /packages/silk-*x86_64.rpm
+            dnf install -y /packages/silk-*x86_64.rpm
             silk version'
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

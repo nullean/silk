@@ -986,6 +986,9 @@ page, and keeps silk's violet accent.
   signing the packages) is a separate decision once someone asks for `apt install silk`.
 - **Maintainer is "Nullean and contributors"**, as `Authors` in `Directory.Build.props`: the repository publishes no contact address,
   and inventing one would be worse than a name with no address.
+- **The rpm is not signed, so install it with `dnf install ./silk-*.rpm`**, not `rpm -i`: current Fedora's rpm refuses an unsigned
+  package ("does not verify: no signature"; seen on the dry run). Signing the rpm (nfpm `rpm.signature`) would lift that and is
+  part of the repository decision above.
 - **Pre-releases** go through nfpm's semver handling (`0.5.0-rc.1` becomes `0.5.0~rc.1`, which sorts before `0.5.0`); the dry run
   builds `0.0.0-dryrun` to exercise that path.
 - **Verified on the dry run:** the x64 deb installs on the runner and `silk version` runs; the x64 rpm installs in Fedora and runs;
