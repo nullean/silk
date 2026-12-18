@@ -16,7 +16,7 @@ What silk covers today for each axis of [What silk evaluates](../evaluate/index.
 | Truth | Supported for skills | the documentation source is one MCP server; Elastic's is the default |
 | Cost | Supported | |
 | Reliability | Reliability supported | no prompt variants, no held-out tasks |
-| Drift | Partial | more than two arms run but only two are compared; `silk compare` takes two runs |
+| Drift | Partial | facts and a baseline of them are kept (see [Drift](../evaluate/durability/drift.md)); still missing: more than two arms compared, arms that vary the server, model or agent, and a trend over stored runs |
 
 ## Roadmap
 
@@ -24,11 +24,6 @@ In the order that adds the most confidence that a skill or tool is useful and do
 
 1. **Uplift for MCP servers, and by activation.** Arms that switch `environment.mcp` on and off, and a pass rate split by "the
    skill loaded" against "it did not".
-2. **Facts and drift.** Save what silk learns at each stage as open files (tool surface, skill claims, run behaviour, evidence),
-   keep an accepted baseline in the repository, and compare a new run with it in three steps: identical, then exact rules per kind
-   of fact, then a judge for prose only. Only significant change is saved, for a person to accept. Wording that did not change in
-   meaning is normalized to the baseline, so findings stay stable between runs. The judge that decides is itself tested against
-   fixtures. A changed tool description is caught with no agent run.
 4. **Freshness with more kinds of source.** A config file names where claims are checked: a documentation MCP server (today),
    a read-only JSON endpoint such as a docs search API, or an OpenAPI document that silk looks up without a model. Elastic's
    documentation stays the shipped example. The rule does not change: a verdict needs a quote found in what a declared source

@@ -110,6 +110,8 @@ public static class BaselineStore
 			if (relative == ManifestName)
 				continue;
 			var parts = relative.Split('/');
+			if (parts[0] == Facts.FactStore.FolderName && parts.Length == 3)
+				continue; // facts/<kind>/<subject>.json: kept by FactStore, beside the scenarios
 			string? arm = parts.Length == 2 ? parts[0] : null;
 			if (parts.Length > 2)
 				throw new FormatException($"{file}: a baseline holds files, or a folder per arm of files, nothing deeper.");

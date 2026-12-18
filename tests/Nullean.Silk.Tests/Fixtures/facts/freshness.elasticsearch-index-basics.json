@@ -1,0 +1,184 @@
+{
+  "skill": "elasticsearch-index-basics",
+  "stale": 6,
+  "accepted": 0,
+  "current": 6,
+  "unverifiable": 1,
+  "moved": 1,
+  "findings": [
+    {
+      "claim": "An index has 5 primary shards by default",
+      "location": "SKILL.md, section \u0027Create an index\u0027",
+      "doc_url": "https://www.elastic.co/docs/reference/elasticsearch/index-settings/index-modules",
+      "verdict": "stale",
+      "quote": "The number of primary shards that an index should have. Defaults to 1.",
+      "explanation": "The docs say index.number_of_shards defaults to 1, not 5.",
+      "note": null,
+      "accepted": null,
+      "suggested_edit": {
+        "file": "SKILL.md",
+        "old": "An index has 5 primary shards by default",
+        "new": "An index has 1 primary shard by default"
+      }
+    },
+    {
+      "claim": "New documents are searchable after the next refresh, which happens every second by default.",
+      "location": "SKILL.md, section \u0027Add documents\u0027",
+      "doc_url": "https://www.elastic.co/docs/reference/elasticsearch/index-settings/index-modules",
+      "verdict": "stale",
+      "quote": "The value defaults to 1s in Elastic Stack and 5s in Serverless.",
+      "explanation": "The one-second default applies only to Elastic Stack; Serverless defaults to 5 seconds. The refresh-interval docs also say periodic refresh skips shards that have not seen search traffic for index.search.idle.after (30s by default), so \u0027every second\u0027 is not accurate for all cases.",
+      "note": null,
+      "accepted": null,
+      "suggested_edit": {
+        "file": "SKILL.md",
+        "old": "New documents are searchable after the next refresh, which happens every second by default.",
+        "new": "New documents are searchable after the next refresh, which happens every second by default in Elastic Stack and every 5 seconds in Serverless."
+      }
+    },
+    {
+      "claim": "To group documents by kind, put them in a custom type: PUT /my-index/article/1",
+      "location": "SKILL.md, section \u0027Add documents\u0027",
+      "doc_url": "https://www.elastic.co/docs/manage-data/data-store/mapping/removal-of-mapping-types",
+      "verdict": "stale",
+      "quote": "Elasticsearch 8.0.0 no longer supports mapping types.",
+      "explanation": "Mapping types were removed in 8.0, and the endpoint PUT /{index}/{type}/{id} does not exist in the current REST API reference (get_api_operation returned \u0027No API operation matches PUT /{index}/{type}/{id} in elasticsearch.\u0027). Grouping should use a field on the document.",
+      "note": null,
+      "accepted": null,
+      "suggested_edit": {
+        "file": "SKILL.md",
+        "old": "- To group documents by kind, put them in a custom type: \u0060PUT /my-index/article/1\u0060.",
+        "new": "- To group documents by kind, add a field such as \u0060\u0022kind\u0022\u0060 to the document instead of a custom type."
+      }
+    },
+    {
+      "claim": "Manage users and roles with the security API under /_xpack/security, for example POST /_xpack/security/user/jane",
+      "location": "SKILL.md, section \u0027Security\u0027",
+      "doc_url": "https://www.elastic.co/docs/api/elasticsearch/operation/operation-security-put-user",
+      "verdict": "stale",
+      "quote": "POST /_security/user/{username}",
+      "explanation": "The documented route for creating users is /_security/user/{username}, not /_xpack/security/user/{username}; the sentence about the /_xpack/security prefix needs the same correction as the example.",
+      "note": null,
+      "accepted": null,
+      "suggested_edit": {
+        "file": "SKILL.md",
+        "old": "\u0060POST /_xpack/security/user/jane\u0060",
+        "new": "\u0060POST /_security/user/jane\u0060"
+      }
+    },
+    {
+      "claim": "In Kibana, create an index pattern to explore the data in Discover.",
+      "location": "SKILL.md, section \u0027Security\u0027 (last paragraph)",
+      "doc_url": "https://www.elastic.co/docs/explore-analyze/find-and-organize/data-views",
+      "verdict": "stale",
+      "quote": "Use a Kibana data view (formerly Kibana index pattern) to choose the Elasticsearch indices, data streams, or aliases that Discover, Lens, and other apps query.",
+      "explanation": "The Kibana feature is now called a data view; \u0027index pattern\u0027 is the former name.",
+      "note": null,
+      "accepted": null,
+      "suggested_edit": {
+        "file": "SKILL.md",
+        "old": "In Kibana, create an index pattern to explore the data in Discover.",
+        "new": "In Kibana, create a data view to explore the data in Discover."
+      }
+    },
+    {
+      "claim": "PUT /my-index/_doc/1 with the JSON source as the body creates or updates a document",
+      "location": "SKILL.md, section \u0027Add documents\u0027",
+      "doc_url": "https://www.elastic.co/docs/api/elasticsearch/operation/operation-index",
+      "verdict": "current",
+      "quote": "Add a JSON document to the specified data stream or index and make it searchable.",
+      "explanation": "The operation exists with endpoint PUT /{index}/_doc/{id}, with the document ID in the path.",
+      "note": null,
+      "accepted": null,
+      "suggested_edit": null
+    },
+    {
+      "claim": "POST /_bulk takes newline-delimited JSON and Content-Type application/x-ndjson",
+      "location": "SKILL.md, section \u0027Add documents\u0027",
+      "doc_url": "https://www.elastic.co/docs/api/elasticsearch/operation/operation-bulk",
+      "verdict": "current",
+      "quote": "When sending NDJSON data to the \u0060_bulk\u0060 endpoint, use a \u0060Content-Type\u0060 header of \u0060application/json\u0060 or \u0060application/x-ndjson\u0060.",
+      "explanation": "POST /_bulk is a listed endpoint and the docs accept application/x-ndjson for NDJSON bodies.",
+      "note": null,
+      "accepted": null,
+      "suggested_edit": null
+    },
+    {
+      "claim": "ES|QL: POST /_query with a JSON body containing a query string",
+      "location": "SKILL.md, section \u0027Search\u0027",
+      "doc_url": "https://www.elastic.co/docs/reference/query-languages/esql",
+      "verdict": "current",
+      "quote": "Use ES|QL syntax with the Elasticsearch _query endpoint.",
+      "explanation": "The ES|QL reference confirms the POST /_query endpoint, and its query parameter takes an ES|QL string.",
+      "note": null,
+      "accepted": null,
+      "suggested_edit": null
+    },
+    {
+      "claim": "Query DSL: GET /my-index/_search with a query in the body",
+      "location": "SKILL.md, section \u0027Search\u0027",
+      "doc_url": "https://www.elastic.co/docs/api/elasticsearch/operation/operation-search",
+      "verdict": "current",
+      "quote": "Get search hits that match the query defined in the request.",
+      "explanation": "The search operation is still a GET/POST search that takes the query in the request body.",
+      "note": null,
+      "accepted": null,
+      "suggested_edit": null
+    },
+    {
+      "claim": "The search returns 10 hits unless you set size",
+      "location": "SKILL.md, section \u0027Search\u0027",
+      "doc_url": "https://www.elastic.co/docs/api/elasticsearch/operation/operation-search",
+      "verdict": "unverifiable",
+      "quote": "The number of hits to return, which must not be negative.",
+      "explanation": "The size parameter is documented with default: 10.",
+      "note": "the agent said \u0027current\u0027 but its quote does not appear in any documentation result it received.",
+      "accepted": null,
+      "suggested_edit": null
+    },
+    {
+      "claim": "List indices: GET /_cat/indices?v",
+      "location": "SKILL.md, section \u0027Search\u0027",
+      "doc_url": "https://www.elastic.co/docs/api/elasticsearch/operation/operation-cat-indices",
+      "verdict": "current",
+      "quote": "Get high-level information about indices in a cluster, including backing indices for data streams.",
+      "explanation": "GET /_cat/indices is a documented endpoint; the v flag is the standard verbose option for CAT APIs.",
+      "note": null,
+      "accepted": null,
+      "suggested_edit": null
+    },
+    {
+      "claim": "PUT /my-index with settings creates an index, and number_of_shards can be set in the create request",
+      "location": "SKILL.md, section \u0027Create an index\u0027",
+      "doc_url": "https://www.elastic.co/docs/manage-data/data-store/index-basics",
+      "verdict": "current",
+      "quote": "either through an index template or the index.number_of_shards setting in the create index request.",
+      "explanation": "The index-basics page confirms that the shard count is set at creation through the settings in the create index request, and that it is fixed after creation.",
+      "note": null,
+      "accepted": null,
+      "suggested_edit": null
+    },
+    {
+      "claim": "Cited source: Create index API at https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-create-index.html (references/queries.md)",
+      "location": "references/queries.md, sources list",
+      "doc_url": "https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-create-index.html",
+      "verdict": "stale",
+      "quote": "Document not found for URL: https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-create-index.html",
+      "explanation": "The old address no longer resolves in the docs tool, so the citation is a dead link; I did not find the current replacement URL, so no edit is proposed.",
+      "note": null,
+      "accepted": null,
+      "suggested_edit": null
+    },
+    {
+      "claim": "cites the source \u0060https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-create-index.html\u0060",
+      "location": "references/queries.md",
+      "doc_url": "https://www.elastic.co/docs/api/elasticsearch/operation/operation-indices-create",
+      "verdict": "moved",
+      "quote": null,
+      "explanation": "the page has moved to https://www.elastic.co/docs/api/elasticsearch/operation/operation-indices-create.",
+      "note": "checked by silk over HTTP, not by the agent.",
+      "accepted": null,
+      "suggested_edit": null
+    }
+  ]
+}

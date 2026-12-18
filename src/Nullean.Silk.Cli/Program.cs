@@ -43,7 +43,18 @@ namespace Nullean.Silk.Cli
 		/// </summary>
 		/// <param name="suites">Suite folders or *.silk.yaml files; each has its baseline in .baseline beside it.</param>
 		/// <param name="run">The run folder to compare (a folder per suite name inside it is used when there is one). Defaults to the newest under .silk/runs.</param>
-		public static int Status([Argument] string[] suites, string? run = null) => Cli().Status(suites, run);
+		/// <param name="facts">Also compare what silk can learn without an agent (each server's tools, each skill's folder) with the accepted facts in .baseline/facts, and write what changed beside them as *.received.json. On by itself once the baseline holds facts; with no run to compare, only the facts are.</param>
+		/// <param name="freshness">A freshness.json from silk freshness, kept as evidence (repeat for several).</param>
+		/// <param name="judge">Decide with a model whether reworded descriptions still mean the same: cli, anthropic or openai. Without it any change of wording is reported.</param>
+		/// <param name="judgeModel">The model for an API judge.</param>
+		public static int Status(
+			[Argument] string[] suites,
+			string? run = null,
+			bool facts = false,
+			string[]? freshness = null,
+			string? judge = null,
+			string? judgeModel = null
+		) => Cli().Status(suites, run, new SilkCli.FactOptions(facts, freshness ?? [], judge is null ? null : new JudgeChoice(judge, judgeModel, null)));
 
 		/// <summary>
 		/// Accept what a run did as the baseline: write the pending scenarios of the suites named to their .baseline folder, to be committed with the
@@ -52,7 +63,20 @@ namespace Nullean.Silk.Cli
 		/// <param name="arguments">Suite folders or *.silk.yaml files, and the scenarios to accept.</param>
 		/// <param name="all">Accept every pending scenario of the suites.</param>
 		/// <param name="run">The run folder to accept from. Defaults to the newest under .silk/runs.</param>
-		public static int Accept([Argument] string[] arguments, bool all = false, string? run = null) => Cli().Accept(arguments, all, run);
+		/// <param name="facts">Also accept the pending facts (keys such as facts/surface/docs); on by itself once the baseline holds facts.</param>
+		/// <param name="freshness">A freshness.json whose evidence is accepted too (repeat for several).</param>
+		/// <param name="judge">Decide with a model whether reworded descriptions still mean the same: cli, anthropic or openai.</param>
+		/// <param name="judgeModel">The model for an API judge.</param>
+		public static int Accept(
+			[Argument] string[] arguments,
+			bool all = false,
+			string? run = null,
+			bool facts = false,
+			string[]? freshness = null,
+			string? judge = null,
+			string? judgeModel = null
+		) =>
+			Cli().Accept(arguments, all, run, new SilkCli.FactOptions(facts, freshness ?? [], judge is null ? null : new JudgeChoice(judge, judgeModel, null)));
 
 		/// <summary>List the scenarios in a suite.</summary>
 		/// <param name="suite">The suite file (*.silk.yaml), or a suite folder (suite.yaml plus one file per scenario).</param>
