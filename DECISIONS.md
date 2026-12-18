@@ -1079,3 +1079,13 @@ page, and keeps silk's violet accent.
 - **Evidence:** tests drive `silk run` with a fake agent whose answer depends on the wording, so the run folders are written by silk. Not run live.
 - **Mutations:** 23 mutants (variant expansion ids, prompts and numbering, the repeated-wording and split checks, the worst and pooled figures, the overfit threshold both ways, the
   default and explicit split rule, the scenario-or-group match, the trigger filter, and the report and run output) were all killed.
+
+## Uplift for servers, and by activation
+
+- **No new mechanism for servers.** An arm's `mcp:` (added for Drift) already replaces the suite's servers, so a server on and off is two arms and the existing paired comparison; this
+  change adds the documentation, a test of exactly that, and the activation split.
+- **The split is printed and kept in the arm's report, not in `results.json`.** Activation is read from transcripts, which `silk compare` does not have, so the split exists where the run's
+  results do. It is not a statistic of uplift: the trials where the skill loaded are the ones where the agent chose it, so the text says "a lead, not proof" and points at the arm comparison.
+- **"Loaded" is any of the arm's own skills,** by `SkillActivation.Detect`, so it means the same as it does in `silk triggers`. An arm with no skills has no split.
+- **Mutations:** 13 mutants (the detection, the pass counting, the null cases, the two explanations, the sign, the report and the run's use of the arm's skills rather than the suite's) were all killed.
+- **Not run live:** the fake agents load a skill when the workspace holds it, as `SkillCommandTests` does.
