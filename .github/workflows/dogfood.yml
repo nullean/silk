@@ -73,7 +73,7 @@ jobs:
           - {suite: reliability, baseline: true, arms: false}
     env:
       # main and the weekly run use the rule for main; a pull request has a rule of its own (silk-pr: event_name pull_request)
-      ANTHROPIC_FEDERATION_RULE_ID: ${{ github.event_name == 'pull_request' && 'fdrl_01EoRSSsF7bDHwC2aoV7fDYa' || 'fdrl_01EBAV2PGPe22VcSMJHcorsC' }}
+      ANTHROPIC_FEDERATION_RULE_ID: ${{ github.event_name == 'pull_request' && 'fdrl_01EoRSSsF7bDHwC2aoV7fDYa' || 'fdrl_01L57brefdG8kd3xp5v296re' }}
       ANTHROPIC_ORGANIZATION_ID: 93cdde6e-1dc9-4b36-80bb-dfbc75f2d1f8
       ANTHROPIC_SERVICE_ACCOUNT_ID: svac_0143zY2qAJLkrzuxidNPuAiw
       ANTHROPIC_WORKSPACE_ID: wrkspc_01WZ8HxwXEJAtJnabnphvLyG
