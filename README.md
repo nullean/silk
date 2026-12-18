@@ -25,6 +25,9 @@ silk version
 
 Or run it once without installing: `dotnet dnx Nullean.Silk.Cli --yes -- version`.
 
+Without .NET, install it from npm: `npx @nullean/silk version`, or `npm install -g @nullean/silk`. The package runs the same native
+binary and needs no .NET runtime.
+
 ## GitHub Action
 
 ```yaml
