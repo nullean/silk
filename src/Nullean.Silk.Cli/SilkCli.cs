@@ -248,7 +248,7 @@ internal sealed partial class SilkCli(
 
 				await File.WriteAllTextAsync(
 					Path.Combine(directory, "report.md"),
-					Report.Render(suite.Name, armAgent.Name, results, suite.SkillNames, scenarios),
+					Report.Render(suite.Name, armAgent.Name, results, suite.SkillNames, scenarios, UpliftByActivation.Compute(results, ArmSkillNames(armSpec))),
 					cancellationToken
 				).ConfigureAwait(false);
 			}
@@ -268,6 +268,8 @@ internal sealed partial class SilkCli(
 			var armSummary = Report.Summarize(suite.Name, armAgent.Name, results);
 			output.Write(Robustness.RenderVariants(scenarios, armSummary));
 			output.Write(Robustness.RenderSplits(scenarios, armSummary));
+			if (UpliftByActivation.Compute(results, ArmSkillNames(armSpec)) is { } byActivation)
+				output.Write(byActivation.Render());
 		}
 
 		// the baseline arm first, then the others in suite order; a capped run may have stopped before the baseline arm ran
@@ -322,6 +324,8 @@ internal sealed partial class SilkCli(
 	}
 
 	private const string TrialSuffix = ".trial.json";
+
+	private static List<string> ArmSkillNames(ArmSpec arm) => [.. arm.Skills.Select(Suite.SkillName).Distinct(StringComparer.Ordinal)];
 
 	/// <summary>Reads <c>--split</c>: a comma-separated list of splits, or null for the default (everything but the holdout).</summary>
 	private bool TryReadSplits(string? split, out IReadOnlyList<string>? splits)

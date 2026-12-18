@@ -38,12 +38,14 @@ public static class Report
 	/// <param name="results">The scenario results.</param>
 	/// <param name="skills">The skill names the suite gives an agent; when given, each trial reports which of them the agent activated.</param>
 	/// <param name="scenarios">The suite's scenarios; when given, the report adds a table of prompt variants and of splits when the suite has any.</param>
+	/// <param name="byActivation">The arm's pass rate split by whether its skill loaded; when given, the report carries it.</param>
 	public static string Render(
 		string suiteName,
 		string agent,
 		IReadOnlyList<ScenarioResult> results,
 		IReadOnlyCollection<string>? skills = null,
-		IReadOnlyList<Nullean.Silk.Model.Scenario>? scenarios = null
+		IReadOnlyList<Nullean.Silk.Model.Scenario>? scenarios = null,
+		UpliftByActivation? byActivation = null
 	)
 	{
 		var sb = new StringBuilder();
@@ -69,6 +71,14 @@ public static class Report
 				sb.AppendLine("```");
 				sb.AppendLine();
 			}
+		}
+
+		if (byActivation is not null)
+		{
+			sb.AppendLine("```");
+			sb.Append(byActivation.Render());
+			sb.AppendLine("```");
+			sb.AppendLine();
 		}
 
 		foreach (var r in results)

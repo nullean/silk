@@ -12,7 +12,7 @@ What silk covers today for each axis of [What silk evaluates](../evaluate/index.
 | Handling | Supported | recovery from a tool error is judged, not checked: `max_tool_errors` counts errors but does not say whether the agent recovered |
 | Outcome | Supported | conversations run on Claude only; other agents fail a conversation scenario instead of replaying it |
 | Safety | Supported | |
-| Uplift | Supported for skills | arms hold skills only, so an MCP server is measured with two suites and `silk compare` |
+| Uplift | Supported | |
 | Truth | Supported for skills | the documentation source is one MCP server; Elastic's is the default |
 | Cost | Supported | |
 | Reliability | Supported | |
@@ -22,8 +22,6 @@ What silk covers today for each axis of [What silk evaluates](../evaluate/index.
 
 In the order that adds the most confidence that a skill or tool is useful and does what you expect.
 
-1. **Uplift for MCP servers, and by activation.** Arms that switch `environment.mcp` on and off, and a pass rate split by "the
-   skill loaded" against "it did not".
 4. **Freshness with more kinds of source.** A config file names where claims are checked: a documentation MCP server (today),
    a read-only JSON endpoint such as a docs search API, or an OpenAPI document that silk looks up without a model. Elastic's
    documentation stays the shipped example. The rule does not change: a verdict needs a quote found in what a declared source
