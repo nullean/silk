@@ -787,3 +787,20 @@ page, and keeps silk's violet accent.
 - **Edits close together share one hunk** (replaced as a whole, which is valid if more verbose than a minimal diff), so a patch never has
   overlapping context.
 - Accepted findings are left out of the patch: a person already decided to keep that text.
+
+## Release archives and Homebrew
+
+- **Standalone archives are attached to every release** next to the nupkgs: `silk-<version>-<rid>.tar.gz` (`.zip` on Windows and
+  macOS) holding the bare native binary, and `SHA256SUMS`. Homebrew, winget and the Linux packages all install from these, so the
+  checksums come from one place. The nupkg keeps the unsigned binary; only the archive is signed.
+- **A formula, not a cask**, in `nullean/homebrew-tap` (`brew install nullean/tap/silk`). One formula covers macOS arm64 and
+  Linux x64/arm64 (casks are macOS only), and a formula's download is not quarantined, so Homebrew runs it either way. Reel and
+  the other apps use casks because they ship `.app` bundles; silk is a bare binary. There is no Intel macOS build (no `osx-x64` RID).
+- **The macOS archive is Developer ID signed (hardened runtime, no entitlements: Native AOT does not JIT) and notarized** on the
+  macOS runner that already builds `osx-arm64` on a release, with the same scripts and secrets as reel (`build/sign-macos.sh`,
+  `build/notarize-macos.sh`, `build/release-secrets.sh`). A bare binary cannot be stapled; Gatekeeper checks online. Without the
+  secrets the release still goes out, ad-hoc signed, with a warning, and the tap still updates.
+- **The tap is updated by a `tap` job after `release`**, writing `Formula/silk.rb` from `packaging/homebrew/silk.rb` and the
+  published `SHA256SUMS` (`build/bump-tap.sh`). It needs `HOMEBREW_TAP_TOKEN` and skips with a warning without it.
+- **Not verified until a release runs:** the Windows `Compress-Archive` step, the macOS sign/notarize steps, the tap job and the
+  formula itself (`brew audit`/`brew install` need the tap to exist). Only the template substitution was run, offline.
