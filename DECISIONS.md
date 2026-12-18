@@ -975,6 +975,20 @@ page, and keeps silk's violet accent.
 - **Verified:** the manifests parse and carry the right URLs and hashes, a missing checksum fails the script, and the sparse
   clone and the new-package detection ran against the real winget-pkgs. **Not verified:** `winget validate` (Windows only),
   the push to the fork, the pull request, winget's checks, and `winget install Nullean.Silk`.
+- **Without `WINGET_PKGS_TOKEN`, submit by hand.** The `winget` job skips with a warning, so a release is never blocked on it, and
+  the first versions are proposed manually to see how winget's review treats an unsigned binary before a long-lived token is
+  stored. After the release is published:
+  1. `gh release download <version> --repo nullean/silk --pattern SHA256SUMS` (in an empty directory).
+  2. `SHA256SUMS_FILE=./SHA256SUMS WINGET_PKGS_TOKEN="$(gh auth token)" build/submit-winget.sh <version>` from a checkout of this
+     repository. It uses the token of the `gh` login (which needs write access to the fork `nullean/winget-pkgs`), pushes the branch
+     `Nullean.Silk-<version>` to the fork and opens the pull request. Add `WINGET_DRY_RUN=1` first to see what it would add without
+     pushing anything.
+  3. Watch the pull request's checks; a moderator merges it. Once a few versions have gone through cleanly, create the classic PAT
+     (ideally from a bot account that owns the fork, since `public_repo` can write to every public repository of its account),
+     set `WINGET_PKGS_TOKEN` on `nullean/silk`, and the job takes over.
+
+  To do it fully by hand instead: `build/winget-manifest.sh <version> <dir>` writes the three manifest files, which go in
+  `manifests/n/Nullean/Silk/<version>/` of a branch on the fork, and the pull request goes to `microsoft/winget-pkgs` on `master`.
 
 ## Linux packages (deb and rpm)
 
