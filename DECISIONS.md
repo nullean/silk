@@ -904,3 +904,9 @@ page, and keeps silk's violet accent.
 - **Compared with main's baseline, checked against the pull request's.** The artifact and the comment show what this pull request changed relative to what main accepted; `silk status` checks that the baseline in the pull request says what the run did. Both are needed: comparing only with the pull request's own baseline would show "the same" the moment it is accepted.
 - **Arm suites no longer hide a broken run.** Exit 1 from a suite with arms is tolerated (the control arm fails on purpose), but not when the run itself failed (`run failed` in the JUnit file): the first main run authenticated to nothing and reported success for uplift and contest.
 - **Not verified live:** the whole path in CI (the sparse checkout of the base, `silk status` on a real run folder, the received artifact and `silk accept` from it) is untested until the first pull request that uses it; offline tests cover the store, the matching, the standing rules and the commands against saved run folders.
+
+## Links from the pull request page and comment
+
+- **A scenario's name links to its file at the run's commit** (`<server>/<repo>/blob/<sha>/<path>`), because the prompt, checks and rubric sit in that one file and the sha makes the link survive later edits. Only when `GITHUB_WORKSPACE` is known and the file is inside it, and only as an https URL (the page has a content policy that forbids anything else loading; a link is a navigation, not a request). Skill and measure rows are not scenarios and are not linked.
+- **The comment marks direction with 🟢 🔴 🟡 ⚪**, not arrows: GitHub draws ⬆️ ⬇️ as blue boxes whatever the direction, and a green or red circle reads at a glance and renders the same everywhere.
+- **The footer says "Read how silk defines these axes"** and links the docs' evaluate page, which is where a reader of a table of axes needs to go next.

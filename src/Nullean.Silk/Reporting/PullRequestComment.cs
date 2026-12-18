@@ -117,10 +117,10 @@ public static class PullRequestComment
 
 	private static string Icon(Direction d) => d switch
 	{
-		Direction.Better => "⬆️",
-		Direction.Worse => "⬇️",
-		Direction.Mixed => "↕️",
-		_ => "➖",
+		Direction.Better => "🟢",
+		Direction.Worse => "🔴",
+		Direction.Mixed => "🟡",
+		_ => "⚪",
 	};
 
 	private static string Word(Direction d) => d switch
@@ -154,7 +154,7 @@ public static class PullRequestComment
 		var sb = new StringBuilder();
 		sb.Append(Marker).Append('\n');
 		sb.Append("### silk on this pull request\n\n");
-		sb.Append("Each axis compared with the last run on main. ⬆️ better · ⬇️ worse · ↕️ mixed · ➖ the same · ▫️ not compared by a run\n\n");
+		sb.Append("Each axis compared with the last run on main. 🟢 better · 🔴 worse · 🟡 mixed · ⚪ the same · ▫️ not compared by a run\n\n");
 		sb.Append("| Principle | Axis | Change | Suites |\n|---|---|---|---|\n");
 		foreach (var (group, axis) in AllAxes)
 		{
@@ -183,7 +183,7 @@ public static class PullRequestComment
 		);
 		if (runUrl is { } url && url.StartsWith("https://", StringComparison.Ordinal))
 			sb.Append(CultureInfo.InvariantCulture, $"[Workflow run]({url}). ");
-		sb.Append("Made by [silk](https://github.com/nullean/silk).\n");
+		sb.Append("[Read how silk defines these axes](https://silk.nullean.net/evaluate/).\n");
 		return sb.ToString();
 	}
 
