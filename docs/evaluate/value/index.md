@@ -4,7 +4,7 @@
 
 | Axis | Question | Status |
 |---|---|---|
-| [Uplift](uplift.md) | Is the agent better off with it than without it? | Supported for skills |
+| [Uplift](uplift.md) | Is the agent better off with it than without it? | Supported |
 | [Truth](truth.md) | Does what the skill says still match the documentation? | Supported for skills |
 | [Cost](cost.md) | What does it cost in turns, tokens and dollars? | Supported |
 
