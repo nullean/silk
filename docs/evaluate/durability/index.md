@@ -4,7 +4,7 @@
 
 | Axis | Question | Status |
 |---|---|---|
-| [Reliability](reliability.md) | Does it work every time, and with differently worded prompts? | Reliability supported |
+| [Reliability](reliability.md) | Does it work every time, and with differently worded prompts? | Supported |
 | [Drift](drift.md) | Is this version better than the others? | Supported |
 
 Status is stated plainly: Supported, Partial or Not yet. The [roadmap](../../reference/roadmap.md) lists what is missing. Back to [What silk evaluates](../index.md).

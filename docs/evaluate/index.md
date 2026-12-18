@@ -43,7 +43,7 @@ The full list of what is missing is on the [roadmap](../reference/roadmap.md).
 
 | Axis | Question | How silk knows | Status |
 |---|---|---|---|
-| **[Reliability](durability/reliability.md)** | Does it work every time, and with differently worded prompts? | `--trials n` reports pass@n and pass^n; see [Trials](../concepts/trials.md) | Reliability: supported. Robustness: not yet. |
+| **[Reliability](durability/reliability.md)** | Does it work every time, and with differently worded prompts? | `--trials n` reports pass@n and pass^n; `variants:` run a scenario under other wordings and report the worst; `split:` keeps train, validation and holdout apart; see [Trials](../concepts/trials.md) | Supported: `variants:` per scenario, `split:` with a holdout that runs only when asked. See [Reliability](durability/reliability.md). |
 | **[Drift](durability/drift.md)** | Is this version better than the others: another skill version, another server build, another agent or model? | `silk run` compares every arm (skills, servers, model or agent) with a baseline arm; `silk compare` pairs runs and tests the difference; `--max-regression` gates a build; `silk trend` shows pass rate and cost over stored runs; `silk status --facts` compares a server's tools and a skill's claims with an accepted baseline | Supported. See [Drift](durability/drift.md). |
 
 Trust in the eval itself is not an axis of the interface. It is what makes the eleven believable. See

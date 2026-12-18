@@ -14,7 +14,8 @@ Run a suite against a real agent CLI, grade each scenario with an LLM judge and 
 | Option | Meaning |
 |---|---|
 | `--agent <name>` | `claude` (default), `codex`, `cursor`, `copilot`, `gemini` or `opencode` |
-| `--scenario <id>` | run only this scenario |
+| `--scenario <id>` | run only this scenario (and every wording of it, when it has `variants:`) |
+| `--split <names>` | run only the scenarios in these splits (`train`, `validation`, `holdout`; comma-separated). Without it everything but the holdout runs |
 | `--output <folder>` | where to write the run; default `.silk/runs/{timestamp}` |
 | `--judge cli\|anthropic\|openai` | the judge backend; default `cli` (a `claude -p` call) |
 | `--judge-model <name>` | the model for an API judge |

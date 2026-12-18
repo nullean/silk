@@ -70,7 +70,8 @@ internal sealed partial class SilkCli(
 		string? agentModel = null,
 		string? prArtifact = null,
 		string? baseline = null,
-		string? baselineArmName = null
+		string? baselineArmName = null,
+		string? split = null
 	)
 	{
 		if (!TryLoad(suitePath, out var suite, out var suiteDirectory))
@@ -91,7 +92,17 @@ internal sealed partial class SilkCli(
 			return ExitCode.Usage;
 		}
 
-		var scenarios = suite.Scenarios.Where(s => scenarioId is null || s.Id == scenarioId).ToList();
+		if (!TryReadSplits(split, out var splits))
+			return ExitCode.Usage;
+		var scenarios = suite.Scenarios.Where(s => scenarioId is null ? SplitRuns(s, splits) : s.Id == scenarioId || s.Group == scenarioId).ToList();
+		if (scenarioId is null && suite.Scenarios.Count(s => !SplitRuns(s, splits)) is > 0 and var skipped)
+		{
+			output.WriteLine(
+				splits is null
+					? $"skipped {skipped} holdout scenario(s): they run only when asked (--split holdout)."
+					: $"skipped {skipped} scenario(s) outside --split {split}."
+			);
+		}
 		if (scenarios.Count == 0)
 		{
 			error.WriteLine($"no scenario named '{scenarioId}'; see 'silk list {suitePath}'.");
@@ -237,7 +248,7 @@ internal sealed partial class SilkCli(
 
 				await File.WriteAllTextAsync(
 					Path.Combine(directory, "report.md"),
-					Report.Render(suite.Name, armAgent.Name, results, suite.SkillNames),
+					Report.Render(suite.Name, armAgent.Name, results, suite.SkillNames, scenarios),
 					cancellationToken
 				).ConfigureAwait(false);
 			}
@@ -254,6 +265,9 @@ internal sealed partial class SilkCli(
 			);
 			if (trialCounts.Values.Any(count => count > 1))
 				output.WriteLine(Report.Summarize(suite.Name, armAgent.Name, results).RenderTable());
+			var armSummary = Report.Summarize(suite.Name, armAgent.Name, results);
+			output.Write(Robustness.RenderVariants(scenarios, armSummary));
+			output.Write(Robustness.RenderSplits(scenarios, armSummary));
 		}
 
 		// the baseline arm first, then the others in suite order; a capped run may have stopped before the baseline arm ran
@@ -308,6 +322,31 @@ internal sealed partial class SilkCli(
 	}
 
 	private const string TrialSuffix = ".trial.json";
+
+	/// <summary>Reads <c>--split</c>: a comma-separated list of splits, or null for the default (everything but the holdout).</summary>
+	private bool TryReadSplits(string? split, out IReadOnlyList<string>? splits)
+	{
+		splits = null;
+		if (split is null)
+			return true;
+		var names = split.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+		if (names.Length == 0 || names.FirstOrDefault(n => !Scenario.Splits.Contains(n)) is { } bad)
+		{
+			error.WriteLine(
+				names.Length == 0
+					? $"--split names no split; use {string.Join(", ", Scenario.Splits)}, separated by commas."
+					: $"--split '{names.First(n => !Scenario.Splits.Contains(n))}' is not a split; use {string.Join(", ", Scenario.Splits)}."
+			);
+			return false;
+		}
+
+		splits = names;
+		return true;
+	}
+
+	/// <summary>Whether a scenario runs under <c>--split</c>: with none, everything but the holdout; with some, the scenarios in them.</summary>
+	private static bool SplitRuns(Scenario scenario, IReadOnlyList<string>? splits) =>
+		splits is null ? scenario.Split != "holdout" : scenario.Split is { } own && splits.Contains(own);
 
 	/// <summary>The saved trials of a scenario: <c>id.trial.json</c> for a single trial, <c>id.t1.trial.json</c>, <c>id.t2.trial.json</c>... for several.</summary>
 	private static List<(int Trial, string File)> TrialFiles(string directory, string id)
@@ -1014,10 +1053,13 @@ internal sealed partial class SilkCli(
 	/// Reports, from a saved run, whether each scenario that states <c>triggers:</c> activated the skill it should (or, for
 	/// <c>none</c>, activated no skill), with the trigger rate and the false-trigger rate. Runs no agent.
 	/// </summary>
-	public int Triggers(string suitePath, string runDirectory)
+	public int Triggers(string suitePath, string runDirectory, string? split = null)
 	{
 		if (!TryLoad(suitePath, out var suite, out var suiteDirectory))
 			return ExitCode.Usage;
+		if (!TryReadSplits(split, out var splits))
+			return ExitCode.Usage;
+		suite = suite with { Scenarios = [.. suite.Scenarios.Where(s => SplitRuns(s, splits))] };
 		var directory = Path.GetFullPath(runDirectory, currentDirectory);
 		if (!Directory.Exists(directory))
 		{
