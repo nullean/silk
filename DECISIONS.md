@@ -1177,3 +1177,16 @@ page, and keeps silk's violet accent.
 - **Evidence:** `claude/recovered-from-error.stream.jsonl` is a real Claude Code run (haiku, three trials: 3/3 recovered; about $0.003 a trial). Every way of not recovering is the capture with a named
   change (the retry dropped, the same input, an unseen or failed result, the order reversed, another tool's success). 16 mutants of the check, loader and demo server were killed.
   A run where an agent really gives up was not captured: one did not occur in three trials.
+
+## Conversations beyond Claude
+
+- **A turn asks to keep its session.** `TrialSpec.KeepSession` is set on every turn of a conversation. Claude and Cursor keep sessions anyway; Codex runs one-shot trials with `--ephemeral`, which would
+  make the first turn's thread unresumable, so it drops `--ephemeral` when the session must be kept or is being resumed. The cost is a thread left in Codex's own home per conversation.
+- **Codex's options stay before `resume`.** `codex exec resume` takes neither `-C` nor `--approve-for-me`, but `codex exec <options> resume <id> <prompt>` does (checked live), so the runner puts them all before the subcommand
+  and the working directory is also the process's own.
+- **The session id is read from the stream:** Codex's `thread.started` event and Cursor's `session_id` on every event, whichever comes first.
+- **Evidence:** the fixtures are real two-turn runs (the secret-word conversation, as for Claude); and one end-to-end `silk run` of a conversation scenario on each agent passed live (Codex and Cursor, GPT-5.6 Sol:
+  turn 2 answered PINEAPPLE through the resumed session). 12 mutants killed after one test was added (a resumed turn without KeepSession must not be ephemeral).
+- **ACP agents are not done.** Copilot's `initialize` says `loadSession: true`, so `session/load` after a fresh process is the way; the replay of history during the load would have to be cut from the turn's transcript.
+  This was written and then removed: Copilot's quota was spent when the live run was tried (the answer was a quota error), and Gemini and opencode are not set up, so none of it could be captured. Shipping it
+  unverified would make `SupportsConversations` a claim silk had not checked. The roadmap says so; it is the same live step as Trigger on Gemini and opencode.

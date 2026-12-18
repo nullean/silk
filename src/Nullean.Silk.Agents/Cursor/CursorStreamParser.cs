@@ -45,6 +45,7 @@ public static partial class CursorStreamParser
 		var gotResult = false;
 		HashSet<string> modelCalls = [with(StringComparer.Ordinal)];
 		string? initModel = null;
+		string? sessionId = null;
 
 		foreach (var line in stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries))
 		{
@@ -58,6 +59,7 @@ public static partial class CursorStreamParser
 				continue; // a non-JSON line (stray log output) is skipped, not fatal
 			}
 
+			sessionId ??= Str(node?["session_id"]);
 			if (Str(node?["model_call_id"]) is { Length: > 0 } modelCall)
 				modelCalls.Add(modelCall);
 			switch (Str(node?["type"]))
@@ -88,7 +90,16 @@ public static partial class CursorStreamParser
 				$"no result event found in the output (exit {exitCode}); the stream may not be what this parser expects - see the raw output.\nstderr: {Trim(stderr)}";
 
 		var toolCalls = order.Select(id => calls[id]).ToList();
-		return new Transcript(stdout, toolCalls, lastAssistant, failure is not null, failure, usage, [.. mcpErrors.Distinct(StringComparer.Ordinal)]);
+		return new Transcript(
+			stdout,
+			toolCalls,
+			lastAssistant,
+			failure is not null,
+			failure,
+			usage,
+			[.. mcpErrors.Distinct(StringComparer.Ordinal)],
+			SessionId: sessionId
+		);
 	}
 
 	private static void ReadToolCall(

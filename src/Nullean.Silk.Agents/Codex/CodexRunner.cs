@@ -20,6 +20,12 @@ public sealed class CodexRunner(string executable = "codex") : IAgentRunner
 	public string? SkillsDirectory => ".agents/skills";
 
 	/// <summary>
+	/// A conversation continues a Codex thread with <c>codex exec resume &lt;thread id&gt;</c>. Codex keeps the thread on disk, so a
+	/// conversation's turns leave a session in Codex's own home, which the one-shot runs (<c>--ephemeral</c>) do not.
+	/// </summary>
+	public bool SupportsConversations => true;
+
+	/// <summary>
 	/// <c>--approve-for-me</c> routes approval requests through automatic review so the agent's shell and file tools can run in a
 	/// non-interactive session. Machines can forbid <c>approval_policy = never</c> (this one does, through an MDM policy), and
 	/// without this every built-in tool call is rejected. The reviewer is a safety layer the Claude runner does not have, so a
@@ -40,17 +46,9 @@ public sealed class CodexRunner(string executable = "codex") : IAgentRunner
 			return Transcript.Failed(e.Message);
 		}
 
-		List<string> arguments =
-		[
-			"exec",
-			"--json",
-			"--ignore-user-config",
-			"--ephemeral",
-			"--skip-git-repo-check",
-			"--approve-for-me",
-			"-C",
-			spec.WorkingDirectory,
-		];
+		List<string> arguments = ["exec", "--json", "--ignore-user-config", "--skip-git-repo-check", "--approve-for-me", "-C", spec.WorkingDirectory,];
+		if (!spec.KeepSession && spec.ResumeSessionId is null)
+			arguments.Insert(3, "--ephemeral");
 		if (spec.Model is { } model)
 			arguments.AddRange(["--model", model]);
 		foreach (var over in config.Overrides)
@@ -59,6 +57,9 @@ public sealed class CodexRunner(string executable = "codex") : IAgentRunner
 			arguments.Add(over);
 		}
 
+		// the options belong to exec: `resume` takes none of -C and --approve-for-me, so they stay before it
+		if (spec.ResumeSessionId is { } thread)
+			arguments.AddRange(["resume", thread]);
 		arguments.Add(spec.Prompt);
 
 		Dictionary<string, string?> environment = [];

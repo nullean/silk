@@ -68,6 +68,7 @@ public sealed class ResolvedMcpServer
 /// <param name="Skills">The skills already copied into the workspace for this agent. For information; a runner needs nothing more.</param>
 /// <param name="Model">The model the agent should use, or null for its own default. A runner that cannot select a model fails the trial rather than run another one.</param>
 /// <param name="ResumeSessionId">The session to continue, for the second and later turns of a conversation; null starts a new one.</param>
+/// <param name="KeepSession">True for every turn of a conversation: the agent must keep the session so a later turn can continue it (an agent that discards sessions by default must not).</param>
 public sealed record TrialSpec(
 	string Prompt,
 	string WorkingDirectory,
@@ -78,7 +79,8 @@ public sealed record TrialSpec(
 	IReadOnlyList<string>? Skills = null,
 	ISandbox? Sandbox = null,
 	string? Model = null,
-	string? ResumeSessionId = null
+	string? ResumeSessionId = null,
+	bool KeepSession = false
 );
 
 /// <summary>Runs one real agent for one trial and says what it did.</summary>
