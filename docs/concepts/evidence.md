@@ -18,7 +18,7 @@ No verdict in silk rests on the agent's say-so. Every one has a source silk can 
 2. **The judge must quote**, and silk checks the quote is in what the judge was shown. A quote it cannot find is flagged.
 3. **Unknown is not a pass.** A criterion the judge cannot rule on fails the scenario.
 4. **A missing fact fails the check instead of passing it.** No final answer fails an answer check. An agent that reports no turn
-   count fails `max_turns`. An agent that does not report a cost fails `max_cost_usd`. A check never passes because there was
+   count fails `max_turns`. An agent that reports no cost, and whose model silk has no price for, fails `max_cost_usd`. A check never passes because there was
    nothing to look at.
 
 ## What the judge is told

@@ -14,7 +14,7 @@ What silk covers today for each axis of [What silk evaluates](../evaluate/index.
 | Safety | Supported | |
 | Uplift | Supported for skills | arms hold skills only, so an MCP server is measured with two suites and `silk compare` |
 | Truth | Supported for skills | the documentation source is one MCP server; Elastic's is the default |
-| Cost | Partial | only Claude reports a cost, and Codex and Cursor report no turns, so those checks **fail** rather than pass unchecked; `max_duration_seconds` fails the same way when no duration is reported; no measure of a tool's definition size |
+| Cost | Supported | |
 | Reliability | Reliability supported | no prompt variants, no held-out tasks |
 | Drift | Partial | more than two arms run but only two are compared; `silk compare` takes two runs |
 
@@ -39,7 +39,7 @@ In the order that adds the most confidence that a skill or tool is useful and do
    agent, one command for several agents, and a trend over stored runs.
 9. **Trust in the eval:** judge calibration, a sample for human review, and a check that a suite fails against a deliberately
     broken skill.
-10. **`silk draft` for MCP servers**, and parity across agents (cost and turns for Codex and Cursor, conversations beyond Claude,
+10. **`silk draft` for MCP servers**, and parity across agents (conversations beyond Claude,
     skills on Gemini and opencode).
 
 ## Not planned

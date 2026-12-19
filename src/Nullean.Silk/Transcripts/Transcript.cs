@@ -31,8 +31,19 @@ public sealed record ToolCall(string Id, string? Server, string Name, JsonNode? 
 /// <param name="CachedTokens">Input tokens served from the prompt cache.</param>
 /// <param name="CostUsd">The cost in US dollars.</param>
 /// <param name="Turns">The number of agent turns.</param>
-/// <param name="Duration">The wall-clock time the agent reports.</param>
-public sealed record Usage(long? InputTokens, long? OutputTokens, long? CachedTokens, double? CostUsd, int? Turns, TimeSpan? Duration);
+/// <param name="Duration">The wall-clock time the agent reports, or silk measured when the agent reports none.</param>
+/// <param name="Model">The model the cost was priced for, when silk estimated it.</param>
+/// <param name="CostEstimated">True when <paramref name="CostUsd"/> was computed from silk's price table, not reported by the agent.</param>
+public sealed record Usage(
+	long? InputTokens,
+	long? OutputTokens,
+	long? CachedTokens,
+	double? CostUsd,
+	int? Turns,
+	TimeSpan? Duration,
+	string? Model = null,
+	bool CostEstimated = false
+);
 
 /// <summary>One exchange of a conversation: what the simulated user said, and what the agent did and answered.</summary>
 /// <param name="User">The user's message.</param>

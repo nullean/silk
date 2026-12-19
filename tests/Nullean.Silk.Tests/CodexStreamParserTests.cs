@@ -24,7 +24,7 @@ public class CodexStreamParserTests
 	}
 
 	[Test]
-	public void Cached_tokens_are_taken_out_of_the_input_count_and_no_turns_or_cost_are_invented()
+	public void Cached_tokens_are_taken_out_of_the_input_count_turns_are_counted_and_no_cost_is_invented_without_a_model()
 	{
 		var usage = Parse("shout.stream.jsonl").Usage;
 
@@ -32,8 +32,8 @@ public class CodexStreamParserTests
 		usage.InputTokens.Should().Be(59914 - 39552);
 		usage.CachedTokens.Should().Be(39552);
 		usage.OutputTokens.Should().Be(120);
-		usage.Turns.Should().BeNull();
-		usage.CostUsd.Should().BeNull();
+		usage.Turns.Should().Be(2, "one tool call, then the answer");
+		usage.CostUsd.Should().BeNull("no model was named, so there is no price");
 	}
 
 	[Test]

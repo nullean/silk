@@ -27,7 +27,7 @@ public class CapCheckTests
 
 	[Test]
 	public void A_cost_cap_cannot_be_checked_when_the_agent_reports_no_cost_so_it_fails_rather_than_pass() =>
-		StructuralCheck.Violations(With(new MaxCostCheck(1)), Used()).Should().ContainSingle().Which.Should().Contain("did not report a cost");
+		StructuralCheck.Violations(With(new MaxCostCheck(1)), Used()).Should().ContainSingle().Which.Should().Contain("does not report a cost");
 
 	[Test]
 	public void The_token_cap_counts_input_plus_output()
@@ -261,7 +261,7 @@ public class OutcomeCommandTests
 		);
 
 		code.Should().Be(0);
-		output.ToString().Should().Contain("does not report a cost");
+		output.ToString().Should().Contain("reported no cost for this run");
 		Directory.GetFiles(Path.Combine(dir.Path, "run"), "*.trial.json").Should().HaveCount(3);
 	}
 }

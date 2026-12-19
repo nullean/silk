@@ -81,6 +81,14 @@ public sealed record MaxTurnsCheck(int Turns) : Check;
 /// <param name="Usd">The most, in US dollars.</param>
 public sealed record MaxCostCheck(double Usd) : Check;
 
+/// <summary>
+/// The tool definitions the agent is shown must be at most this many tokens (an estimate: four characters a token over each tool's name,
+/// description, schema and annotations, as <c>silk lint</c> counts them). Measured by asking the server, once per run, not per trial.
+/// </summary>
+/// <param name="Tokens">The most tokens.</param>
+/// <param name="Server">The server to measure, or null for all the suite's servers together.</param>
+public sealed record MaxDefinitionTokensCheck(int Tokens, string? Server = null) : Check;
+
 /// <summary>The run must use at most this many input plus output tokens (cache reads not counted). Fails when the agent does not report tokens.</summary>
 /// <param name="Tokens">The most tokens.</param>
 public sealed record MaxTokensCheck(long Tokens) : Check;

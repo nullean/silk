@@ -35,7 +35,7 @@ The full list of what is missing is on the [roadmap](../reference/roadmap.md).
 |---|---|---|---|
 | **[Uplift](value/uplift.md)** | Is the agent better off with it than without it? | The same scenarios run in two [arms](value/uplift.md), compared with a paired randomization test | Supported for skills. Not yet for MCP servers. |
 | **[Truth](value/truth.md)** | Does what the skill says still match the documentation? | An agent checks each claim against a docs source; silk accepts a verdict only with a quote it finds in the source's answer. See [Docs freshness](value/truth.md). | Supported for skills |
-| **[Cost](value/cost.md)** | What does it cost in tokens, turns, dollars and time? | `max_turns`, `max_tokens`, `max_cost_usd`, `max_duration_seconds` | Partial. Cost is reported by Claude only. The size of a tool's definitions is not measured. |
+| **[Cost](value/cost.md)** | What does it cost in tokens, turns, dollars and time? | `max_turns`, `max_tokens`, `max_cost_usd`, `max_duration_seconds`, `max_definition_tokens` | Supported. |
 
 ## [Durability](durability/index.md)
 
