@@ -11,9 +11,12 @@ timeout_seconds: 300     # per agent run (default 300)
 trials: 1                # default for --trials
 skills:                  # folders holding a SKILL.md
   - skills/my-skill
-arms:                    # named sets of skills, compared pairwise
+arms:                    # named variants, each compared with the baseline arm
   with-skill: {skills: [skills/my-skill]}
   without-skill: {skills: []}
+  # an arm may also set: mcp: {name: {...}} (replaces environment.mcp; {} means none),
+  #                      model: <model>, agent: <agent CLI>
+baseline: without-skill  # the arm the others are compared with (default: the first)
 environment:
   mcp:                   # the agent sees these servers and only these
     es: {type: http, url: "env:MCP_URL", headers: {Authorization: "Bearer env:MCP_TOKEN"}}

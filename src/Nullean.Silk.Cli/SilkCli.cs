@@ -69,7 +69,8 @@ internal sealed partial class SilkCli(
 		string? junitPath = null,
 		string? agentModel = null,
 		string? prArtifact = null,
-		string? baseline = null
+		string? baseline = null,
+		string? baselineArmName = null
 	)
 	{
 		if (!TryLoad(suitePath, out var suite, out var suiteDirectory))
@@ -109,7 +110,7 @@ internal sealed partial class SilkCli(
 		var trialCounts = scenarios.ToDictionary(s => s.Id, s => trials ?? s.Trials ?? suite.Trials, StringComparer.Ordinal);
 
 		// no arms: one run with the suite's skills. Arms: --arm picks one, otherwise every arm runs into its own folder.
-		List<(string? Name, IReadOnlyList<string> Skills)> arms = [];
+		List<(string? Name, ArmSpec Spec)> arms = [];
 		var suiteArms = suite.Arms ?? new Dictionary<string, ArmSpec>();
 		if (arm is not null)
 		{
@@ -119,12 +120,34 @@ internal sealed partial class SilkCli(
 				return ExitCode.Usage;
 			}
 
-			arms.Add((arm, chosen.Skills));
+			arms.Add((arm, chosen));
 		}
 		else if (suiteArms.Count > 0)
-			arms.AddRange(suiteArms.Select(a => ((string?)a.Key, a.Value.Skills)));
+			arms.AddRange(suiteArms.Select(a => ((string?)a.Key, a.Value)));
 		else
-			arms.Add((null, suite.Skills ?? []));
+			arms.Add((null, new ArmSpec(suite.Skills ?? [])));
+
+		// an arm may run another agent CLI: resolved before anything runs, so a typo costs nothing
+		Dictionary<string, IAgentRunner> armAgents = [];
+		foreach (var (armName, spec) in arms)
+		{
+			if (armName is null || spec.Agent is null)
+				continue;
+			if (createAgent(spec.Agent) is not { } armAgent)
+			{
+				error.WriteLine($"arm '{armName}' names an unknown agent '{spec.Agent}'.");
+				return ExitCode.Usage;
+			}
+
+			armAgents[armName] = armAgent;
+		}
+
+		var baselineArm = baselineArmName ?? suite.Baseline ?? arms[0].Name;
+		if (baselineArmName is not null && !arms.Any(a => a.Name == baselineArmName))
+		{
+			error.WriteLine($"--baseline-arm '{baselineArmName}' is not among the arms that run ({string.Join(", ", arms.Select(a => a.Name))}).");
+			return ExitCode.Usage;
+		}
 
 		IUserSimulator? simulator = null;
 		if (scenarios.Any(s => s.Conversation is not null))
@@ -142,14 +165,18 @@ internal sealed partial class SilkCli(
 
 		var baseDirectory = outputDirectory ?? Path.Combine(currentDirectory, ".silk", "runs", $"{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}");
 		var runner = new TrialRunner(agent, judgeImplementation, environment, output, simulator: simulator);
-		List<(string? Name, List<ScenarioResult> Results, string Directory)> done = [];
+		List<(string? Name, List<ScenarioResult> Results, string Directory, string Agent)> done = [];
 		double spent = 0;
 		var warnedNoCost = false;
 		var capped = false;
-		foreach (var (armName, armSkills) in arms)
+		foreach (var (armName, armSpec) in arms)
 		{
 			if (capped)
 				break;
+			var armAgent = armName is not null && armAgents.TryGetValue(armName, out var other) ? other : agent;
+			var armSuite = armSpec.Mcp is null ? suite : suite with { Mcp = armSpec.Mcp };
+			var armModel = armSpec.Model ?? agentModel?.Trim();
+			var armRunner = armAgent == agent ? runner : new TrialRunner(armAgent, judgeImplementation, environment, output, simulator: simulator);
 			if (armName is not null)
 				output.WriteLine($"##### arm {armName} #####");
 			List<ScenarioResult> results = [];
@@ -159,7 +186,7 @@ internal sealed partial class SilkCli(
 				for (var trial = 1; trial <= trialCount; trial++)
 				{
 					output.WriteLine(trialCount == 1 ? $"=== {scenario.Id} ===" : $"=== {scenario.Id} (trial {trial}/{trialCount}) ===");
-					var result = (await runner.RunAsync(suite, suiteDirectory, scenario, cancellationToken, armSkills, agentModel?.Trim()).ConfigureAwait(
+					var result = (await armRunner.RunAsync(armSuite, suiteDirectory, scenario, cancellationToken, armSpec.Skills, armModel).ConfigureAwait(
 						false
 					)) with
 					{ Trial = trial };
@@ -175,7 +202,7 @@ internal sealed partial class SilkCli(
 					{
 						warnedNoCost = true;
 						output.WriteLine(
-							$"  note: {agent.Name} reported no cost for this run (name a priced model with --agent-model to get an estimate), so --max-cost-usd cannot count its runs."
+							$"  note: {armAgent.Name} reported no cost for this run (name a priced model with --agent-model to get an estimate), so --max-cost-usd cannot count its runs."
 						);
 					}
 
@@ -199,18 +226,18 @@ internal sealed partial class SilkCli(
 				{
 					var stem = trialCounts[result.ScenarioId] == 1 ? result.ScenarioId : $"{result.ScenarioId}.t{result.Trial}";
 					File.WriteAllText(Path.Combine(directory, stem + ".transcript.jsonl"), result.Transcript.RawOutput);
-					File.WriteAllText(Path.Combine(directory, stem + TrialSuffix), TrialFile(agent.Name, result));
+					File.WriteAllText(Path.Combine(directory, stem + TrialSuffix), TrialFile(armAgent.Name, result));
 				}
 
 				await File.WriteAllTextAsync(
 					Path.Combine(directory, RunSummary.FileName),
-					Report.Summarize(suite.Name, agent.Name, results).ToJson(),
+					Report.Summarize(suite.Name, armAgent.Name, results).ToJson(),
 					cancellationToken
 				).ConfigureAwait(false);
 
 				await File.WriteAllTextAsync(
 					Path.Combine(directory, "report.md"),
-					Report.Render(suite.Name, agent.Name, results, suite.SkillNames),
+					Report.Render(suite.Name, armAgent.Name, results, suite.SkillNames),
 					cancellationToken
 				).ConfigureAwait(false);
 			}
@@ -220,30 +247,42 @@ internal sealed partial class SilkCli(
 				return ExitCode.Io;
 			}
 
-			done.Add((armName, results, directory));
+			done.Add((armName, results, directory, armAgent.Name));
 			output.WriteLine();
 			output.WriteLine(
 				$"{(armName is null ? "" : armName + ": ")}{results.Count(r => r.Pass)}/{results.Count} passed. Report: {Path.Combine(directory, "report.md")}"
 			);
 			if (trialCounts.Values.Any(count => count > 1))
-				output.WriteLine(Report.Summarize(suite.Name, agent.Name, results).RenderTable());
+				output.WriteLine(Report.Summarize(suite.Name, armAgent.Name, results).RenderTable());
 		}
 
-		if (done.Count > 1)
+		// the baseline arm first, then the others in suite order; a capped run may have stopped before the baseline arm ran
+		var ordered = done.OrderBy(d => d.Name == baselineArm ? 0 : 1).ToList();
+		if (ordered.Count > 1 && ordered[0].Name == baselineArm)
 		{
-			output.WriteLine();
-			output.WriteLine($"{done[0].Name} vs {done[1].Name}{(done.Count > 2 ? $" (of {done.Count} arms)" : "")}:");
-			output.Write(
-				Comparison.Compute(
-					Report.Summarize(suite.Name, agent.Name, done[0].Results),
-					Report.Summarize(suite.Name, agent.Name, done[1].Results)
-				).Render()
-			);
-			if (ArmSignal.PassedInBoth(done[0].Results, done[1].Results) is { Count: > 0 } quiet)
+			var first = ordered[0];
+			foreach (var other in ordered.Skip(1))
 			{
-				output.WriteLine("Passed in every trial of both arms, so they say nothing about the difference (consider dropping them):");
-				foreach (var criterion in quiet)
-					output.WriteLine($"  {criterion}");
+				output.WriteLine();
+				output.WriteLine($"{first.Name} vs {other.Name}:");
+				output.Write(
+					Comparison.Compute(
+						Report.Summarize(suite.Name, first.Agent, first.Results),
+						Report.Summarize(suite.Name, other.Agent, other.Results)
+					).Render()
+				);
+				if (ArmSignal.PassedInBoth(first.Results, other.Results) is { Count: > 0 } quiet)
+				{
+					output.WriteLine("Passed in every trial of both arms, so they say nothing about the difference (consider dropping them):");
+					foreach (var criterion in quiet)
+						output.WriteLine($"  {criterion}");
+				}
+			}
+
+			if (ordered.Count > 2)
+			{
+				output.WriteLine();
+				output.Write(ComparisonTable.Render([.. ordered.Select(d => (d.Name ?? "", Report.Summarize(suite.Name, d.Agent, d.Results)))]));
 			}
 		}
 
@@ -252,7 +291,7 @@ internal sealed partial class SilkCli(
 				suitePath,
 				suite,
 				agent.Name,
-				[.. done.Select(d => (d.Name, (IReadOnlyList<ScenarioResult>)d.Results))],
+				[.. ordered.Select(d => (d.Name, (IReadOnlyList<ScenarioResult>)d.Results))],
 				junitPath,
 				prArtifact,
 				baseline,
@@ -287,28 +326,133 @@ internal sealed partial class SilkCli(
 		return [.. files.OrderBy(f => f.Item1)];
 	}
 
+	/// <summary>Compares one candidate with a baseline. See <see cref="Compare(string, IReadOnlyList{string}, double?)"/>.</summary>
+	public int Compare(string baselinePath, string candidatePath, double? maxRegression) => Compare(baselinePath, [candidatePath], maxRegression);
+
 	/// <summary>
-	/// Compares two runs scenario by scenario on pass rate (a run folder, or a results file) with a paired randomization test.
-	/// With a <paramref name="maxRegression"/>, exits 1 when the candidate's mean pass rate fell by more than that much.
+	/// Compares each candidate run with the baseline scenario by scenario on pass rate (a run folder, or a results file) with a paired
+	/// randomization test; several candidates also get one table. With a <paramref name="maxRegression"/>, exits 1 when any candidate's
+	/// mean pass rate fell by more than that much.
 	/// </summary>
-	public int Compare(string baselinePath, string candidatePath, double? maxRegression)
+	public int Compare(string baselinePath, IReadOnlyList<string> candidatePaths, double? maxRegression)
 	{
-		if (!TryReadSummary(baselinePath, out var baseline) || !TryReadSummary(candidatePath, out var candidate))
-			return ExitCode.Usage;
-		var comparison = Comparison.Compute(baseline, candidate);
-		output.Write(comparison.Render());
-		if (comparison.Paired == 0)
+		if (candidatePaths.Count == 0)
 		{
-			error.WriteLine("no scenario appears in both runs.");
+			error.WriteLine("name at least one candidate run.");
 			return ExitCode.Usage;
 		}
 
-		if (maxRegression is { } allowed && comparison.MeanDelta < -allowed - 1e-9)
+		if (!TryReadSummary(baselinePath, out var baseline))
+			return ExitCode.Usage;
+		List<(string Name, RunSummary Summary)> runs = [(Path.GetFileName(Path.GetFullPath(baselinePath, currentDirectory)), baseline)];
+		foreach (var path in candidatePaths)
 		{
-			output.WriteLine($"FAIL: the mean pass rate fell by {-comparison.MeanDelta:0%}, more than the allowed {allowed:0%}.");
-			return ExitCode.Failed;
+			if (!TryReadSummary(path, out var candidate))
+				return ExitCode.Usage;
+			runs.Add((Path.GetFileName(Path.GetFullPath(path, currentDirectory)), candidate));
 		}
 
+		var failed = false;
+		foreach (var (name, candidate) in runs.Skip(1))
+		{
+			var comparison = Comparison.Compute(baseline, candidate);
+			if (candidatePaths.Count > 1)
+				output.WriteLine($"{runs[0].Name} vs {name}:");
+			output.Write(comparison.Render());
+			if (comparison.Paired == 0)
+			{
+				error.WriteLine($"no scenario appears in both {runs[0].Name} and {name}.");
+				return ExitCode.Usage;
+			}
+
+			if (maxRegression is { } allowed && comparison.MeanDelta < -allowed - 1e-9)
+			{
+				output.WriteLine(
+					$"FAIL: the mean pass rate fell by {-comparison.MeanDelta:0%}{(candidatePaths.Count > 1 ? $" in {name}" : "")}, more than the allowed {allowed:0%}."
+				);
+				failed = true;
+			}
+		}
+
+		if (candidatePaths.Count > 1)
+		{
+			output.WriteLine();
+			output.Write(ComparisonTable.Render(runs));
+		}
+
+		return failed ? ExitCode.Failed : ExitCode.Ok;
+	}
+
+	/// <summary>
+	/// Shows pass rate and cost over stored runs, in the order given (a folder holding run folders, or a glob, in name order, which is
+	/// time order for the timestamped folders <c>silk run</c> writes).
+	/// </summary>
+	/// <param name="paths">Run folders, results files, folders of run folders, or globs of them (<c>*</c> and <c>?</c> in the last segment).</param>
+	public int Trend(IReadOnlyList<string> paths)
+	{
+		List<string> runs = [];
+		foreach (var path in paths)
+		{
+			var full = Path.GetFullPath(path, currentDirectory);
+			if (full.AsSpan(Path.GetFileName(full).Length == 0 ? 0 : full.Length - Path.GetFileName(full).Length).IndexOfAny('*', '?') >= 0)
+			{
+				var directory = Path.GetDirectoryName(full);
+				if (directory is null || !Directory.Exists(directory))
+				{
+					error.WriteLine($"{path}: no such folder.");
+					return ExitCode.Usage;
+				}
+
+				runs.AddRange(Directory.GetFileSystemEntries(directory, Path.GetFileName(full)).OrderBy(p => p, StringComparer.Ordinal));
+			}
+			else if (Directory.Exists(full) && !File.Exists(Path.Combine(full, RunSummary.FileName)))
+				runs.AddRange(
+					Directory.GetDirectories(full).Where(d => File.Exists(Path.Combine(d, RunSummary.FileName))).OrderBy(p => p, StringComparer.Ordinal)
+				);
+			else
+				runs.Add(full);
+		}
+
+		if (runs.Count == 0)
+		{
+			error.WriteLine("no runs found; name run folders (each holds a results.json) or a folder of them.");
+			return ExitCode.Usage;
+		}
+
+		List<TrendPoint> points = [];
+		foreach (var run in runs)
+		{
+			if (!TryReadSummary(run, out var summary))
+				return ExitCode.Usage;
+			var folder = Directory.Exists(run) ? run : Path.GetDirectoryName(run)!;
+			double? cost = null;
+			var costed = 0;
+			var trials = 0;
+			var estimated = false;
+			foreach (var file in Directory.GetFiles(folder, "*" + TrialSuffix))
+			{
+				trials++;
+				try
+				{
+					var usage = (JsonNode.Parse(File.ReadAllText(file)) as JsonObject)?["transcript"]?["usage"];
+					if (usage?["costUsd"] is { } c)
+					{
+						cost = (cost ?? 0) + c.GetValue<double>();
+						costed++;
+						estimated |= usage["costEstimated"]?.GetValue<bool>() ?? false;
+					}
+				}
+				catch (Exception e) when (e is System.Text.Json.JsonException or IOException or InvalidOperationException or FormatException)
+				{
+					error.WriteLine($"{file}: {e.Message}");
+					return ExitCode.Usage;
+				}
+			}
+
+			points.Add(new TrendPoint(Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar)), summary, cost, costed, trials, estimated));
+		}
+
+		output.Write(Nullean.Silk.Scoring.Trend.Render(points));
 		return ExitCode.Ok;
 	}
 
