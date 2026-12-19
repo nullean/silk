@@ -296,6 +296,22 @@ public class DocsMcpServerTests
 	}
 
 	[Test]
+	public async Task A_refused_or_failed_request_never_shows_the_header_value_that_was_sent()
+	{
+		var source = new SearchSource("s", "https://x.test/s?q={query}", new Dictionary<string, string> { ["Authorization"] = "Bearer env:DOCS_TOKEN" }, 5000);
+
+		string? Env(string n) => n == "DOCS_TOKEN" ? "tok-123" : null;
+
+		var refused = await Call("search_docs", """{"query":"q"}""", source, new Respond(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized)), Env);
+		var broken = await Call("search_docs", """{"query":"q"}""", source, new Respond(_ => throw new HttpRequestException("no route")), Env);
+
+		IsError(refused).Should().BeTrue();
+		IsError(broken).Should().BeTrue();
+		Text(refused).Should().Contain("401").And.NotContain("tok-123");
+		Text(broken).Should().NotContain("tok-123");
+	}
+
+	[Test]
 	public async Task The_protocol_basics_answer_and_a_notification_does_not()
 	{
 		(await Ask("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}""", Petstore))["result"]!["protocolVersion"]!
