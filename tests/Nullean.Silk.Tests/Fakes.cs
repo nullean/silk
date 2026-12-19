@@ -5,13 +5,13 @@ using Nullean.Silk.Transcripts;
 
 namespace Nullean.Silk.Tests;
 
-internal sealed class FakeAgent(Func<TrialSpec, Transcript> run, string? skillsDirectory = null) : IAgentRunner
+internal sealed class FakeAgent(Func<TrialSpec, Transcript> run, string? skillsDirectory = null, string name = "fake") : IAgentRunner
 {
 	public string? SkillsDirectory { get; } = skillsDirectory;
 
 	public List<TrialSpec> Specs { get; } = [];
 
-	public string Name => "fake";
+	public string Name => name;
 
 	public Task<Transcript> RunAsync(TrialSpec spec, CancellationToken cancellationToken)
 	{

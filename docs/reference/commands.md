@@ -20,7 +20,8 @@ Run a suite against a real agent CLI, grade each scenario with an LLM judge and 
 | `--judge-model <name>` | the model for an API judge |
 | `--judge-cache <folder>` | remember verdicts |
 | `--trials <n>` | run each scenario n times; reports pass@n and pass^n |
-| `--arm <name>` | run only this arm; without it every arm runs and the first two are compared |
+| `--arm <name>` | run only this arm; without it every arm runs and each is compared with the baseline arm |
+| `--baseline-arm <name>` | the arm the others are compared with, overriding the suite's `baseline:` (default: the first arm) |
 | `--max-cost-usd <n>` | stop once the reported cost passes n; exit 1 |
 | `--agent-model <model>` | the model the agent under test uses, overriding the suite's `model:`. Supported for `claude`, `codex` and `cursor`; any other agent fails the trial instead of running a different model |
 | `--junit <file>` | (0.1.0 and later) also write the results as JUnit XML; see [In CI](../workflow/ci.md#reports-for-ci-systems) |
@@ -34,9 +35,17 @@ an agent. Writes `report.regrade.md` and leaves the original report alone. Takes
 
 ## compare
 
-`silk compare <baseline> <candidate> [--max-regression <0..1>]`: compare two run folders (or their `results.json`) scenario by
-scenario on pass rate, with a paired randomization test. Exits 1 when `--max-regression` is given and the candidate's mean pass
-rate fell by more than that.
+`silk compare <baseline> <candidate>... [--max-regression <0..1>]`: compare each candidate run folder (or its `results.json`) with
+the baseline scenario by scenario on pass rate, with a paired randomization test; several candidates also get one table. Exits 1 when
+`--max-regression` is given and any candidate's mean pass rate fell by more than that.
+
+## trend
+
+`silk trend <run>...`: pass rate and cost over stored runs, oldest first, with the change from one run to the next. A run is a run
+folder (one holding a `results.json`), a folder of run folders such as `.silk/runs`, or a glob of them (`'.silk/runs/2026-*'`, quoted
+so the shell leaves it to silk). Folders found by a glob or inside a folder are in name order, which is time order for the timestamped
+folders `silk run` writes; arguments keep the order given. Cost is the sum of the trials that reported one; a figure silk estimated is
+marked, and a run in which only some trials were priced says how many. Runs no agent.
 
 ## status and accept
 

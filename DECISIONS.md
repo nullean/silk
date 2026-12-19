@@ -1114,3 +1114,25 @@ page, and keeps silk's violet accent.
 - **An arm is a record, not a list of skills.** `Suite.Arms` went from name → skill folders to name → `ArmSpec(Skills)`, so the arms that vary the server, the model or the agent
   (and the MCP on/off arms of uplift) can add fields without another pass over every reader. This change adds none: parsing, running, reporting and every message are
   as they were (the 885 tests are the same ones, with `.Skills` where they read an arm). It is its own pull request so the behaviour changes that follow are reviewed alone.
+
+## Arms that vary more than skills
+
+- **An arm's servers replace the suite's, they do not add to them.** `mcp: {}` is an arm with none, and no `mcp:` key is an arm that keeps the suite's, so "the server
+  on" and "the server off" are both writable. The same rule as skills, which an arm also replaces.
+- **An arm's model beats `--agent-model`.** The flag is one value for the whole run, and an arm that names a model is the thing being compared; letting the flag win would
+  make two arms identical and the comparison empty. Arms that name none still take the flag, then the suite's model.
+- **An arm may name another agent**, resolved before any run starts so a typo costs nothing. Each arm's report and trial files name the agent that ran it. The judge, the
+  simulator and the cost cap are shared by the run, and the cap counts every arm's spend.
+- **The baseline is an arm name, chosen in this order:** `--baseline-arm`, the suite's `baseline:`, the first arm. It is checked when the suite is loaded (a name that is not an arm
+  is refused with the arms it could have been) and again against the arms a run will run (`--arm one --baseline-arm two` is a usage error). `--baseline` already names a run folder
+  for `--pr-artifact`, so the arm flag has its own name.
+- **Two arms print the comparison they always did; a table is added from three.** With two arms the table would repeat the one line it summarises. The pull request artifact's uplift
+  is the baseline arm against the next arm, as it was the first against the second.
+- **`silk trend` reads what a run already wrote.** Pass rate from `results.json`, cost summed from the trials' own usage; nothing is recomputed or stored. A figure silk estimated
+  is marked, and a run where only some trials were priced says so rather than showing a total that looks complete. Order is the order given, and name order inside a folder or glob,
+  which is time order for `silk run`'s timestamped folders.
+- **Evidence:** the tests drive `silk run` and `silk compare` with fake agents, so the run folders they read are written by silk. Not run live: an arm that runs another real agent,
+  and a baseline arm across a real server change.
+- **Mutations:** 20 mutants of the new code (arm parsing, model and server precedence, the agent per arm, baseline choice and its check, the table threshold, the regression gate, trend
+  cost and ordering) were killed after two tests were added; one stays alive, the name-ordering of run folders inside a folder, because the file system here lists them sorted
+  already, so no test can tell (the ordering is for file systems that do not).

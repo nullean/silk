@@ -96,11 +96,12 @@ namespace Nullean.Silk.Cli
 		/// <param name="judgeCache">Remember verdicts in this folder, so grading the same thing again is free.</param>
 		/// <param name="trials">Run every scenario this many times (default: the suite's trials, or 1). Reports pass@n and pass^n per scenario.</param>
 		/// <param name="maxCostUsd">Stop running trials once their reported cost passes this many US dollars and exit 1. Claude reports a cost; Codex and Cursor count only when --agent-model names a model silk has a price for, and the figure is an estimate.</param>
-		/// <param name="arm">Run only this arm of the suite's arms (named sets of skills). Without it, every arm runs into its own folder and the first two are compared.</param>
+		/// <param name="arm">Run only this arm of the suite's arms (named sets of skills). Without it, every arm runs into its own folder and each is compared with the baseline arm (the suite's baseline:, else the first).</param>
 		/// <param name="agentModel">The model the agent under test uses, overriding the suite's model. Supported for claude, codex and cursor; an agent that cannot select a model fails the trial instead of running another one.</param>
 		/// <param name="prArtifact">Also publish the report to the pull request as a pull request artifact (GitHub's public preview). Needs a same-repository pull_request job, GITHUB_TOKEN in the environment and pull-requests: write. A refusal or a GitHub error is a warning and never changes the exit code.</param>
 		/// <param name="prArtifactName">The pull request artifact's name. Publishing again under the same name saves a new version; use one per matrix leg.</param>
 		/// <param name="baseline">An earlier run folder (or its results.json) to compare this run with for --pr-artifact: the artifact lists only the axes that got better against it, and there is none when nothing did. Without it only uplift between the suite's first two arms can show.</param>
+		/// <param name="baselineArm">The arm every other arm is compared with, overriding the suite's baseline:. Defaults to the first arm.</param>
 		/// <param name="junit">Also write the results as a JUnit XML file at this path. A failed check or rubric criterion (unknown included) is a failure, a run with no answer an error. In GitHub Actions silk also emits an error annotation per failed scenario and appends the report to the step summary, with no flag.</param>
 		public static async Task<int> Run(
 			[Argument] string suite,
@@ -117,7 +118,8 @@ namespace Nullean.Silk.Cli
 			string? agentModel = null,
 			bool prArtifact = false,
 			string prArtifactName = "silk",
-			string? baseline = null
+			string? baseline = null,
+			string? baselineArm = null
 		) =>
 			await Cli()
 				.RunAsync(
@@ -133,19 +135,27 @@ namespace Nullean.Silk.Cli
 					junit,
 					agentModel,
 					prArtifact ? prArtifactName : null,
-					baseline
+					baseline,
+					baselineArm
 				)
 				.ConfigureAwait(false);
 
 		/// <summary>
-		/// Compare two runs scenario by scenario on pass rate, with a paired randomization test. Exits 1 when --max-regression is
-		/// given and the candidate's mean pass rate fell by more than that.
+		/// Compare each candidate run with the baseline scenario by scenario on pass rate, with a paired randomization test, and
+		/// several candidates in one table. Exits 1 when --max-regression is given and a candidate's mean pass rate fell by more than that.
 		/// </summary>
 		/// <param name="baseline">The baseline run folder (or its results.json).</param>
-		/// <param name="candidate">The candidate run folder (or its results.json).</param>
+		/// <param name="candidates">The candidate run folders (or their results.json); one or more.</param>
 		/// <param name="maxRegression">The largest fall in mean pass rate to accept, from 0 to 1.</param>
-		public static int Compare([Argument] string baseline, [Argument] string candidate, double? maxRegression = null) =>
-			Cli().Compare(baseline, candidate, maxRegression);
+		public static int Compare([Argument] string baseline, [Argument] string[] candidates, double? maxRegression = null) =>
+			Cli().Compare(baseline, candidates, maxRegression);
+
+		/// <summary>
+		/// Show pass rate and cost over stored runs, oldest first, with the change from one run to the next: whether a suite is drifting.
+		/// Runs no agent.
+		/// </summary>
+		/// <param name="runs">Run folders (each holds a results.json), folders of run folders such as .silk/runs, or globs like '.silk/runs/2026-*'.</param>
+		public static int Trend([Argument] string[] runs) => Cli().Trend(runs);
 
 		/// <summary>
 		/// Grade a saved run again with the suite's current criteria, checks and judge, without running any agent. Writes
