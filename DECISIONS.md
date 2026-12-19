@@ -1008,3 +1008,46 @@ page, and keeps silk's violet accent.
 - **Verified on the dry run:** the x64 deb installs on the runner and `silk version` runs; the x64 rpm installs in Fedora and runs;
   the arm64 packages are only inspected (their metadata), not run. Not verified: other distributions, and a package upgrade over an
   older one.
+||||||| parent of 408f72c (feat: silk lint, so Form is checked before any agent runs)
+
+## `silk lint`: Form without an agent
+
+- **Static first, a judge only when asked.** The default run reads files and asks servers for `tools/list`; it needs no model, no credential
+  beyond what a server itself needs, and gives the same answer every time, so it can gate every pull request. `--judge` adds the criteria a
+  rule cannot settle, and is off otherwise.
+- **Rules cite their source.** Skill rules come from the agentskills.io specification and Anthropic's authoring guidance (both fetched and read
+  on 2026-12-18, and linked from the rubric and the docs); tool-name rules from the MCP 2025-11-25 tools page. Where silk chose a number itself
+  it says so: a description under 40 characters is a warning (`skill/description-short`), and a name over 64 characters or with a dot is a
+  warning because some model APIs reject it while MCP allows it.
+- **Errors fail, warnings fail only with `--strict`, notes never fail.** A warning is legal and likely to hurt; failing every build on one
+  would teach people to turn the check off. Property descriptions are notes for the same reason: most servers would fail on day one.
+- **The judge follows the judge's rules.** The skill is data in the prompt; a pass or fail must quote it and silk checks the quote against
+  exactly what the model was shown (`SpecJudge.Require`), else the ruling is unknown, which is a note. A skill with a deterministic error is
+  not sent (a lenient ruling cannot rescue it, and the call is saved). A judge that fails to answer fails the run: a check that cannot run must
+  not pass. `SpecJudge` is an `IJudge`, so `CachedJudge` wraps it; `skill/spec` rulings are keyed by the skill text, the criteria, the model and
+  a prompt version (`lint1`), so changing any of them asks again.
+- **The rubric ships as an embedded file** (`Linting/skill-spec.md`, one criterion a line under `## Criteria`), so people can read it, and
+  `--spec` replaces it with their own. It holds six criteria; its sources and date are at its top.
+- **`McpInspector` is a small client of its own**, not the agent's: `initialize`, the `initialized` notification, and `tools/list` over
+  every page, over stdio and streamable HTTP (JSON or an event stream, a session id sent back). The legacy `sse` transport is refused by name
+  rather than guessed at. It resolves `env:` references like a run does, and no message carries a header, an argument or an environment value.
+- **Found only by a live run:** Elastic's documentation server answers `403` to a request with no `User-Agent` (a web firewall in front of
+  it), and .NET sends none. Every request now says `silk-lint`. A fake server cannot find that; the test only pins that the header is sent.
+- **Found by a repeated test run:** at the end of a stdio server's output its last words on stderr may not have been read yet; `silk` now
+  waits up to two seconds for the process and its streams to finish before it reports why the server ended.
+- **The demo server lints clean** (`readOnlyHint`, `destructiveHint`, a description on `text`), and a test keeps it so: the example people
+  copy should pass the check we ask of them.
+- **Definition size is an estimate of four characters a token** over a tool's name, description, schema and annotations, the estimate used
+  for skills. It is reported on every run; only `--max-definition-tokens` turns it into a failure, because there is no measured number to
+  default to. Elastic's nine tools come to about 2,100.
+- **Tested against captures, mutated on purpose.** The server fixtures are Elastic's real responses and silk's demo server's real output, and
+  the one raw judge answer is a real `claude -p` answer; every broken case is a named change to a capture or to the repository's own skill.
+  24 mutations of the new rules (limits, regexes, the hint rule, pagination, the session id, the header resolution, the quote check, the
+  strict switch, the "not judged on an error" rule) each failed the suite; seven first looked killed only because they did not compile and
+  were redone.
+- **Native AOT checked locally:** `dotnet publish -r osx-arm64` of this change built with no trim or AOT warning, and the native `silk lint
+  examples/hello/hello.silk.yaml examples/skills/skills` read the demo server over stdio (`command: silk` resolving to the native binary)
+  and linted the skill. Only the Linux publish in CI covers the other platforms.
+- **Not verified:** a real stdio server besides silk's, OAuth servers, `--judge anthropic` and `openai`, and the annotations in a real
+  GitHub Actions run.
+

@@ -123,6 +123,22 @@ the first file named. Each result has a fingerprint of the skill and the claim, 
 When `GITHUB_ACTIONS=true`, silk also prints an `::error` annotation for each stale claim that is not accepted (with `file` and `line`)
 and appends the report to the step summary, with no flag.
 
+## lint
+
+`silk lint <target>... [--judge cli|anthropic|openai] [--judge-model <name>] [--judge-cache <folder>] [--spec <file>] [--junit <file>] [--sarif <file>] [--max-definition-tokens <n>] [--strict] [--timeout-seconds 30]`:
+check skills and MCP servers with no agent run. A target is a skill folder (it holds `SKILL.md`), a folder of skills, or a suite (a
+`*.silk.yaml` file or a suite folder), whose MCP servers are asked for their tools and whose skills (`skills:` and every arm's) are
+checked. What each rule says, and where it comes from, is on [Form](../evaluate/discovery/form.md).
+
+Exit 0 when nothing fails, 1 on an error (a warning too with `--strict`), 2 on bad usage, 3 when a report cannot be written. Notes never
+fail. `--junit` writes one test case per skill and server, `--sarif` writes SARIF 2.1.0, and in GitHub Actions each finding is an
+annotation on its file and line and the report goes to the step summary.
+
+`--max-definition-tokens n` fails a server whose tool definitions together take more than n tokens, by silk's estimate of four characters a
+token. `--judge` also rules on each skill against a specification rubric, with a quote silk verifies (`--spec` replaces the rubric: one
+criterion per line, each starting with `- `, under a `## Criteria` heading); it is off by default, and a skill that already has an error is
+not judged.
+
 ## import-evals
 
 `silk import-evals <skill> [--output <file>]`: import a skill's `evals/evals.json` (agentskills.io format) as a suite with with-skill

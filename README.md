@@ -8,7 +8,7 @@ from a written rubric. A deterministic check always overrides a lenient judge.
 
 | Principle | Axes |
 |---|---|
-| **Discovery** (is it found?) | trigger: the agent picks your tool or loads your skill when it should, and not otherwise |
+| **Discovery** (is it found?) | form (`silk lint`: a skill or a server is valid before any agent runs), trigger: the agent picks your tool or loads your skill when it should, and not otherwise |
 | **Execution** (is it used right?) | outcome (a command inspects the end state, a rubric covers the rest), safe use of destructive tools |
 | **Value** (does it pay off?) | uplift (with the skill against without it), truth (`silk freshness`: does the skill still match the documentation), cost |
 | **Durability** (does it hold up?) | reliability (`--trials`, pass@n and pass^n), drift (`silk compare` between two runs) |
