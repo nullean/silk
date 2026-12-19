@@ -117,6 +117,7 @@ public static partial class SuiteLoader
 		foreach (var node in scenarioNodes?.Items ?? [])
 			scenarios.Add(ReadScenario(node.AsMap("a scenario") ?? throw new FormatException("a scenario is empty."), null, inlineFile));
 		scenarios.AddRange(more);
+		scenarios = [.. scenarios.SelectMany(ExpandVariants)];
 		if (scenarios.Count == 0)
 			throw new FormatException("the suite has no scenarios.");
 		var duplicate = scenarios.GroupBy(s => s.Id, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1);
@@ -614,6 +615,23 @@ public static partial class SuiteLoader
 		var trials = map["trials"].AsInt($"{id}.trials");
 		if (trials < 1)
 			throw new FormatException($"scenario '{id}': trials must be at least 1.");
+		var split = map["split"].AsString($"{id}.split")?.Trim();
+		if (split is not null && !Scenario.Splits.Contains(split))
+			throw new FormatException($"scenario '{id}': split '{split}' is not one of {string.Join(", ", Scenario.Splits)}.");
+		var variants = (map["variants"].AsStringList($"{id}.variants") ?? []).Select(v => v.Trim()).ToList();
+		if (variants.Count > 0)
+		{
+			if (conversation is not null)
+				throw new FormatException(
+					$"scenario '{id}' has variants and a conversation; a conversation is worded by its script, so give each wording its own scenario."
+				);
+			if (variants.Any(string.IsNullOrWhiteSpace))
+				throw new FormatException($"scenario '{id}' has an empty variant.");
+			var seen = new HashSet<string>(StringComparer.Ordinal) { prompt.Trim() };
+			foreach (var variant in variants.Where(v => !seen.Add(v)))
+				throw new FormatException($"scenario '{id}': the variant '{variant}' repeats another wording (the prompt counts as the first).");
+		}
+
 		List<Check> checks = [];
 		foreach (var node in map["checks"].AsSeq($"{id}.checks")?.Items ?? [])
 		{
@@ -674,7 +692,27 @@ public static partial class SuiteLoader
 			triggers,
 			file,
 			trials,
-			conversation
+			conversation,
+			split,
+			variants.Count == 0 ? null : variants
 		);
+	}
+
+	/// <summary>
+	/// Each scenario with <c>variants</c> becomes a scenario per wording: the first keeps the id, the others are <c>id~2</c>, <c>id~3</c>...
+	/// They share everything but the prompt, so each is run, graded and reported like any scenario, and a report can group them by
+	/// <see cref="Scenario.Group"/>.
+	/// </summary>
+	private static IEnumerable<Scenario> ExpandVariants(Scenario scenario)
+	{
+		if (scenario.Variants is not { Count: > 0 } variants)
+		{
+			yield return scenario;
+			yield break;
+		}
+
+		yield return scenario with { Variants = null, Group = scenario.Id, Variant = 1 };
+		for (var i = 0; i < variants.Count; i++)
+			yield return scenario with { Id = $"{scenario.Id}~{i + 2}", Prompt = variants[i], Variants = null, Group = scenario.Id, Variant = i + 2 };
 	}
 }

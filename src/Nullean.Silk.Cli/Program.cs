@@ -101,6 +101,7 @@ namespace Nullean.Silk.Cli
 		/// <param name="prArtifact">Also publish the report to the pull request as a pull request artifact (GitHub's public preview). Needs a same-repository pull_request job, GITHUB_TOKEN in the environment and pull-requests: write. A refusal or a GitHub error is a warning and never changes the exit code.</param>
 		/// <param name="prArtifactName">The pull request artifact's name. Publishing again under the same name saves a new version; use one per matrix leg.</param>
 		/// <param name="baseline">An earlier run folder (or its results.json) to compare this run with for --pr-artifact: the artifact lists only the axes that got better against it, and there is none when nothing did. Without it only uplift between the suite's first two arms can show.</param>
+		/// <param name="split">Run only the scenarios in these splits (train, validation, holdout; comma-separated). Without it everything runs but the holdout, which runs only when asked.</param>
 		/// <param name="baselineArm">The arm every other arm is compared with, overriding the suite's baseline:. Defaults to the first arm.</param>
 		/// <param name="junit">Also write the results as a JUnit XML file at this path. A failed check or rubric criterion (unknown included) is a failure, a run with no answer an error. In GitHub Actions silk also emits an error annotation per failed scenario and appends the report to the step summary, with no flag.</param>
 		public static async Task<int> Run(
@@ -119,7 +120,8 @@ namespace Nullean.Silk.Cli
 			bool prArtifact = false,
 			string prArtifactName = "silk",
 			string? baseline = null,
-			string? baselineArm = null
+			string? baselineArm = null,
+			string? split = null
 		) =>
 			await Cli()
 				.RunAsync(
@@ -136,7 +138,8 @@ namespace Nullean.Silk.Cli
 					agentModel,
 					prArtifact ? prArtifactName : null,
 					baseline,
-					baselineArm
+					baselineArm,
+					split
 				)
 				.ConfigureAwait(false);
 
@@ -205,7 +208,8 @@ namespace Nullean.Silk.Cli
 		/// </summary>
 		/// <param name="suite">The suite file (*.silk.yaml), or a suite folder (suite.yaml plus one file per scenario).</param>
 		/// <param name="runDirectory">A run folder written by silk run.</param>
-		public static int Triggers([Argument] string suite, [Argument] string runDirectory) => Cli().Triggers(suite, runDirectory);
+		/// <param name="split">Read only the scenarios in these splits (train, validation, holdout; comma-separated). Without it, everything but the holdout.</param>
+		public static int Triggers([Argument] string suite, [Argument] string runDirectory, string? split = null) => Cli().Triggers(suite, runDirectory, split);
 
 		/// <summary>Import a skill's evals/evals.json (agentskills.io format) as a silk suite with with-skill and without-skill arms.</summary>
 		/// <param name="skill">The skill folder, holding SKILL.md and evals/evals.json.</param>
