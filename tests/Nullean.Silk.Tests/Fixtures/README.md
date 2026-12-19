@@ -62,3 +62,8 @@ To refresh one, capture again, trim with the same field list, and read the diff.
 | `facts/judge-answer.{same,different,limit}.txt` | `claude -p --model haiku` (Claude Code 2.1.352) | the `ChatProseComparer` prompt for three pairs of tool descriptions of Elastic's documentation server (a rewording; `includeBody` made ignored; "at most 3" added), the model's answer, unedited. The pairs are in `FactsTests` |
 
 The lint tests make every broken case by changing one of these, or one of the repository's own skills, in the test, and the change is named in the test.
+
+| `docs/petstore.openapi.json` | the Swagger Petstore's published OpenAPI 3.0 document | downloaded, unmodified |
+| `docs/mdn-search.response.json` | MDN's search API (`https://developer.mozilla.org/api/v1/search?q=fetch+abort&locale=en-US&size=5`) | the response body, unedited |
+| `docs/mdn.source.json` | silk's own source file for that endpoint | written as the documentation says to |
+| `docs/freshness-{openapi,search}.transcript.json` | `silk freshness skill/petstore-basics --docs-source … --agent claude --agent-model haiku --check-links none` | the run's transcript reduced to the `docs-source` tool calls and the final answer, no paths ($0.0059 and $0.0064) |

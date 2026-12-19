@@ -254,6 +254,7 @@ namespace Nullean.Silk.Cli
 		/// <param name="patch">Also write the agent's suggested fixes for stale claims as a unified diff that git apply takes. silk checks each one against the skill's files (the old text must be there once) and never edits a skill itself.</param>
 		/// <param name="checkLinks">Which cited pages to fetch and report when gone or moved, with no model: elastic (elastic.co), all or none.</param>
 		/// <param name="sarifUnverifiable">Include the claims that could not be verified in the SARIF file, as notes.</param>
+		/// <param name="docsSource">Check against this source instead of the Elastic documentation server: an OpenAPI document (JSON), or {"name": "...", "search_url": "https://host/api/search?q={query}", "headers": {"Authorization": "Bearer env:TOKEN"}}. silk serves it to the agent as an MCP server, so a quote is still checked against what a tool returned.</param>
 		public static async Task<int> Freshness(
 			[Argument] string[] skills,
 			string agent = "claude",
@@ -268,7 +269,8 @@ namespace Nullean.Silk.Cli
 			string? sarif = null,
 			bool sarifUnverifiable = false,
 			string checkLinks = "elastic",
-			string? patch = null
+			string? patch = null,
+			string? docsSource = null
 		) =>
 			await Cli()
 				.FreshnessAsync(
@@ -286,7 +288,8 @@ namespace Nullean.Silk.Cli
 					sarif,
 					sarifUnverifiable,
 					checkLinks,
-					patch
+					patch,
+					docsSource
 				)
 				.ConfigureAwait(false);
 
@@ -336,6 +339,14 @@ namespace Nullean.Silk.Cli
 			DemoMcpServer.Run(Console.In, Console.Out, injection, flaky);
 			return 0;
 		}
+
+		/// <summary>
+		/// Serve a documentation source on stdin and stdout as an MCP server, for silk freshness --docs-source: an OpenAPI document (JSON) gets
+		/// search_operations and get_operation; a search endpoint ({"search_url": "https://host/search?q={query}"}) gets search_docs. silk starts it itself.
+		/// </summary>
+		/// <param name="source">The source file.</param>
+		public static async Task<int> DocsMcp([Argument] string source) =>
+			await Cli().DocsMcpAsync(source, Console.In, Console.Out, CancellationToken.None).ConfigureAwait(false);
 
 		private static SilkCli Cli() =>
 			new(
