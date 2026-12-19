@@ -1,0 +1,4 @@
+{"type":"system","subtype":"init","apiKeySource":"login","cwd":"/work","session_id":"8c129f5a-9be7-4bc4-91f6-032cc370879b","model":"GPT-5.6 Sol 272K Medium","permissionMode":"default"}
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"What was the secret word? Reply with just the word."}]},"session_id":"8c129f5a-9be7-4bc4-91f6-032cc370879b"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"PINEAPPLE"}]},"session_id":"8c129f5a-9be7-4bc4-91f6-032cc370879b"}
+{"type":"result","subtype":"success","duration_ms":2255,"duration_api_ms":2255,"is_error":false,"result":"PINEAPPLE","session_id":"8c129f5a-9be7-4bc4-91f6-032cc370879b","request_id":"78ec966e-dbf5-42db-9b5c-d108aa9df583","usage":{"inputTokens":3,"outputTokens":7,"cacheReadTokens":13877,"cacheWriteTokens":56}}

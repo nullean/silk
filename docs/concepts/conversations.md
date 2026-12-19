@@ -47,7 +47,11 @@ and shown in the report. It is information, not a verdict: only a failed agent r
 
 ## Limits
 
-- Only **Claude** continues a session (`--resume`). Other agents fail a conversation scenario instead of replaying it.
+- **Claude, Codex and Cursor** continue a session: Claude and Cursor with `--resume <session id>`, Codex with `codex exec resume <thread id>`. Each reports the id on
+  the first turn and silk passes it to the next. The ACP agents (Copilot, Gemini, opencode) fail a conversation scenario instead of replaying it: ACP continues a
+  session with `session/load`, which Copilot advertises, but silk has not verified it against a real agent.
+- A Codex conversation leaves its threads in Codex's own home (`~/.codex/sessions`): the one-shot runs use `--ephemeral`, a conversation cannot, since the thread
+  must outlive the turn.
 - Not in the **Docker sandbox**: the session would not outlive the first container.
 - `simulator:` takes `model` and `max_tokens` only. `temperature` is rejected: the Claude API refuses it on current models, and
   the judge backends already follow the same rule.
