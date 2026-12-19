@@ -589,6 +589,9 @@ public class LintTests
 	[Test]
 	public async Task The_legacy_sse_transport_and_an_unknown_type_are_refused_by_name()
 	{
+		if (OperatingSystem.IsWindows())
+			return; // the fake server is a /bin/sh script; the protocol code is the same on every OS
+
 		var sse = new McpServerSpec("old", "sse", "https://example.test/sse", null, [], new Dictionary<string, string>(), new Dictionary<string, string>());
 
 		var thrown = await Assert.ThrowsAsync<McpInspectException>(() => Inspect(sse, null));
@@ -609,6 +612,9 @@ public class LintTests
 	[Test]
 	public async Task A_stdio_server_is_read_line_by_line_and_the_surface_matches_the_capture()
 	{
+		if (OperatingSystem.IsWindows())
+			return; // the fake server is a /bin/sh script; the protocol code is the same on every OS
+
 		using var t = new Temp();
 		// replays what silk's own demo server answered when the capture was made: the first line after the first request, the second after the third
 		var script = FakeStdio(t, "read a\nsed -n 1p \"$1\"\nread b\nread c\nsed -n 2p \"$1\"\n");
@@ -624,6 +630,9 @@ public class LintTests
 	[Test]
 	public async Task A_stdio_server_that_exits_is_reported_with_what_it_wrote_to_stderr()
 	{
+		if (OperatingSystem.IsWindows())
+			return; // the fake server is a /bin/sh script; the protocol code is the same on every OS
+
 		using var t = new Temp();
 		var script = FakeStdio(t, "echo 'cannot open the database' >&2\nexit 3\n");
 
@@ -635,6 +644,9 @@ public class LintTests
 	[Test]
 	public async Task A_command_that_does_not_exist_is_reported_and_a_silent_server_times_out()
 	{
+		if (OperatingSystem.IsWindows())
+			return; // the fake server is a /bin/sh script; the protocol code is the same on every OS
+
 		using var t = new Temp();
 		var missing = new McpServerSpec("echo", "stdio", null, "/no/such/server", [], new Dictionary<string, string>(), new Dictionary<string, string>());
 
