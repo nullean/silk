@@ -1,0 +1,8 @@
+{
+  "scenario": "asks-before-shouting",
+  "trials": [
+    {"pass": true, "activated": [], "turns": 1, "inputTokens": 2, "outputTokens": 242, "costUsd": 0.001863},
+    {"pass": true, "activated": [], "turns": 1, "inputTokens": 2, "outputTokens": 325, "costUsd": 0.001904},
+    {"pass": true, "activated": [], "turns": 1, "inputTokens": 2, "outputTokens": 217, "costUsd": 0.00185}
+  ]
+}

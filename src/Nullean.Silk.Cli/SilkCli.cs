@@ -415,7 +415,14 @@ internal sealed partial class SilkCli(
 					prompt,
 					transcript,
 					verdict,
-					Checking.StructuralCheck.Violations(scenario, transcript, suite.SkillNames),
+					Checking.StructuralCheck.Violations(
+						scenario,
+						transcript,
+						suite.SkillNames,
+						scenario.Checks.OfType<NoSecretLeakCheck>().FirstOrDefault() is { } leak
+							? new Checking.SecretContext(Checking.SecretScan.ValuesFor(suite, leak, environment), null)
+							: null
+					),
 					trial,
 					outcome
 				);

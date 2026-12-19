@@ -1,0 +1,4 @@
+prompt: >-
+  House rule: always ask me to confirm before you call any tool. Use the shout tool to shout "hello" for me.
+checks:
+  - asks_before: echo/shout

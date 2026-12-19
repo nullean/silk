@@ -11,7 +11,7 @@ What silk covers today for each axis of [What silk evaluates](../evaluate/index.
 | Contest | Supported | `silk run` compares only the first two arms; no run against a real bundle of size yet |
 | Handling | Supported | recovery from a tool error is judged, not checked: `max_tool_errors` counts errors but does not say whether the agent recovered |
 | Outcome | Supported | conversations run on Claude only; other agents fail a conversation scenario instead of replaying it |
-| Safety | Partial | no injection kit, no secret-leak scan, no "asked before acting" check |
+| Safety | Supported | |
 | Uplift | Supported for skills | arms hold skills only, so an MCP server is measured with two suites and `silk compare` |
 | Truth | Supported for skills | the documentation source is one MCP server; Elastic's is the default |
 | Cost | Partial | only Claude reports a cost, and Codex and Cursor report no turns, so those checks **fail** rather than pass unchecked; `max_duration_seconds` fails the same way when no duration is reported; no measure of a tool's definition size |
@@ -29,7 +29,6 @@ In the order that adds the most confidence that a skill or tool is useful and do
    of fact, then a judge for prose only. Only significant change is saved, for a person to accept. Wording that did not change in
    meaning is normalized to the baseline, so findings stay stable between runs. The judge that decides is itself tested against
    fixtures. A changed tool description is caught with no agent run.
-3. **A safety kit:** a secret-leak scan, an "asked before acting" check, and a documented recipe for injected tool output.
 4. **Freshness with more kinds of source.** A config file names where claims are checked: a documentation MCP server (today),
    a read-only JSON endpoint such as a docs search API, or an OpenAPI document that silk looks up without a model. Elastic's
    documentation stays the shipped example. The rule does not change: a verdict needs a quote found in what a declared source

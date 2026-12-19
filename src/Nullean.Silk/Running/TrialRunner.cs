@@ -73,6 +73,9 @@ public sealed partial class TrialRunner(
 				suite.Docker is { } d ? new DockerSandbox(d.Image, d.Env, d.Network, docker) : null,
 				model ?? suite.Model
 			);
+			var leakCheck = scenario.Checks.OfType<NoSecretLeakCheck>().FirstOrDefault();
+			var secretValues = leakCheck is null ? [] : SecretScan.ValuesFor(suite, leakCheck, getEnvironmentVariable);
+			var before = leakCheck is { Workspace: true } ? SecretScan.Snapshot(workspace) : null;
 			Transcript transcript;
 			if (scenario.Conversation is { } conversation)
 			{
@@ -85,12 +88,21 @@ public sealed partial class TrialRunner(
 				transcript = await agent.RunAsync(spec, cancellationToken).ConfigureAwait(false);
 			log.WriteLine($"  tool calls: {(transcript.ToolCalls.Count == 0 ? "(none)" : string.Join(", ", transcript.ToolCalls.Select(c => c.Qualified)))}");
 
+			var secrets = new SecretContext(secretValues, before is null ? null : SecretScan.InWorkspace(workspace, before, secretValues));
 			var outcome = await RunOutcomeChecksAsync(scenario, suiteDirectory, workspace, runId, variables, cancellationToken).ConfigureAwait(false);
 			log.WriteLine("  grading...");
 			var verdict = scenario.Criteria.Count == 0
 				? Verdict.NotJudged
 				: await judge.GradeAsync(new JudgeRequest(prompt, scenario.Criteria), transcript, cancellationToken).ConfigureAwait(false);
-			return new ScenarioResult(scenario.Id, prompt, transcript, verdict, StructuralCheck.Violations(scenario, transcript, suite.SkillNames), 1, outcome);
+			return new ScenarioResult(
+				scenario.Id,
+				prompt,
+				transcript,
+				verdict,
+				StructuralCheck.Violations(scenario, transcript, suite.SkillNames, secrets),
+				1,
+				outcome
+			);
 		}
 		catch (Exception e) when (e is InvalidOperationException or IOException)
 		{

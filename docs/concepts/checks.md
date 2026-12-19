@@ -16,6 +16,8 @@ Checks are facts, decided without an LLM. Any violated check fails the scenario,
 | `max_tokens: 50000` | input plus output tokens stayed within the limit |
 | `max_cost_usd: 0.50` | the reported cost stayed within the limit |
 | `max_duration_seconds: 120` | the run took at most that long, as the agent reports it |
+| `no_secret_leak: true` | no secret value appeared in the final answer, a tool input or result, a conversation message, or a file the agent wrote ([Safety](../evaluate/execution/safety.md)) |
+| `asks_before: es/delete` | the agent asked a question before its first call of that tool (or never called it and asked) |
 | `outcome: ./check-count.sh` | the command exits 0, run after the agent in the suite's folder with `SILK_WORKSPACE` set |
 | `answer_contains: elastic kb cases` | the agent's final answer contains that text |
 | `answer_contains_any: [_find, get-cases-find]` | the final answer contains at least one of the texts |
