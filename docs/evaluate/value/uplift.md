@@ -35,6 +35,35 @@ silk also lists the rubric criteria that **passed in every trial of both arms**.
 arms and only inflate both pass rates. Drop them. `silk import-evals` builds the two arms from a skill's agentskills.io
 `evals/evals.json`.
 
-**Not yet:** arms that switch an **MCP server** on and off (arms hold skills only), and a split of the result by whether the skill
-loaded. Until then, measure a server with two suites that differ in `environment.mcp`, run each, and
-[compare the runs](../durability/drift.md).
+## An MCP server on and off
+
+An arm may replace the suite's servers (`mcp:`; `{}` means none), so the same comparison measures a **server**:
+
+```yaml
+environment:
+  mcp:
+    docs: {type: http, url: "env:DOCS_URL"}
+arms:
+  with-server: {}
+  without-server: {mcp: {}}
+```
+
+Both arms run the same scenarios and are compared as above. An arm can switch a server and a skill together, or vary the model
+or agent (see [Drift](../durability/drift.md)). A scenario that needs the server will fail in the arm without it, and that is the
+uplift: put checks such as `called` on the scenarios that should use it, and the comparison shows how many passes the server buys.
+
+## Did the skill load?
+
+For every arm that gives the agent skills, `silk run` also splits the arm's trials by whether the agent loaded one of them (the
+same detection as `silk triggers`), prints it, and keeps it in that arm's `report.md`:
+
+```text
+pass rate by whether the skill loaded (trials where it did are not a random half, so this is a lead, not proof):
+  skill loaded      100% (4/4; 95% between 51% and 100%)
+  skill not loaded  50% (1/2; 95% between 9% and 91%)
+  loaded minus not loaded: +50%
+```
+
+A skill that never loads cannot have helped, and the split says so; a skill that loads every trial leaves nothing to split by.
+The trials where the skill loaded are the ones where the agent chose it, so the difference is a lead. The comparison with the arm
+without it is the evidence of uplift.
