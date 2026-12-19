@@ -251,6 +251,18 @@ public class BaselineTests
 	}
 
 	[Test]
+	public void The_accept_hint_names_facts_only_when_there_are_facts()
+	{
+		using var repo = new Repo("one");
+		var run = repo.Run("r1", ("one", true, 0.1));
+
+		// the command line always passes its options, facts or no facts
+		repo.Cli().Status([repo.Suite], run, new SilkCli.FactOptions(false, [], null)).Should().Be(1);
+
+		repo.Output.ToString().Should().Contain("silk accept").And.NotContain("--facts");
+	}
+
+	[Test]
 	public void Accepting_everything_writes_the_files_and_the_next_status_is_clean()
 	{
 		using var repo = new Repo("one", "two");

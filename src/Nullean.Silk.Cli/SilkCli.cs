@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Nullean.Silk.Baselines;
+using Nullean.Silk.Facts;
 using Nullean.Silk.Judging;
 using Nullean.Silk.Model;
 using Nullean.Silk.Reporting;
@@ -1557,10 +1558,18 @@ internal sealed partial class SilkCli(
 		Model.Suite Suite,
 		string Baseline,
 		Dictionary<(string? Arm, string Scenario), IReadOnlyList<TrialPoint>> Run,
-		IReadOnlyList<BaselineStore.Standing> Standing
+		IReadOnlyList<BaselineStore.Standing> Standing,
+		FactsState? Facts = null
 	);
 
-	private bool TryStand(IReadOnlyList<string> suites, string? run, out List<Loaded> loaded)
+	/// <summary>Whether there is a run to compare: one named, or any under <c>.silk/runs</c>.</summary>
+	private bool RunAvailable(string? run) =>
+		run is not null ||
+			(Directory.Exists(Path.Combine(currentDirectory, ".silk", "runs")) && Directory.EnumerateDirectories(
+				Path.Combine(currentDirectory, ".silk", "runs")
+			).Any());
+
+	private bool TryStand(IReadOnlyList<string> suites, string? run, FactOptions? facts, CancellationToken cancellationToken, out List<Loaded> loaded)
 	{
 		loaded = [];
 		var paths = suites.Where(IsSuite).ToList();
@@ -1572,9 +1581,14 @@ internal sealed partial class SilkCli(
 
 		foreach (var path in paths)
 		{
-			if (!TryLoad(path, out var suite, out _) || !TryReadRun(suite, run, out var points, out _))
+			if (!TryLoad(path, out var suite, out var suiteDirectory))
 				return false;
 			var baseline = BaselineStore.FolderFor(Path.GetFullPath(path, currentDirectory));
+			var withFacts = facts is not null && (facts.Enabled || FactStore.Exists(baseline) || facts.Freshness.Count > 0);
+			Dictionary<(string? Arm, string Scenario), IReadOnlyList<TrialPoint>> points = [];
+			// with facts, a run is optional: a changed tool description is caught with no agent run at all
+			if ((!withFacts || RunAvailable(run)) && !TryReadRun(suite, run, out points, out _))
+				return false;
 			IReadOnlyDictionary<(string? Arm, string Scenario), IReadOnlyList<TrialPoint>> accepted = new Dictionary<(string?, string), IReadOnlyList<TrialPoint>>();
 			if (Directory.Exists(baseline))
 			{
@@ -1589,13 +1603,22 @@ internal sealed partial class SilkCli(
 				}
 			}
 
+			FactsState? state = null;
+			if (withFacts)
+			{
+				state = StandFactsAsync(suite, suiteDirectory, baseline, facts!, cancellationToken).GetAwaiter().GetResult();
+				if (state is null)
+					return false;
+			}
+
 			loaded.Add(
 				new Loaded(
 					path,
 					suite,
 					baseline,
 					points,
-					BaselineStore.Compare(points, accepted, suite.Scenarios.Select(sc => sc.Id).ToHashSet(StringComparer.Ordinal))
+					BaselineStore.Compare(points, accepted, suite.Scenarios.Select(sc => sc.Id).ToHashSet(StringComparer.Ordinal)),
+					state
 				)
 			);
 		}
@@ -1616,17 +1639,19 @@ internal sealed partial class SilkCli(
 	/// rows), <c>new</c> (no baseline yet) and <c>orphan</c> (a baseline for a scenario the suite no longer has). Exits 1 while any is left,
 	/// so a pull request that moves the numbers without accepting them fails; <c>silk accept</c> records them. Runs no agent.
 	/// </summary>
-	public int Status(IReadOnlyList<string> suites, string? run)
+	public int Status(IReadOnlyList<string> suites, string? run, FactOptions? facts = null, CancellationToken cancellationToken = default)
 	{
-		if (!TryStand(suites, run, out var loaded))
+		if (!TryStand(suites, run, facts, cancellationToken, out var loaded))
 			return ExitCode.Usage;
 		var pending = 0;
+		var problems = 0;
 		foreach (var l in loaded)
 		{
 			var open = l.Standing.Where(st => st.Pending).ToList();
-			pending += open.Count;
+			var openFacts = l.Facts?.Standing.Where(st => st.Pending).ToList() ?? [];
+			pending += open.Count + openFacts.Count;
 			output.WriteLine(
-				$"{l.Suite.Name}: {l.Standing.Count} scenario(s), {open.Count} pending, accepted baseline {(Directory.Exists(l.Baseline) ? Path.GetRelativePath(currentDirectory, l.Baseline) : "none yet")}"
+				$"{l.Suite.Name}: {l.Standing.Count} scenario(s){(l.Facts is null ? "" : $", {l.Facts.Standing.Count} set(s) of facts")}, {open.Count + openFacts.Count} pending, accepted baseline {(Directory.Exists(l.Baseline) ? Path.GetRelativePath(currentDirectory, l.Baseline) : "none yet")}"
 			);
 			foreach (var st in open)
 			{
@@ -1636,17 +1661,54 @@ internal sealed partial class SilkCli(
 						$"            {axis}: {row.Name}  {row.Before} → {row.After}{(row.Change.Length > 0 ? $" ({row.Change})" : "")}  {(row.Direction == Direction.Better ? "better" : "worse")}"
 					);
 			}
+
+			if (l.Facts is null)
+				continue;
+			foreach (var problem in l.Facts.Problems)
+			{
+				problems++;
+				output.WriteLine($"  problem  {problem}");
+			}
+
+			foreach (var st in l.Facts.Standing)
+			{
+				// what changed is written beside the accepted file for review; a set that holds has nothing waiting
+				try
+				{
+					FactStore.SetReceived(l.Baseline, st.Kind, st.Subject, st.State == FactState.Changed ? st.Diff!.Normalized : null);
+				}
+				catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+				{
+					error.WriteLine($"could not write the facts for review: {e.Message}");
+					return ExitCode.Io;
+				}
+
+				if (!st.Pending)
+					continue;
+				output.WriteLine($"  {Describe(st.State),-8}{BaselineStore.Key(l.Suite.Name, null, $"facts/{st.Kind}/{st.Subject}")}");
+				foreach (var c in st.Diff?.Changes ?? [])
+				{
+					output.WriteLine($"            {c.Key}  [{c.Rule}]");
+					output.WriteLine($"              {Shorten(c.Before)}  →  {Shorten(c.After)}");
+					if (c.Reason is { Length: > 0 })
+						output.WriteLine($"              judge: {c.Reason}");
+				}
+			}
 		}
 
-		if (pending == 0)
+		if (pending == 0 && problems == 0)
 		{
-			output.WriteLine("The run agrees with the accepted baseline.");
+			output.WriteLine(
+				loaded.Any(l => l.Facts is not null) ? "The run and the facts agree with the accepted baseline." : "The run agrees with the accepted baseline."
+			);
 			return ExitCode.Ok;
 		}
 
+		if (pending == 0)
+			return ExitCode.Failed;
 		output.WriteLine();
 		output.WriteLine(
-			$"{pending} pending. Accept: silk accept {string.Join(" ", loaded.Where(l => l.Standing.Any(st => st.Pending)).Select(l => l.Path))} --all{(run is null ? "" : $" --run {run}")}"
+			$"{pending} pending. Accept: silk accept {string.Join(" ", loaded.Where(l => l.Standing.Any(st => st.Pending) || (l.Facts?.Standing.Any(st => st.Pending) ?? false)).Select(l => l.Path))} --all{(run is null ? "" : $" --run {run}")}{(loaded.Any(l => l.Facts is not null) ? " --facts" : "")}"
 		);
 		output.WriteLine("   or a scenario: silk accept <suite> '<scenario or glob>'");
 		return ExitCode.Failed;
@@ -1657,10 +1719,10 @@ internal sealed partial class SilkCli(
 	/// key like <c>handling/shouts-once</c>, a suffix such as <c>shouts-once</c>, or a glob with <c>*</c> and <c>**</c>), or <c>--all</c>.
 	/// An orphan is deleted. Nothing is accepted that is not pending, and a pattern that matches nothing pending is an error.
 	/// </summary>
-	public int Accept(IReadOnlyList<string> arguments, bool all, string? run)
+	public int Accept(IReadOnlyList<string> arguments, bool all, string? run, FactOptions? facts = null, CancellationToken cancellationToken = default)
 	{
 		var patterns = arguments.Where(a => !IsSuite(a) && !File.Exists(Path.GetFullPath(a, currentDirectory))).ToList();
-		if (!TryStand(arguments, run, out var loaded))
+		if (!TryStand(arguments, run, facts, cancellationToken, out var loaded))
 			return ExitCode.Usage;
 		if (!all && patterns.Count == 0)
 		{
@@ -1700,6 +1762,38 @@ internal sealed partial class SilkCli(
 				catch (Exception e) when (e is IOException or UnauthorizedAccessException)
 				{
 					error.WriteLine($"could not write {file}: {e.Message}");
+					return ExitCode.Io;
+				}
+			}
+		}
+
+		foreach (var l in loaded.Where(l => l.Facts is not null))
+		{
+			foreach (var st in l.Facts!.Standing.Where(st => st.Pending))
+			{
+				var key = BaselineStore.Key(l.Suite.Name, null, $"facts/{st.Kind}/{st.Subject}");
+				var hits = all ? ["--all"] : patterns.Where(p => BaselineStore.Matches(p, key)).ToList();
+				if (hits.Count == 0)
+					continue;
+				used.UnionWith(hits);
+				try
+				{
+					if (st.State == FactState.Orphan)
+					{
+						FactStore.Remove(l.Baseline, st.Kind, st.Subject);
+						output.WriteLine($"removed   {key}");
+					}
+					else
+					{
+						FactStore.Accept(l.Baseline, st.State == FactState.Changed ? st.Diff!.Normalized : st.Current!);
+						output.WriteLine($"accepted  {key}  -> {Path.GetRelativePath(currentDirectory, FactStore.PathOf(l.Baseline, st.Kind, st.Subject))}");
+					}
+
+					accepted++;
+				}
+				catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+				{
+					error.WriteLine($"could not write the facts: {e.Message}");
 					return ExitCode.Io;
 				}
 			}

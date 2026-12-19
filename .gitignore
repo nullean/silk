@@ -25,3 +25,6 @@ mise.local.env
 
 # Per-run output of `silk run` (transcripts, results, judge cache)
 .silk/
+
+# facts awaiting review (silk status writes them beside the accepted ones)
+*.received.json
