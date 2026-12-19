@@ -1708,7 +1708,7 @@ internal sealed partial class SilkCli(
 			return ExitCode.Failed;
 		output.WriteLine();
 		output.WriteLine(
-			$"{pending} pending. Accept: silk accept {string.Join(" ", loaded.Where(l => l.Standing.Any(st => st.Pending) || (l.Facts?.Standing.Any(st => st.Pending) ?? false)).Select(l => l.Path))} --all{(run is null ? "" : $" --run {run}")}{(facts is null ? "" : " --facts")}"
+			$"{pending} pending. Accept: silk accept {string.Join(" ", loaded.Where(l => l.Standing.Any(st => st.Pending) || (l.Facts?.Standing.Any(st => st.Pending) ?? false)).Select(l => l.Path))} --all{(run is null ? "" : $" --run {run}")}{(loaded.Any(l => l.Facts is not null) ? " --facts" : "")}"
 		);
 		output.WriteLine("   or a scenario: silk accept <suite> '<scenario or glob>'");
 		return ExitCode.Failed;
