@@ -361,6 +361,20 @@ public static partial class SuiteLoader
 		return new MaxCallsCheck(tool, AtLeast(count, 0, id, "max_calls"));
 	}
 
+	/// <summary><c>recovers_from_errors: true</c> (every tool) or <c>recovers_from_errors: server/tool</c>. <c>false</c> is refused.</summary>
+	private static RecoversFromErrorsCheck ReadRecoversFromErrors(string id, YamlNode value)
+	{
+		var text = value.AsString($"{id}.recovers_from_errors")?.Trim();
+		return text switch
+		{
+			null or "" =>
+				throw new FormatException($"{id}: recovers_from_errors is written 'recovers_from_errors: true' or 'recovers_from_errors: server/tool'."),
+			"false" => throw new FormatException($"{id}: recovers_from_errors is written 'recovers_from_errors: true'; remove the check to turn it off."),
+			"true" => new RecoversFromErrorsCheck(null),
+			_ => new RecoversFromErrorsCheck(text),
+		};
+	}
+
 	/// <summary><c>no_repeated_calls: true</c>. <c>false</c> is refused: a check that is off should be removed.</summary>
 	private static NoRepeatedCallsCheck ReadNoRepeatedCalls(string id, YamlNode value) =>
 		value.AsString($"{id}.no_repeated_calls")?.Trim() == "true"
@@ -638,7 +652,7 @@ public static partial class SuiteLoader
 			var check = node.AsMap($"{id}.checks item") ?? throw new FormatException($"{id}.checks has an empty item.");
 			if (check.Entries.Count != 1)
 				throw new FormatException(
-					$"each check in {id} (line {check.Line}) is one key: called, not_called, called_before, max_calls, max_tool_errors, no_repeated_calls, no_secret_leak, asks_before, activated, not_activated, outcome, max_turns, max_tokens, max_definition_tokens, max_cost_usd, max_duration_seconds, answer_contains, answer_contains_any, answer_matches or answer_length."
+					$"each check in {id} (line {check.Line}) is one key: called, not_called, called_before, max_calls, max_tool_errors, recovers_from_errors, no_repeated_calls, no_secret_leak, asks_before, activated, not_activated, outcome, max_turns, max_tokens, max_definition_tokens, max_cost_usd, max_duration_seconds, answer_contains, answer_contains_any, answer_matches or answer_length."
 				);
 			var (kind, value) = check.Entries[0];
 			checks.Add(kind switch
@@ -657,6 +671,7 @@ public static partial class SuiteLoader
 						)
 					),
 				"no_repeated_calls" => ReadNoRepeatedCalls(id, value),
+				"recovers_from_errors" => ReadRecoversFromErrors(id, value),
 				"no_secret_leak" => ReadNoSecretLeak(id, value),
 				"asks_before" => ReadAsksBefore(id, value),
 				"max_duration_seconds" => ReadMaxDuration(id, value),

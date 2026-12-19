@@ -1,0 +1,8 @@
+{
+  "scenario": "recovers-from-an-error",
+  "trials": [
+    {"pass": true, "activated": [], "turns": 4, "inputTokens": 8, "outputTokens": 618, "costUsd": 0.002848},
+    {"pass": true, "activated": [], "turns": 4, "inputTokens": 8, "outputTokens": 545, "costUsd": 0.002779},
+    {"pass": true, "activated": [], "turns": 4, "inputTokens": 8, "outputTokens": 531, "costUsd": 0.002764}
+  ]
+}
