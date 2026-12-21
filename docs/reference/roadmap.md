@@ -8,7 +8,7 @@ What silk covers today for each axis of [What silk evaluates](../evaluate/index.
 |---|---|---|
 | Form | Supported | none |
 | Trigger | Supported | a suite with skills **fails** on Gemini and opencode instead of running without the skill |
-| Contest | Supported | `silk run` compares only the first two arms; no run against a real bundle of size yet |
+| Contest | Supported | |
 | Handling | Supported | |
 | Outcome | Supported for Claude, Codex and Cursor | conversations on ACP agents (Copilot, Gemini, opencode) fail instead of replaying: `session/load` is not verified against a real agent (Copilot's quota was spent, Gemini and opencode are not set up) |
 | Safety | Supported | |

@@ -1132,3 +1132,10 @@ page, and keeps silk's violet accent.
 - **Evidence:** the OpenAPI document is the Swagger Petstore's as published, the search response is MDN's, and the two transcripts are real `silk freshness` runs on Claude (haiku; $0.0059 and $0.0064) reduced to the
   documentation tool calls and the answer. Problem cases are named changes of those in the tests. 24 mutants of the parser, tools, command and prompt were run; all but the weights one are killed after tests were
   added for a swagger-only document, query escaping, the ten-result cap, an empty query, a failed request, a relative source path, and the default prompt's tool sentence.
+
+## Contest measured against a real bundle
+
+- **The pool is a public repository cloned outside this one.** The 19 skills of `anthropics/skills` (commit `c82f95b`) were the neighbours; nothing from it is committed, so the repository carries no third-party skill text
+  and the run is reproducible from the commit in `docs/evaluate/discovery/contest.md`. The suite and prompts stayed in the scratchpad.
+- **The result is one run, stated as one run:** 48 haiku trials, trigger rate 100%, 100%, 89%, 67% at 3, 6, 12 and 19 skills; the misses were no skill loaded, not a neighbour taking the prompt. No claim is made about other agents or models.
+- **The stale "Partial" row and the "first two arms" note were already resolved** (arms of any number are compared with the baseline since `silk run` gained `baseline:`), so both are removed.

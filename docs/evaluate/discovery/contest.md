@@ -54,11 +54,29 @@ show that the cost grows with the bundle; agents list skills in their own ways. 
 - The pool is taken in the order listed, not sampled, so two runs of one suite differ only because of the skill. Put the likeliest
   competitors first if you want the early sizes to be the hard ones.
 - A suite has `arms:` or `bundle:`, not both.
+- `silk run` compares every arm with the first (or `baseline:`), in one table; `silk triggers` gives the trigger rates per arm.
 
-**Not yet:** `silk run` compares only the first two arms (`alone` and the smallest bundle), so the others are read from the
-`silk triggers` table; more than two arms in one comparison is on the [drift](../durability/drift.md) page.
+**A real bundle.** One run against the 19 skills of Anthropic's public skills repository (`github.com/anthropics/skills`, commit `c82f95b`), cloned
+outside this repository and not committed. Skills under test: `pdf`, `xlsx` and `mcp-builder`; the other 16 as neighbours, with `docx` and `pptx` first
+as the likeliest competitors; sizes 6, 12 and 19. Four prompts (one per skill, and a weather question that belongs to none), three trials each, Claude Code on
+haiku, one run, 48 trials, about $0.26 of agent cost plus the judge:
 
-**Not verified.** No run against a real agent and a bundle of real size yet. The numbers above are from a scripted agent; whether a
-real agent drops a skill at 20 or at 40 is a measurement this page does not claim.
+```text
+  arm           skills  trigger rate      false-trigger rate   descriptions
+  alone         3       100% (9/9)        0% (0/3)             about 422 tokens
+  bundle-6      6       100% (9/9)        0% (0/3)             about 930 tokens
+  bundle-12     12      89% (8/9)         0% (0/3)             about 1550 tokens
+  bundle-19     19      67% (6/9)         0% (0/3)             about 2415 tokens
+```
+
+The skill was drowned as the bundle grew: `pdf` loaded for 3/3 prompts alone and 1/3 at 19 skills, `xlsx` for 3/3 and 2/3, `mcp-builder` held at 3/3. In the
+misses no neighbour took the prompt; **no skill loaded at all**, and the agent went on without one. So the loss here was a skill not being chosen,
+not a rival being chosen. `silk run` compared every arm with `alone` (pass rate 100%, 100%, 92%, 75%); with four scenarios the paired test cannot reach
+significance (p = 0.5 at 19), so read the per-prompt changes. Three trials a prompt is a sample, not a rate: the 67% is six of nine.
+Not measured: another agent, another model, a different order of the pool, or more than one run.
+
+**Things to know about the run.** The prompts name files that do not exist, so the agent searched for them and said so; activation is what is measured, and the
+rubric only asks that the agent engaged. The judge's quote check flagged two of those quotes as not found in the transcript and the verdict stood, because
+the check is on activation.
 
 Reference: [Skills](../../concepts/skills.md), [`silk triggers`](../../reference/commands.md#triggers).
