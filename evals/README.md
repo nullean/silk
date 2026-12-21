@@ -14,8 +14,8 @@ silk evaluates itself. One suite per axis silk can measure today, run with the s
 | [`cost`](cost) | Cost | turns, tokens and dollars stay within limits |
 | [`reliability`](reliability) | Reliability | every scenario three times; all three must pass |
 
-Drift comes from the workflow, not from a suite: a pull request's run is compared with the last run on main. Form is not measured by
-silk yet, and Truth is `silk freshness`, which needs a documentation source, so neither has a suite here.
+Drift comes from the workflow, not from a suite: a pull request's run is compared with the last run on main. Form is `silk lint`, which
+inspects a server or skill with no agent run, and Truth is `silk freshness`, which needs a documentation source, so neither has a suite here.
 
 The suites use silk's demo MCP server (`silk demo-mcp`, one `shout` tool) and the canary skill in `examples/skills`, so they need no
 credentials beyond the agent's own.
